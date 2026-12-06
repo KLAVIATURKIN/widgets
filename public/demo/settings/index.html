@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signal Lab · Widget settings</title>
+  <link rel="stylesheet" href="../../shared/studio.css">
+  <script type="module" src="../../shared/studio.mjs"></script>
+</head>
+<body data-schema="./settings.json" data-widget="../index.html">
+  <header class="mast">
+    <div class="brand"><span class="mark" aria-hidden="true">⌁</span><span>Signal Lab<small>OBS WIDGET STUDIO</small></span></div>
+    <div class="mast-right"><span class="version">WORKBENCH / 001</span><button type="button" class="quiet" id="reset">Reset</button></div>
+  </header>
+  <section class="urlBar" aria-label="Browser Source URL">
+    <label for="output">OBS SOURCE URL</label>
+    <input id="output" type="url" readonly spellcheck="false">
+    <button id="copy" type="button" class="primary">Copy link</button>
+    <button id="openImport" type="button">Import</button>
+  </section>
+  <p id="notice" class="sr" role="status"></p>
+  <main class="workbench">
+    <aside class="inspector" aria-label="Settings">
+      <div class="inspector-head"><div class="eyebrow">01 / INSPECTOR</div><h1 id="widgetName">Widget</h1><p>Right-click a setting to use event data.</p></div>
+      <nav id="groups" aria-label="Setting groups"></nav>
+      <div id="form"></div>
+    </aside>
+    <section class="stage">
+      <header class="panelBar">
+        <div><div class="eyebrow">02 / CANVAS</div><h2>Live preview</h2></div>
+        <span class="status" id="socket" role="status">Offline</span>
+      </header>
+      <div class="canvas"><iframe id="preview" title="OBS Browser Source preview"></iframe><span class="canvas-tag">ALPHA CHANNEL</span></div>
+      <section class="events" aria-labelledby="event_title">
+        <header class="panelBar">
+          <div><div class="eyebrow">03 / INCOMING</div><h2 id="event_title">Event inspector</h2></div>
+          <div class="checks"><button type="button" id="nativeTest">Test native</button><button type="button" id="actionTest">Test action</button></div>
+        </header>
+        <div class="event-label" id="eventLabel">Sample</div>
+        <pre id="payload" tabindex="0" aria-label="Last event JSON"></pre>
+      </section>
+    </section>
+  </main>
+  <dialog id="picker" class="picker" aria-labelledby="pickTitle">
+    <div class="panelBar"><div><div class="eyebrow">EVENT DATA / JSON</div><h2 id="pickTitle">Pick a parameter</h2></div><button type="button" class="iconBtn" id="closePick" aria-label="Close picker">×</button></div>
+    <p id="pickHint"></p>
+    <div id="bindingModes" hidden><label for="bindingRule">Checkbox condition</label><select id="bindingRule"><option value="">Use value</option><option value="true">Equals true</option><option value="false">Equals false</option></select></div>
+    <div id="jsonTree" class="code-tree" aria-label="Event parameters"></div>
+  </dialog>
+  <dialog id="importer" aria-labelledby="importTitle">
+    <form id="importForm">
+      <h2 id="importTitle">Import widget URL</h2><p>Replace these settings with a previously copied widget URL.</p>
+      <label for="importUrl" class="sr">Widget URL</label>
+      <input id="importUrl" placeholder="http://127.0.0.1:7474/widgets/demo/index.html" required>
+      <p class="form-error" id="importError" role="alert"></p>
+      <div class="checks"><button type="button" id="cancelImport">Cancel</button><button class="primary" type="submit">Apply URL</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

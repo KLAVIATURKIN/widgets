@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { flatten, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect } from "../public/shared/config.mjs";
+
+const schema = JSON.parse(await readFile(new URL("../public/demo/settings/settings.json", import.meta.url), "utf8"));
+const fields = flatten(schema.groups);
+const base = new URL("http://127.0.0.1:7474/widgets/demo/index.html");
+const defaults = () => decode(fields,new URLSearchParams());
+
+test("uses a single schema, and defaults export no query", () => {
+  assert.equal(new Set(fields.map(f => f.id)).size, fields.length);
+  assert.equal(encode(fields, defaults(), base).href, base.href);
+  assert.equal(defaults().values.messageSize, 30);
+});
+
+test("copies all modified values and bindings, without received payload", () => {
+  const values = defaults();
+  Object.assign(values.values,{layout:"bare",message:"A & B: {viewerName}",showBadge:false,accent:"#010203",messageColor:"#123456",messageFont:"mono",messageSize:44,width:610,source:"action",port:9080});
+  values.bindings.showBadge = {key:"isTest",equals:false};
+  const url = encode(fields, values, base);
+  assert.equal(url.searchParams.get("showBadge"), "false");
+  assert.doesNotMatch(url.href, /Alex|Morgan/);
+  assert.deepEqual(decode(fields,url.searchParams),values);
+});
+
+test("aliases normalize native and Action payloads; conditions use booleans", () => {
+  const state = defaults();
+  state.values.message = "Hi {viewerName}! ({event.args.points})";
+  state.bindings.showBadge = {key:"isTest",equals:true};
+  state.bindings.width = {key:"points"};
+  const a = resolve(fields,schema,state,samples.native);
+  const b = resolve(fields,schema,state,samples.action);
+  assert.equal(a.message,"Hi Alex Rivera! ({event.args.points})");
+  assert.equal(b.message,"Hi Morgan Lee! (250)");
+  assert.equal(a.showBadge,true);
+  assert.equal(b.showBadge,false);
+  assert.equal(a.width,500);
+  assert.equal(b.width,260);
+});
+
+test("validates the URL fields and resolves only safe own-property paths", () => {
+  const p = new URLSearchParams("width=99999&accent=invalid&layout=arbitrary&showBadge=false&bind.port=%7Bpoints%7D");
+  const { values, bindings } = decode(fields,p);
+  assert.equal(values.width,760);
+  assert.equal(values.accent,"#b8f34a");
+  assert.equal(values.layout,"signal");
+  assert.equal(values.showBadge,false);
+  assert.equal(bindings.port,undefined);
+  assert.equal(readPath({}, "constructor.prototype"),undefined);
+  assert.equal(readPath({ args:[{ value:3 }] }, "args.0.value"),3);
+  assert.equal(literal(fields.find(f => f.id === "port"),"NaN"),8080);
+});
+
+test("native and Action adapters are independently selectable", () => {
+  const follow = { event: { source:"Twitch",type:"Follow" },data:{ targetUser:{ name:"Lee" } } };
+  const action = { type:"widgets.demo",args:{ viewerName:"Lee",extra:false } };
+  assert.equal(normalizePacket(follow, "both").source, "Native");
+  assert.equal(normalizePacket(action, "both").source, "Action");
+  assert.equal(normalizePacket(follow, "action"),null);
+  assert.equal(normalizePacket(action, "native"),null);
+  assert.equal(normalizePacket({type:"something.else",args:{} }),null);
+});
+
+test("WebSocket subscribes to Follow and delivers both message shapes", () => {
+  class TestSocket extends EventTarget {
+    static socket;
+    constructor(url) { super(); this.url=url; TestSocket.socket=this; }
+    send(message) { this.sent=JSON.parse(message); }
+    close() { this.closed=true; this.dispatchEvent(new Event("close")); }
+  }
+  const status=[],packets=[];
+  const stop=connect({port:8080,source:"both",onStatus:v=>status.push(v),onPacket:v=>packets.push(v)},TestSocket);
+  const ws=TestSocket.socket;
+  ws.dispatchEvent(new Event("open"));
+  assert.equal(ws.url,"ws://127.0.0.1:8080/");
+  assert.deepEqual(ws.sent.events,{Twitch:["Follow"]});
+  for (const data of ["invalid", JSON.stringify({event:{source:"Twitch",type:"Follow"}, data:{isTest:true}}),
+    JSON.stringify({type:"widgets.demo",args:{viewerName:"Ada"}})]) {
+    ws.dispatchEvent(new MessageEvent("message",{data}));
+  }
+  assert.deepEqual(packets.map(p=>p.source),["Native","Action"]);
+  stop();
+  assert.equal(ws.closed,true);
+  assert.deepEqual(status,["Connecting","Connected"]);
+});
