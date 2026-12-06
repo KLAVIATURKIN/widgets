@@ -14,6 +14,8 @@ Use `<category>/<short-name>`. Write the name in lowercase and separate words wi
 
 ## Commit messages
 
+### Titles
+
 Use `<type>: <summary>`.
 
 - `<type>` is the name of the feature or area you are working on, not a category such as `feat` or `fix`. Use one or two short lowercase words; join two words with a hyphen. Keep the same prefix across commits for the same work.
@@ -24,9 +26,20 @@ Examples:
 - `glow: initial commit`
 - `glow: implementing effects`
 
+### Squash and merge
 
-## Squash merges
+Use `<type> [GH-<number>]: <summary>` as the squash commit title for every PR into `master`, with at least two digits for the PR number.
 
-Squash and merge every PR into `master`.
+Examples:
 
-Use `<type> [GH-<number>]: <summary>` with at least two digits, e.g. `repo-guidelines [GH-02]: add agent instructions`.
+- `repo-guidelines [GH-02]: add agent instructions`
+
+### Attributes
+
+* `AI-Models`: At the end of the commit body, list known contributing models on one comma-separated line, without duplicates. For squash commits, include all known models that contributed changes to the PR. Omit the line if no model is known.
+
+  Example: `AI-Models: GPT-5, GPT-5 mini`
+
+* `Pull-Request`: Include the full PR URL in the squash commit body.
+
+  Example: `Pull-Request: https://github.com/KLAVIATURKIN/widgets/pull/3`
