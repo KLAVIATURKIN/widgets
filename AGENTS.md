@@ -32,6 +32,10 @@ Use `<type> [GH-<number>]: <summary>` with at least two digits, e.g. `repo-guide
 
 ### Attributes
 
-At the end of the commit body, list known contributing models on one `AI-Models:` line, separated by commas. For squash commits, include all known models that contributed changes to the PR, without duplicates. Omit the line if no model is known.
+* `AI-Models`: At the end of the commit body, list known contributing models on one comma-separated line, without duplicates. For squash commits, include all known models that contributed changes to the PR. Omit the line if no model is known.
 
-Example: `AI-Models: GPT-5, GPT-5 mini`
+  Example: `AI-Models: GPT-5, GPT-5 mini`
+
+* `Pull-Request`: Include the full PR URL in the squash commit body.
+
+  Example: `Pull-Request: https://github.com/KLAVIATURKIN/widgets/pull/3`
