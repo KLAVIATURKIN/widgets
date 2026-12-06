@@ -1,5 +1,14 @@
 # Repository Guidelines
 
+## Table of Contents
+
+- [Language](#language)
+- [Branch names](#branch-names)
+- [Commit messages](#commit-messages)
+  - [Titles](#titles)
+  - [Squash and merge](#squash-and-merge)
+  - [Attributes](#attributes)
+
 ## Language
 
 Use English for repository files, code comments, commit messages, and pull requests.
