@@ -26,6 +26,8 @@ Examples:
 - `glow: initial commit`
 - `glow: implementing effects`
 
+### Squash and merge
+
 Squash and merge every PR into `master`.
 
 Use `<type> [GH-<number>]: <summary>` with at least two digits, e.g. `repo-guidelines [GH-02]: add agent instructions`.
