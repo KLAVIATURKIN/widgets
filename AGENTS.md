@@ -14,6 +14,8 @@ Use `<category>/<short-name>`. Write the name in lowercase and separate words wi
 
 ## Commit messages
 
+### Titles
+
 Use `<type>: <summary>`.
 
 - `<type>` is the name of the feature or area you are working on, not a category such as `feat` or `fix`. Use one or two short lowercase words; join two words with a hyphen. Keep the same prefix across commits for the same work.
@@ -24,14 +26,11 @@ Examples:
 - `glow: initial commit`
 - `glow: implementing effects`
 
-
-## Squash merges
-
 Squash and merge every PR into `master`.
 
 Use `<type> [GH-<number>]: <summary>` with at least two digits, e.g. `repo-guidelines [GH-02]: add agent instructions`.
 
-## AI model attribution
+### Attributes
 
 At the end of the commit body, list known contributing models on one `AI-Models:` line, separated by commas. For squash commits, include all known models that contributed changes to the PR, without duplicates. Omit the line if no model is known.
 
