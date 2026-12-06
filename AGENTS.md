@@ -27,8 +27,6 @@ Examples:
 
 ## Squash merges
 
-Use **Squash and merge** for every pull request into `master` so that each pull request adds exactly one commit to the branch.
+Squash and merge every PR into `master`.
 
-Use `<type> [GH-<number>]: <summary>` as the squash commit title. Use the same feature or area name as in the branch commits, put the pull request number in brackets, and pad single-digit numbers with a leading zero. Summarize the entire pull request.
-
-Example: `repo-guidelines [GH-02]: add agent instructions`
+Use `<type> [GH-<number>]: <summary>` with at least two digits, e.g. `repo-guidelines [GH-02]: add agent instructions`.
