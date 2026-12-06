@@ -30,7 +30,11 @@ Examples:
 
 Squash and merge every PR into `master`.
 
-Use `<type> [GH-<number>]: <summary>` with at least two digits, e.g. `repo-guidelines [GH-02]: add agent instructions`.
+Use `<type> [GH-<number>]: <summary>` for the squash commit title. Pad single-digit PR numbers with a leading zero.
+
+Examples:
+
+- `repo-guidelines [GH-02]: add agent instructions`
 
 ### Attributes
 
