@@ -28,9 +28,7 @@ Examples:
 
 ### Squash and merge
 
-Squash and merge every PR into `master`.
-
-Use `<type> [GH-<number>]: <summary>` for the squash commit title. Pad single-digit PR numbers with a leading zero.
+Use `<type> [GH-<number>]: <summary>` as the squash commit title for every PR into `master`, with at least two digits for the PR number.
 
 Examples:
 
