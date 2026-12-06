@@ -24,10 +24,11 @@ Examples:
 - `glow: initial commit`
 - `glow: implementing effects`
 
+
 ## Squash merges
 
 Use **Squash and merge** for every pull request into `master` so that each pull request adds exactly one commit to the branch.
 
-Use `GH-<number> (<type>): <summary>` as the squash commit title. Put the pull request number first and pad single-digit numbers with a leading zero. Use the same feature or area name as in the branch commits, and summarize the entire pull request.
+Use `<type> [GH-<number>]: <summary>` as the squash commit title. Use the same feature or area name as in the branch commits, put the pull request number in brackets, and pad single-digit numbers with a leading zero. Summarize the entire pull request.
 
-Example: `GH-02 (repo-guidelines): add agent instructions`
+Example: `repo-guidelines [GH-02]: add agent instructions`
