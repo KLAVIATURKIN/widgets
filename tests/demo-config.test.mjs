@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flatten, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect, evaluateCondition } from "../public/shared/config.js";
+import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect, evaluateCondition } from "../public/shared/config.js";
 
 const schema = JSON.parse(await readFile(new URL("../public/demo/settings/settings.json", import.meta.url), "utf8"));
-const fields = flatten(schema.groups);
+const fields = flatten(settingsGroups(schema));
 const base = new URL("http://127.0.0.1:7474/widgets/demo/index.html");
 const defaults = () => decode(fields,new URLSearchParams());
 
@@ -70,10 +70,10 @@ test("WebSocket subscribes to Follow and delivers both message shapes", () => {
     close() { this.closed=true; this.dispatchEvent(new Event("close")); }
   }
   const status=[],packets=[];
-  const stop=connect({port:8080,source:"both",onStatus:v=>status.push(v),onPacket:v=>packets.push(v)},TestSocket);
+  const stop=connect({host:"192.168.1.25",port:9080,source:"both",onStatus:v=>status.push(v),onPacket:v=>packets.push(v)},TestSocket);
   const ws=TestSocket.socket;
   ws.dispatchEvent(new Event("open"));
-  assert.equal(ws.url,"ws://127.0.0.1:8080/");
+  assert.equal(ws.url,"ws://192.168.1.25:9080/");
   assert.deepEqual(ws.sent.events,{Twitch:["Follow"]});
   for (const data of ["invalid", JSON.stringify({event:{source:"Twitch",type:"Follow"}, data:{isTest:true}}),
     JSON.stringify({type:"widgets.demo",args:{viewerName:"Ada"}})]) {
@@ -109,4 +109,19 @@ test("data conditions round-trip by URL and preserve missing-field fallback", ()
   assert.equal(resolve(fields,schema,resumed,undefined).showBadge,false);
   const bad = new URLSearchParams({"bind.showBadge":JSON.stringify(["constructor.name","equals","Object"])});
   assert.equal(decode(fields,bad).bindings.showBadge,undefined);
+});
+
+test("each widget shares the same WebSocket endpoint defaults and validates imported IPv4", () => {
+  const other = settingsGroups({ groups:[{ id:"example", fields:[] }] });
+  assert.equal(flatten(other).find(f=>f.id==="host").default,"127.0.0.1");
+  assert.equal(flatten(other).find(f=>f.id==="port").default,8080);
+  assert.equal(ipv4("192.168.001.034"),"192.168.1.34");
+  assert.equal(ipv4("999.0.0.1"),undefined);
+  assert.equal(ipv4("127.0.0.1/other"),undefined);
+  const local = decode(fields,new URLSearchParams("host=not-an-ip&port=9090"));
+  assert.equal(local.values.host,"127.0.0.1");
+  assert.equal(local.values.port,9090);
+  const edited = decode(fields,new URLSearchParams("host=192.168.1.25&port=9090"));
+  assert.equal(encode(fields,edited,base).searchParams.get("host"),"192.168.1.25");
+  assert.deepEqual(decode(fields,encode(fields,edited,base).searchParams),edited);
 });

@@ -1,4 +1,4 @@
-import { flatten, decode, resolve, connect } from "../shared/config.js";
+import { flatten, settingsGroups, decode, resolve, connect } from "../shared/config.js";
 
 const preview = new URLSearchParams(location.search).get("preview") === "1" && parent !== window;
 const card = document.querySelector(".signal");
@@ -10,7 +10,7 @@ try {
   const response = await fetch("./settings/settings.json");
   if (!response.ok) throw new Error("Missing settings");
   const schema = await response.json();
-  const fields = flatten(schema.groups);
+  const fields = flatten(settingsGroups(schema));
   let state = decode(fields, new URLSearchParams(location.search));
   let packet;
 
@@ -41,7 +41,7 @@ try {
     });
     parent.postMessage({ channel: "signal-preview", kind: "ready" }, location.origin);
   } else {
-    connect({ port: state.values.port, source: state.values.source, onStatus() {}, onPacket(next) { packet = next; render(); } });
+    connect({ host: state.values.host, port: state.values.port, source: state.values.source, onStatus() {}, onPacket(next) { packet = next; render(); } });
   }
   render();
 } catch (error) {

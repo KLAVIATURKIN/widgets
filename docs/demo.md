@@ -6,7 +6,7 @@ A static OBS overlay and reusable settings editor. No build step, CDN, or databa
 
 1. In Streamer.bot, open **Servers/Clients → HTTP Server**. Add a mapping named `widgets` pointing to the repository's `public` directory. Start the server on `127.0.0.1:7474` (or use your configured port).
 2. Open `http://127.0.0.1:7474/widgets/demo/settings/index.html`. Use **Copy link** and paste the URL into an OBS **Browser Source**. Give the source enough space for the card, such as 800 × 300. Don't enable **Local file** in OBS.
-3. For live events, start Streamer.bot's separate WebSocket server on `127.0.0.1` and set its port in the **Streamer.bot** section at the bottom of the settings panel (default `8080`). Keep both local servers on loopback. The demo is a read-only WebSocket client and does not send Action requests or store a WebSocket password in the widget URL.
+3. For live events, start Streamer.bot's separate WebSocket server and set its **IP address** and **Port** in the **Streamer.bot** section at the bottom of the settings panel. The defaults are `127.0.0.1` and `8080`. Keep both servers on loopback when OBS and Streamer.bot are on the same PC. For a trusted LAN deployment, enter the Streamer.bot machine's IPv4 address instead. The demo is a read-only WebSocket client and does not send Action requests or store a WebSocket password in the widget URL.
 
 The default overlay waits for an event before showing its template; the editor starts with sample data. A message without tokens can render immediately.
 
@@ -54,3 +54,24 @@ public class CPHInline
 - Export includes changed values and bindings only; it does not include the captured event. **Import** and **Reset** replace the editor state. The live preview and OBS use the same overlay page and schema.
 
 Design references: [BeautifulUI](https://www.beautifului.dev/) for inspector, code panel, and fine-tune patterns; [n8n data mapping](https://docs.n8n.io/data/data-mapping/data-mapping-ui/) for the event picker; [Nutty's Now Playing](https://github.com/nuttylmao/nutty.gg/tree/main/now-playing) for URL-based widget settings. Fine-tune Card, Prompt Bar, and Code Block are adapted from the [MIT-licensed BeautifulUI React primitives](https://github.com/TurboKach/ai-native-react-components) into static HTML, CSS, and JavaScript. See the [third-party notice](../THIRD_PARTY_NOTICES.md).
+
+## Add a widget
+
+Use the same directory depth as `public/demo/`:
+
+```text
+public/
+  my-widget/
+    index.html
+    widget.js
+    widget.css
+    settings/
+      index.html
+      settings.json
+  shared/
+```
+
+1. Copy `public/demo/settings/index.html` into `my-widget/settings/` unchanged. The relative paths load its adjacent JSON, the new widget's `../index.html`, and the common editor.
+2. Create `my-widget/settings/settings.json` with a short `name`, widget-specific `groups` and `fields`, and `events` if needed. The connection fields are supplied by `settingsGroups(schema)`; don't copy them into the JSON.
+3. Build the new overlay's `index.html` and rendering code. Use `public/demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. If the widget needs events other than the demo's Follow and Action packets, add the appropriate subscription and event mapping.
+4. Keep the existing Streamer.bot mapping for `public/` and open `/widgets/my-widget/settings/index.html`. The shared scripts and styles need no copies.

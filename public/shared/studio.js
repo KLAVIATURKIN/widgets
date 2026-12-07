@@ -1,4 +1,4 @@
-import { flatten, decode, encode, literal, bindingAllowed, samples, connect } from "./config.js";
+import { flatten, settingsGroups, decode, encode, literal, ipv4, bindingAllowed, samples, connect } from "./config.js";
 const $ = id => document.getElementById(id);
 const el = (name, options = {}) => Object.assign(document.createElement(name), options);
 const button = (text, fn, options = {}) => {
@@ -14,12 +14,13 @@ try {
   const res = await fetch(document.body.dataset.schema);
   if (!res.ok) throw new Error("Could not read settings.json");
   const schema = await res.json();
-  const fields = flatten(schema.groups);
+  const groups = settingsGroups(schema);
+  const fields = flatten(groups);
   if (new Set(fields.map(f => f.id)).size !== fields.length) throw new Error("Duplicate setting IDs");
   $("widgetName").textContent = schema.name;
   let state = decode(fields, new URLSearchParams(location.search));
-  const controlGroups = schema.groups.filter(group => group.id !== "connection");
-  const connectionGroup = schema.groups.find(group => group.id === "connection");
+  const controlGroups = groups.filter(group => group.id !== "connection");
+  const connectionGroup = groups.find(group => group.id === "connection");
   let packet = samples.native, activeGroup = controlGroups[0]?.id, currentTarget, activePick;
   let connectedKey, stopConnection;
   const expanded = new Set();
@@ -44,13 +45,13 @@ try {
     post({ kind:"highlight", target });
   }
   function syncSocket() {
-    const { port, source } = state.values;
-    const key = port + "|" + source;
+    const { host, port, source } = state.values;
+    const key = host + "|" + port + "|" + source;
     if (key === connectedKey) return;
     connectedKey = key;
     stopConnection?.();
     stopConnection = connect({
-      port, source, onPacket:showPacket,
+      host, port, source, onPacket:showPacket,
       onStatus(value) {
         $("socket").textContent = value;
         $("socket").dataset.connected = value === "Connected";
@@ -70,7 +71,7 @@ try {
 
   function renderGroup() {
     $("connectionSettings").hidden = !connectionGroup;
-    $("groups").hidden = controlGroups.length < 2;
+    $("sidebarHead").hidden = controlGroups.length < 2;
     $("groups").replaceChildren(...controlGroups.map(group => {
       const go = button(group.label, () => {
         activeGroup = group.id;
@@ -82,7 +83,11 @@ try {
       return go;
     }));
     $("form").replaceChildren(...(controlGroups.find(g => g.id === activeGroup)?.fields ?? []).map(renderField));
-    $("connectionFields").replaceChildren(...(connectionGroup?.fields ?? []).map(renderField));
+    const connectionFields = connectionGroup?.fields ?? [];
+    const endpointFields = connectionFields.filter(f => f.id === "host" || f.id === "port");
+    const endpoint = el("fieldset", { className:"endpoint-card" });
+    endpoint.append(el("legend", { textContent:"WebSocket endpoint" }), ...endpointFields.map(renderField));
+    $("connectionFields").replaceChildren(endpoint, ...connectionFields.filter(f => !endpointFields.includes(f)).map(renderField));
   }
 
   function renderField(f) {
@@ -101,8 +106,6 @@ try {
     }
     title.addEventListener("pointerenter", () => hint(true));
     title.addEventListener("pointerleave", () => hint(false));
-    info.addEventListener("focus", () => hint(true));
-    info.addEventListener("blur", () => hint(false));
     info.addEventListener("keydown", event => { if (event.key === "Escape") hint(false); });
     title.append(info, label, tooltip);
     row.append(title, controls);
@@ -145,12 +148,26 @@ try {
       const type = f.type === "input-field" ? f.format : f.type;
       input = el("input", { type });
       if (type === "checkbox") { input.setAttribute("role", "switch"); card.classList.add("toggle-card"); }
-      if (type === "text") input.maxLength = 360;
+      if (type === "text") input.maxLength = f.validate === "ipv4" ? 15 : 360;
+      if (f.validate === "ipv4") { input.inputMode = "decimal"; input.spellcheck = false; }
       if (type === "number") for (const bound of ["min","max","step"]) if (f[bound] != null) input[bound] = f[bound];
       if (type === "checkbox") input.checked = state.values[f.id];
       else input.value = state.values[f.id];
       input.addEventListener("input", () => {
+        if (f.validate === "ipv4") { input.setCustomValidity(""); return; }
         if (type !== "number" || (input.value !== "" && f.id !== "port")) changed(type === "checkbox" ? input.checked : input.value);
+      });
+      if (f.validate === "ipv4") input.addEventListener("change", () => {
+        const value = input.value.trim() ? ipv4(input.value) : f.default;
+        if (!value) {
+          input.setCustomValidity("Enter an IPv4 address, for example 127.0.0.1.");
+          input.reportValidity();
+          return;
+        }
+        input.setCustomValidity("");
+        input.value = value;
+        changed(value);
+        syncSocket();
       });
       if (type === "number") input.addEventListener("change", () => {
         if (input.value !== "") changed(input.value);

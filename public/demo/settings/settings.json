@@ -150,46 +150,6 @@
           "previewTarget": "card"
         }
       ]
-    },
-    {
-      "id": "connection",
-      "label": "Streamer.bot",
-      "icon": "⌁",
-      "fields": [
-        {
-          "id": "source",
-          "label": "Event source",
-          "help": "Both accepts native follows and demo Action packets. Choose just one to avoid duplicates if you forward the same event yourself.",
-          "type": "switch",
-          "default": "both",
-          "options": [
-            {
-              "value": "both",
-              "label": "Both"
-            },
-            {
-              "value": "native",
-              "label": "Native"
-            },
-            {
-              "value": "action",
-              "label": "Action"
-            }
-          ]
-        },
-        {
-          "id": "port",
-          "label": "WebSocket port",
-          "help": "Local Streamer.bot WebSocket port. This is separate from the HTTP server port.",
-          "type": "input-field",
-          "format": "number",
-          "min": 1,
-          "max": 65535,
-          "step": 1,
-          "default": 8080,
-          "variable": false
-        }
-      ]
     }
   ]
 }

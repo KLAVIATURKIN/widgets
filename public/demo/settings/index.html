@@ -10,6 +10,7 @@
 </head>
 <body data-schema="./settings.json" data-widget="../index.html">
   <header class="link-bar" aria-label="Widget link">
+    <h1 id="widgetName">Widget</h1>
     <div class="url-control">
       <label class="sr" for="output">OBS Browser Source URL</label>
       <input id="output" type="url" readonly spellcheck="false" tabindex="-1">
@@ -20,8 +21,7 @@
   </header>
   <main class="workbench">
     <aside class="inspector" aria-label="Widget settings">
-      <div class="sidebar-head">
-        <h1 id="widgetName">Widget Settings</h1>
+      <div class="sidebar-head" id="sidebarHead">
         <nav id="groups" aria-label="Setting groups"></nav>
       </div>
       <div class="sidebar-content">

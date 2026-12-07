@@ -1,3 +1,58 @@
+const connectionGroup = {
+  "id": "connection",
+  "label": "Streamer.bot",
+  "icon": "⌁",
+  "fields": [
+    {
+      "id": "host",
+      "label": "IP address",
+      "help": "IPv4 address of the Streamer.bot WebSocket server.",
+      "type": "input-field",
+      "format": "text",
+      "validate": "ipv4",
+      "default": "127.0.0.1",
+      "variable": false
+    },
+    {
+      "id": "port",
+      "label": "WebSocket port",
+      "help": "Local Streamer.bot WebSocket port. This is separate from the HTTP server port.",
+      "type": "input-field",
+      "format": "number",
+      "min": 1,
+      "max": 65535,
+      "step": 1,
+      "default": 8080,
+      "variable": false
+    },
+    {
+      "id": "source",
+      "label": "Event source",
+      "help": "Both accepts native follows and demo Action packets. Choose just one to avoid duplicates if you forward the same event yourself.",
+      "type": "switch",
+      "default": "both",
+      "options": [
+        {
+          "value": "both",
+          "label": "Both"
+        },
+        {
+          "value": "native",
+          "label": "Native"
+        },
+        {
+          "value": "action",
+          "label": "Action"
+        }
+      ]
+    }
+  ]
+};
+
+export function settingsGroups(schema) {
+  return [...schema.groups.filter(group => group.id !== "connection"), connectionGroup];
+}
+
 export function flatten(groups) {
   function walk(fields) {
     return fields.flatMap(f => [f, ...walk(f.children?.fields ?? [])]);
@@ -42,7 +97,14 @@ export function readPath(obj, path) {
   return obj;
 }
 
+export function ipv4(value) {
+  if (typeof value !== "string" || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value.trim())) return undefined;
+  const octets = value.trim().split(".").map(Number);
+  return octets.every(n => n <= 255) ? octets.join(".") : undefined;
+}
+
 export function literal(f, value) {
+  if (f.validate === "ipv4") return ipv4(value) ?? f.default;
   if (f.type === "checkbox") {
     if (value === true || value === "true") return true;
     if (value === false || value === "false") return false;
@@ -148,13 +210,15 @@ export const samples = {
   action: { type: "widgets.demo", source: "Sample · Action", data: { args: { viewerName: "Morgan Lee", isTest: false, points: 250 } } }
 };
 
-export function connect({ port, source, onPacket, onStatus }, Socket = globalThis.WebSocket) {
+export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus }, Socket = globalThis.WebSocket) {
+  const address = ipv4(host) ?? "127.0.0.1";
+  const endpointPort = Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8080;
   let socket, timer, stopped = false, retry = 1000;
   let generation = 0;
   function start() {
     const attempt = ++generation;
     onStatus("Connecting");
-    try { socket = new Socket("ws://127.0.0.1:" + port + "/"); }
+    try { socket = new Socket("ws://" + address + ":" + endpointPort + "/"); }
     catch { onStatus("Unavailable"); return; }
     const current = socket;
     current.addEventListener("open", () => {
