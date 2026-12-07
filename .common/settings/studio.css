@@ -1,7 +1,8 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--page:#181818;--row:#202020;--raised:#272727;--field:#161616;--rule:#363636;--muted:#a9a9a9;--text:#f2f2f2;--blue:#77b7ff;--mono:ui-monospace,Consolas,monospace;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 html,body{width:100%;height:100%;margin:0}
-body{min-width:320px;background:var(--page);color:var(--text)}
+body{min-width:320px;background:var(--page);color:var(--text);-webkit-user-select:none;user-select:none}
+input:is(:not([type]),[type=text],[type=number],[type=url]),textarea{-webkit-user-select:text;user-select:text}
 button,input,select{font:inherit;color:inherit}
 button,input,select{border:1px solid var(--rule);border-radius:5px;background:var(--field)}
 button{padding:6px 9px;cursor:pointer;font-weight:550;white-space:nowrap;line-height:1.35}
@@ -32,8 +33,9 @@ h2{font-size:15px;font-weight:640}
 .row:has(.binding:not([hidden]))>.setting-help{grid-row:1 / span 2}
 .setting-label{grid-column:2;grid-row:1;align-self:center;padding:6px 7px;font-size:13px;font-weight:550;overflow-wrap:anywhere}
 .setting-controls{grid-column:3;grid-row:1;justify-content:flex-end;align-self:center;padding:5px 7px}
-.setting-controls input[type=text]{width:clamp(96px,17vw,224px);max-width:42vw}
-.setting-controls input[type=number]{width:68px}
+.row:has(>.setting-controls>:is(input[type=text],input[type=number],.scrub-field)){grid-template-columns:36px fit-content(32%) minmax(0,1fr)}
+.setting-controls>:is(input[type=text],input[type=number],.scrub-field){flex:1 1 0;width:0}
+.setting-controls>.iconBtn{flex:none}
 .iconBtn{display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--muted);background:transparent;font:500 13px var(--mono)}
 .tooltip{position:absolute;z-index:5;inset:calc(100% - 1px) auto auto 7px;max-width:min(310px,calc(100% - 14px));padding:7px 9px;border:1px solid #4a4a4a;border-radius:5px;background:#141414;color:var(--text);box-shadow:0 5px 16px #0008;font-size:12px}
 .segment{display:flex;padding:2px;background:#151515;box-shadow:inset 0 0 0 1px var(--rule);border-radius:5px;gap:2px}
@@ -69,7 +71,7 @@ code{font-family:var(--mono)}
 #importer input{width:100%}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(max-width:740px){.workbench{grid-template-columns:1fr;grid-template-rows:minmax(210px,38dvh) minmax(0,1fr)}.canvas{grid-row:1}.inspector{grid-row:2;border-right:0;border-top:1px solid var(--rule)}.setting-controls input[type=text]{width:clamp(96px,38vw,224px)}}
+@media(max-width:740px){.workbench{grid-template-columns:1fr;grid-template-rows:minmax(210px,38dvh) minmax(0,1fr)}.canvas{grid-row:1}.inspector{grid-row:2;border-right:0;border-top:1px solid var(--rule)}}
 
 /* Nutty-style source bar. The visible URL is the copy target. */
 body{display:grid;grid-template-rows:auto minmax(0,1fr)}
@@ -106,7 +108,7 @@ input[role=switch]:checked::before{transform:translateX(15px);background:#fff}
 .fine-tune-body>.setting>.row>.setting-label{font-size:12px}
 .picker-shade>div{position:fixed;z-index:8;background:#0009;pointer-events:none}
 .scrub-field{display:flex;align-items:center;gap:4px;min-width:0;border:1px solid #3d3d3d;border-radius:5px;background:#171717;padding:2px 4px}
-.scrub-field input[type=number]{background:transparent;border:0;padding:2px;width:40px;font-variant-numeric:tabular-nums}
+.scrub-field input[type=number]{flex:1 1 0;background:transparent;border:0;padding:2px;width:0;font-variant-numeric:tabular-nums}
 .scrub-handle{cursor:ew-resize;touch-action:none;user-select:none;color:var(--muted);padding:1px 3px}
 .scrub-unit{font-size:10px;color:var(--muted)}
 .picker{position:fixed;inset:auto;margin:0;max-height:var(--available, min(520px,96vh));overflow:auto;width:min(510px,calc(100vw - 16px));z-index:9;box-shadow:0 12px 32px #000a}
@@ -133,3 +135,7 @@ input[role=switch]:checked::before{transform:translateX(15px);background:#fff}
 .endpoint-row>input{width:100%;margin:4px 0}
 .endpoint-card input:invalid{border-color:#d08075}
 @media(max-width:425px){.link-bar h1{font-size:12px;padding-right:0;max-width:23vw}.link-bar>button{padding-inline:6px}}
+@media(max-width:425px){
+  .row:has(>.setting-controls>:is(input[type=text],input[type=number],.scrub-field))>.setting-label{padding-inline:3px}
+  .setting-controls:has(>:is(input[type=text],input[type=number],.scrub-field)){gap:4px;padding-inline:4px}
+}

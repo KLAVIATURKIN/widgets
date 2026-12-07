@@ -124,7 +124,7 @@
                 "step": 1,
                 "default": 30,
                 "previewTarget": "message",
-                "slider": true
+                "unit": "px"
               }
             ]
           }
@@ -147,7 +147,8 @@
           "max": 760,
           "step": 1,
           "default": 500,
-          "previewTarget": "card"
+          "previewTarget": "card",
+          "unit": "px"
         }
       ]
     }

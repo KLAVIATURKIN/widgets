@@ -222,11 +222,14 @@ try {
     }
     input.id = "field-" + f.id;
     if (f.type === "switch") label.removeAttribute("for");
-    if (f.slider && f.format === "number") {
+    if (f.format === "number" && (f.unit === "px" || f.slider)) {
       // Vanilla DOM port of the BeautifulUI Fine-tune Card's scrub field.
       scrub = el("span", { className:"scrub-handle", textContent:"↔", tabIndex:0, title:"Drag to adjust " + f.label });
       scrub.setAttribute("role", "slider");
-      for (const [k,v] of Object.entries({ label:f.label + " adjustment", valuenow:state.values[f.id], valuemin:f.min, valuemax:f.max })) scrub.setAttribute("aria-" + k, v);
+      for (const [k,v] of Object.entries({ label:f.label + " adjustment", valuenow:state.values[f.id], valuemin:f.min, valuemax:f.max })) {
+        if (v != null) scrub.setAttribute("aria-" + k, v);
+      }
+      const step = f.step ?? 1;
       let drag;
       function setNumber(value) { changed(value); input.value = state.values[f.id]; }
       scrub.addEventListener("pointerdown", e => {
@@ -235,14 +238,14 @@ try {
         drag = { x:e.clientX, v:state.values[f.id] };
       });
       scrub.addEventListener("pointermove", e => {
-        if (drag) setNumber(drag.v + (e.clientX - drag.x) / 2 * f.step);
+        if (drag) setNumber(drag.v + (e.clientX - drag.x) / 2 * step);
       });
       for (const event of ["pointerup","pointercancel","lostpointercapture"]) scrub.addEventListener(event, () => { drag = undefined; });
       scrub.addEventListener("keydown", e => {
         const direction = { ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1 }[e.key];
         if (!direction || input.disabled) return;
         e.preventDefault();
-        setNumber(state.values[f.id] + direction * f.step * (e.shiftKey ? 10 : 1));
+        setNumber(state.values[f.id] + direction * step * (e.shiftKey ? 10 : 1));
       });
       const scrubField = el("div", { className:"scrub-field" });
       scrubField.append(scrub, input, el("span",{className:"scrub-unit",textContent:"px"}));
