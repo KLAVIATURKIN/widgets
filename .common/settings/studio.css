@@ -8,7 +8,8 @@ button,input,select{border:1px solid var(--rule);border-radius:5px;background:va
 button{padding:6px 9px;cursor:pointer;font-weight:550;white-space:nowrap;line-height:1.35}
 button:hover:not(:disabled){background:#2c2c2c;border-color:#565656}
 button:disabled{opacity:.42;cursor:not-allowed}
-:where(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+:where(button,select,summary,[tabindex]:not(input,textarea)):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+:where(input,textarea):focus{outline:none}
 .primary{color:#111820;background:#81baff;border-color:#81baff}
 .primary:hover:not(:disabled){color:#111820;background:#a5cfff;border-color:#a5cfff}
 input:not([type=checkbox],[type=color],[type=range]),select{min-width:0;padding:6px 8px}
@@ -33,7 +34,8 @@ h2{font-size:15px;font-weight:640}
 .row:has(.binding:not([hidden]))>.setting-help{grid-row:1 / span 2}
 .setting-label{grid-column:2;grid-row:1;align-self:center;padding:6px 7px;font-size:13px;font-weight:550;overflow-wrap:anywhere}
 .setting-controls{grid-column:3;grid-row:1;justify-content:flex-end;align-self:center;padding:5px 7px}
-.row:has(>.setting-controls>:is(input[type=text],input[type=number],.scrub-field)){grid-template-columns:36px fit-content(32%) minmax(0,1fr)}
+.row:has(>.setting-controls>input[type=number]){grid-template-columns:36px fit-content(32%) minmax(0,1fr)}
+.row:has(>.setting-controls>:is(input[type=text],.scrub-field)){grid-template-columns:36px minmax(0,1fr) max(40%,148px)}
 .setting-controls>:is(input[type=text],input[type=number],.scrub-field){flex:1 1 0;width:0}
 .setting-controls>.iconBtn{flex:none}
 .iconBtn{display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--muted);background:transparent;font:500 13px var(--mono)}

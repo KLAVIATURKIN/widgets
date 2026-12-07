@@ -248,7 +248,8 @@ try {
         setNumber(state.values[f.id] + direction * step * (e.shiftKey ? 10 : 1));
       });
       const scrubField = el("div", { className:"scrub-field" });
-      scrubField.append(scrub, input, el("span",{className:"scrub-unit",textContent:"px"}));
+      scrubField.append(scrub, input);
+      if (f.unit === "px") scrubField.append(el("span", { className:"scrub-unit", textContent:"px" }));
       controls.append(scrubField);
     } else controls.append(input);
     if (f.type === "checkbox") {
