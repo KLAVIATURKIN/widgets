@@ -95,7 +95,10 @@ try {
   function renderField(f) {
     const card = el("div", { className:"setting" });
     card.dataset.field = f.id;
-    const row = el("div", { className:"row" }), title = el("div", { className:"setting-label" }), controls = el("div", { className:"setting-controls" });
+    const row = el("div", { className:"row" });
+    const helpArea = el("div", { className:"setting-help" });
+    const title = el("div", { className:"setting-label" });
+    const controls = el("div", { className:"setting-controls" });
     const label = el("label", { textContent:f.label, htmlFor:"field-" + f.id });
     const tooltip = el("p", { id:"help-" + f.id, className:"tooltip", textContent:f.help, hidden:true });
     tooltip.setAttribute("role", "tooltip");
@@ -106,11 +109,12 @@ try {
       tooltip.hidden = !visible;
       highlight(visible ? f.previewTarget : undefined);
     }
-    title.addEventListener("pointerenter", () => hint(true));
-    title.addEventListener("pointerleave", () => hint(false));
+    helpArea.addEventListener("pointerenter", () => hint(true));
+    helpArea.addEventListener("pointerleave", () => hint(false));
     info.addEventListener("keydown", event => { if (event.key === "Escape") hint(false); });
-    title.append(info, label, tooltip);
-    row.append(title, controls);
+    helpArea.append(info, tooltip);
+    title.append(label);
+    row.append(helpArea, title, controls);
     card.append(row);
 
     const childBox = f.children && el("div", { className:"fine-tune", id:"children-" + f.id });
@@ -233,7 +237,7 @@ try {
         input.disabled = Boolean(b) && f.type !== "checkbox";
         if (b && f.type === "checkbox") input.setAttribute("aria-label", f.label + " fallback");
         if (scrub && input.disabled) { scrub.tabIndex = -1; scrub.setAttribute("aria-disabled", "true"); }
-        card.append(bindLine);
+        row.append(bindLine);
       }
     } else {
       card.addEventListener("contextmenu", event => {
