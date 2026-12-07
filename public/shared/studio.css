@@ -25,7 +25,7 @@ h2{font-size:15px;font-weight:640}
 #groups button[aria-pressed=true]{color:var(--text);border-bottom-color:var(--blue)}
 .sidebar-content{min-height:0;overflow:auto;scrollbar-color:#555 transparent;padding:8px 12px}
 .setting{position:relative;margin:0 0 5px;padding:0;border:1px solid #303030;background:var(--row);border-radius:6px}
-.setting:focus-within{border-color:#505050;background:#232323}
+.setting:hover,.setting:focus-within{border-color:#505050;background:#232323}
 .setting-label,.setting-controls,.binding,.checks,.slider-control{display:flex;align-items:center;gap:6px;min-width:0}
 .row{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,max-content);min-width:0;align-items:stretch}
 .setting-help{display:grid;place-items:center;min-height:36px;grid-column:1;grid-row:1;border-right:1px solid var(--rule)}
