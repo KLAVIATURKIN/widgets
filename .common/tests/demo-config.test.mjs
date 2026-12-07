@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect, evaluateCondition } from "../public/shared/config.js";
+import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect, evaluateCondition } from "../settings/config.js";
 
-const schema = JSON.parse(await readFile(new URL("../public/demo/settings/settings.json", import.meta.url), "utf8"));
+const schema = JSON.parse(await readFile(new URL("../../demo/settings/settings.json", import.meta.url), "utf8"));
 const fields = flatten(settingsGroups(schema));
 const base = new URL("http://127.0.0.1:7474/widgets/demo/index.html");
 const defaults = () => decode(fields,new URLSearchParams());

@@ -150,7 +150,7 @@ try {
     card.append(row);
 
     const childBox = f.children && el("div", { className:"fine-tune", id:"children-" + f.id });
-    let pencil, input, bindLine, scrub;
+    let pencil, input, bindLine, slider;
     function children() {
       if (!childBox) return;
       const available = f.children.showWhen !== "notEmpty" || String(state.values[f.id]).trim() !== "";
@@ -160,7 +160,7 @@ try {
     }
     function changed(value) {
       state.values[f.id] = literal(f, value);
-      if (scrub) scrub.setAttribute("aria-valuenow", state.values[f.id]);
+      if (slider) slider.value = state.values[f.id];
       children();
       syncPreview();
       if (f.id === "source") syncSocket();
@@ -216,30 +216,17 @@ try {
     input.id = "field-" + f.id;
     if (f.type === "switch") label.removeAttribute("for");
     if (f.slider && f.format === "number") {
-      // Vanilla DOM port of the BeautifulUI Fine-tune Card's scrub field.
-      scrub = el("span", { className:"scrub-handle", textContent:"↔", tabIndex:0, title:"Drag to adjust " + f.label });
-      scrub.setAttribute("role", "slider");
-      for (const [k,v] of Object.entries({ label:f.label + " adjustment", valuenow:state.values[f.id], valuemin:f.min, valuemax:f.max })) scrub.setAttribute("aria-" + k, v);
-      let drag;
-      function setNumber(value) { changed(value); input.value = state.values[f.id]; }
-      scrub.addEventListener("pointerdown", e => {
-        if (input.disabled || e.button !== 0) return;
-        scrub.setPointerCapture?.(e.pointerId);
-        drag = { x:e.clientX, v:state.values[f.id] };
+      slider = el("input", {
+        type:"range", min:f.min, max:f.max, step:f.step, value:state.values[f.id],
+        ariaLabel:f.label + " adjustment"
       });
-      scrub.addEventListener("pointermove", e => {
-        if (drag) setNumber(drag.v + (e.clientX - drag.x) / 2 * f.step);
+      slider.addEventListener("input", () => {
+        changed(slider.value);
+        input.value = state.values[f.id];
       });
-      for (const event of ["pointerup","pointercancel","lostpointercapture"]) scrub.addEventListener(event, () => { drag = undefined; });
-      scrub.addEventListener("keydown", e => {
-        const direction = { ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1 }[e.key];
-        if (!direction || input.disabled) return;
-        e.preventDefault();
-        setNumber(state.values[f.id] + direction * f.step * (e.shiftKey ? 10 : 1));
-      });
-      const scrubField = el("div", { className:"scrub-field" });
-      scrubField.append(scrub, input, el("span",{className:"scrub-unit",textContent:"px"}));
-      controls.append(scrubField);
+      const adjustment = el("div", { className:"number-adjustment" });
+      adjustment.append(slider, input, el("span", { className:"number-unit", textContent:"px" }));
+      controls.append(adjustment);
     } else controls.append(input);
     if (f.type === "checkbox") {
       card.addEventListener("click", event => {
@@ -268,7 +255,7 @@ try {
         }));
         input.disabled = Boolean(b) && f.type !== "checkbox";
         if (b && f.type === "checkbox") input.setAttribute("aria-label", f.label + " fallback");
-        if (scrub && input.disabled) { scrub.tabIndex = -1; scrub.setAttribute("aria-disabled", "true"); }
+        if (slider) slider.disabled = input.disabled;
         row.append(bindLine);
       }
     } else {

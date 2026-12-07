@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Widget Settings</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="../../shared/settings-shell.css">
-  <script type="module" src="../../shared/settings-loader.js"></script>
+  <script type="module">
+    try {
+      await import("../../.common/settings/settings-loader.js")
+        .catch(() => import("../../common/settings/settings-loader.js"));
+    } catch (error) {
+      console.error(error);
+      document.getElementById("settingsError").hidden = false;
+    }
+  </script>
 </head>
 <body>
   <iframe id="settingsEditor" title="Widget settings" allow="clipboard-write 'self'" hidden></iframe>

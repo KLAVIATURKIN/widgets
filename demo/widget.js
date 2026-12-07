@@ -1,5 +1,3 @@
-import { flatten, settingsGroups, decode, resolve, connect } from "../shared/config.js";
-
 const preview = new URLSearchParams(location.search).get("preview") === "1" && parent !== window;
 const card = document.querySelector(".signal");
 const message = document.querySelector("#message");
@@ -7,6 +5,8 @@ const badge = document.querySelector(".signal-badge");
 const fonts = { system: "system-ui, sans-serif", serif: "Georgia, serif", mono: "ui-monospace, Consolas, monospace" };
 
 try {
+  const { flatten, settingsGroups, decode, resolve, connect } =
+    await import("../.common/settings/config.js").catch(() => import("../common/settings/config.js"));
   const response = await fetch("./settings/settings.json");
   if (!response.ok) throw new Error("Missing settings");
   const schema = await response.json();

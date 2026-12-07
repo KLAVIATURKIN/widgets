@@ -1,16 +1,23 @@
 # Signal Card demo
 
-A static OBS overlay and reusable settings editor. No build step, CDN, or database is required. The demo schema is `public/demo/settings/settings.json`.
+A static OBS overlay and reusable settings editor. No build step, CDN, or database is required. The demo schema is `demo/settings/settings.json`.
 
 ## Start locally
 
-1. In Streamer.bot, open **Servers/Clients → HTTP Server**. Add a mapping named `widgets` pointing to the repository's `public` directory. Start the server on `127.0.0.1:7474` (or use your configured port).
+1. In Streamer.bot, open **Servers/Clients → HTTP Server**. Replace the old `widgets` mapping to `public` with these mappings, pointing to folders in the checkout:
+
+   | Path | Folder |
+   | --- | --- |
+   | `widgets/demo` | `demo` |
+   | `widgets/common` | `.common` |
+
+   Start the server on `127.0.0.1:7474` (or your configured port). The editor and overlay accept either `common` or `.common` as the HTTP path for shared files. The repository folder is always `.common`.
 2. Open `http://127.0.0.1:7474/widgets/demo/settings/index.html`. Use **Copy link** and paste the URL into an OBS **Browser Source**. Give the source enough space for the card, such as 800 × 300. Don't enable **Local file** in OBS.
 3. For live events, start Streamer.bot's separate WebSocket server and set its **IP address** and **Port** in the **Streamer.bot** section at the bottom of the settings panel. The defaults are `127.0.0.1` and `8080`. Keep both servers on loopback when OBS and Streamer.bot are on the same PC. For a trusted LAN deployment, enter the Streamer.bot machine's IPv4 address instead. The demo is a read-only WebSocket client and does not send Action requests or store a WebSocket password in the widget URL.
 
 The default overlay waits for an event before showing its template; the editor starts with sample data. A message without tokens can render immediately.
 
-The same files can be previewed without Streamer.bot: from the repository root, run `python -m http.server 7474 --bind 127.0.0.1 --directory public` and open `http://127.0.0.1:7474/demo/settings/index.html`.
+The same files can be previewed without Streamer.bot: from the repository root, run `python -m http.server 7474 --bind 127.0.0.1` and open `http://127.0.0.1:7474/demo/settings/index.html`.
 
 If you tested an earlier revision, update the checked-out branch and hard-refresh the settings page. The editor now loads standard `.js` modules; it does not depend on `.mjs` MIME handling. The event inspector and sample buttons are inside the collapsible **Streamer.bot** section.
 
@@ -53,26 +60,26 @@ public class CPHInline
 - Named aliases such as `{viewerName}` can resolve different paths for native and Action events. Unmapped leaves use `{event.some.path}` and depend on the payload shape. A missing numeric or boolean binding falls back to the field's literal value; an unresolved text token stays visible so it is easy to spot.
 - Export includes changed values and bindings only; it does not include the captured event. **Import** and **Reset** replace the editor state. The live preview and OBS use the same overlay page and schema.
 
-Design references: [BeautifulUI](https://www.beautifului.dev/) for inspector, code panel, and fine-tune patterns; [n8n data mapping](https://docs.n8n.io/data/data-mapping/data-mapping-ui/) for the event picker; [Nutty's Now Playing](https://github.com/nuttylmao/nutty.gg/tree/main/now-playing) for URL-based widget settings. Fine-tune Card, Prompt Bar, and Code Block are adapted from the [MIT-licensed BeautifulUI React primitives](https://github.com/TurboKach/ai-native-react-components) into static HTML, CSS, and JavaScript. See the [third-party notice](../THIRD_PARTY_NOTICES.md).
+Design references: [BeautifulUI](https://www.beautifului.dev/) for inspector, code panel, and fine-tune patterns; [n8n data mapping](https://docs.n8n.io/data/data-mapping/data-mapping-ui/) for the event picker; [Nutty's Now Playing](https://github.com/nuttylmao/nutty.gg/tree/main/now-playing) for URL-based widget settings. The editor uses native HTML controls and project code; no component library is bundled.
 
 ## Add a widget
 
-Use the same directory depth as `public/demo/`:
+Keep widgets beside `.common/` at the repository root:
 
 ```text
-public/
-  my-widget/
+.common/
+  settings/
     index.html
-    widget.js
-    widget.css
-    settings/
-      index.html
-      settings.json
-  shared/
-    settings.html
+my-widget/
+  index.html
+  widget.js
+  widget.css
+  settings/
+    index.html
+    settings.json
 ```
 
-1. Use a URL-safe widget folder name such as `my-widget`, with letters, numbers, hyphens, or underscores. Copy the small `public/demo/settings/index.html` launcher into `my-widget/settings/` unchanged. It opens `public/shared/settings.html` for the current widget, while keeping the original settings URL in the address bar. The shared editor finds the adjacent JSON and overlay from the folder name. Change markup, styles, or editor logic in `public/shared/` once to update every widget.
+1. Use a URL-safe widget folder name such as `my-widget`, with letters, numbers, hyphens, or underscores. Copy the small `demo/settings/index.html` launcher into `my-widget/settings/` unchanged. It opens `.common/settings/index.html` for the current widget, while keeping the original settings URL in the address bar. The shared editor finds the adjacent JSON and overlay from the folder name. Change markup, styles, or editor logic in `.common/settings/` once to update every widget.
 2. Create `my-widget/settings/settings.json` with a short `name`, widget-specific `groups` and `fields`, and `events` if needed. The connection fields are supplied by `settingsGroups(schema)`; don't copy them into the JSON.
-3. Build the new overlay's `index.html` and rendering code. Use `public/demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. If the widget needs events other than the demo's Follow and Action packets, add the appropriate subscription and event mapping.
-4. Keep the existing Streamer.bot mapping for `public/` and open `/widgets/my-widget/settings/index.html`. The shared scripts and styles need no copies.
+3. Build the new overlay's `index.html` and rendering code. Use `demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. If the widget needs events other than the demo's Follow and Action packets, add the appropriate subscription and event mapping.
+4. Keep the shared mapping and add `widgets/my-widget` for the new folder, then open `/widgets/my-widget/settings/index.html`. The shared scripts and styles need no copies.
