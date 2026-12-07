@@ -26,6 +26,12 @@ try {
   let packet = samples.native, activeGroup = controlGroups[0]?.id, currentTarget, activePick;
   let connectedKey, stopConnection;
   const expanded = new Set();
+  const inspector = document.querySelector(".inspector");
+  const pickerShade = el("div", { className:"picker-shade", hidden:true });
+  pickerShade.setAttribute("aria-hidden", "true");
+  const shadePanels = Array.from({ length:4 }, () => el("div"));
+  pickerShade.append(...shadePanels);
+  document.body.append(pickerShade);
 
   function post(message) {
     preview.contentWindow?.postMessage({ channel:"signal-preview", ...message }, location.origin);
@@ -72,6 +78,7 @@ try {
   preview.src = previewURL.href;
 
   function renderGroup() {
+    if (picker.open) closePicker();
     $("connectionSettings").hidden = !connectionGroup;
     $("sidebarHead").hidden = controlGroups.length < 2;
     $("groups").replaceChildren(...controlGroups.map(group => {
@@ -129,7 +136,7 @@ try {
     card.dataset.field = f.id;
     const row = el("div", { className:"row" });
     const helpArea = el("div", { className:"setting-help" });
-    const title = el("div", { className:"setting-label" });
+    const title = el(f.children ? "h3" : "div", { className:"setting-label" });
     const controls = el("div", { className:"setting-controls" });
     const label = el("label", { textContent:f.label, htmlFor:"field-" + f.id });
     const tooltip = el("p", { id:"help-" + f.id, className:"tooltip", textContent:f.help, hidden:true });
@@ -280,31 +287,57 @@ try {
     }
 
     if (childBox) {
-      pencil = button("✎", () => {
+      function toggleChildren() {
+        if (pencil.disabled) return;
         if (expanded.has(f.id)) expanded.delete(f.id); else expanded.add(f.id);
         children();
-      }, { className:"iconBtn", title:"Fine-tune " + f.label, ariaLabel:"Fine-tune " + f.label });
+      }
+      pencil = button("✎", toggleChildren, { className:"iconBtn", title:"Fine-tune " + f.label, ariaLabel:"Fine-tune " + f.label });
       pencil.setAttribute("aria-controls", childBox.id);
       controls.append(pencil);
-      const fineHead = el("div", { className:"fine-tune-head" });
-      const closeFine = button("Done", () => { expanded.delete(f.id); children(); pencil.focus(); }, { className:"fine-done" });
-      fineHead.append(el("h3", { textContent:f.label + " styling" }), closeFine);
+      card.addEventListener("click", event => {
+        if (pencil.disabled || event.target.closest(".setting") !== card ||
+            event.target.closest(".setting-controls, .info-dot, .tooltip, .binding, .fine-tune, a, button, input, select, textarea")) return;
+        if (event.target.closest("label")) event.preventDefault();
+        toggleChildren();
+      });
       const fineBody = el("div", { className:"fine-tune-body" });
-      const fineFooter = el("div", { className:"fine-tune-footer" });
-      for (const fChild of f.children.fields) (fChild.type === "font" ? fineFooter : fineBody).append(renderField(fChild));
-      childBox.append(fineHead, fineBody, fineFooter);
+      fineBody.append(...f.children.fields.map(renderField));
+      childBox.append(fineBody);
       card.append(childBox);
       children();
     }
     return card;
   }
 
+  function shadeInspector(rect, width, height) {
+    const sidebar = inspector.getBoundingClientRect();
+    const left = Math.max(0, sidebar.left), top = Math.max(0, sidebar.top);
+    const right = Math.min(width, sidebar.right), bottom = Math.min(height, sidebar.bottom);
+    const bound = (x, min, max) => Math.min(max, Math.max(min, x));
+    const x1 = bound(rect.left, left, right), x2 = bound(rect.right, left, right);
+    const y1 = bound(rect.top, top, bottom), y2 = bound(rect.bottom, top, bottom);
+    const panels = [
+      [left, top, right - left, y1 - top],
+      [left, y2, right - left, bottom - y2],
+      [left, y1, x1 - left, y2 - y1],
+      [x2, y1, right - x2, y2 - y1]
+    ];
+    shadePanels.forEach((panel, i) => {
+      const [x,y,w,h] = panels[i];
+      Object.assign(panel.style, { left:x + "px", top:y + "px", width:Math.max(0,w) + "px", height:Math.max(0,h) + "px" });
+    });
+    pickerShade.hidden = right <= left || bottom <= top;
+  }
+
   function positionPicker() {
-    if (!picker.open || !activePick?.card.isConnected) return;
+    if (!picker.open) return;
+    if (!activePick?.card.isConnected) { closePicker(); return; }
     const rect = activePick.card.getBoundingClientRect();
     const viewport = document.documentElement;
     const width = viewport.clientWidth || innerWidth;
     const height = viewport.clientHeight || innerHeight;
+    shadeInspector(rect, width, height);
     const gap = 7, pad = 8;
     const below = height - rect.bottom - gap - pad;
     const above = rect.top - gap - pad;
@@ -316,12 +349,14 @@ try {
     picker.style.top = (useBelow ? Math.max(pad, rect.bottom + gap) : Math.max(pad, rect.top - size.height - gap)) + "px";
   }
   function closePicker(restoreFocus = false) {
+    pickerShade.hidden = true;
     if (!picker.open) return;
     const owner = activePick;
     picker.close();
     activePick = undefined;
     if (restoreFocus && owner?.input.tabIndex >= 0) owner.input.focus();
   }
+  picker.addEventListener("close", () => { if (!picker.open) pickerShade.hidden = true; });
   addEventListener("resize", positionPicker);
   addEventListener("scroll", event => { if (!event.target?.nodeType || !picker.contains(event.target)) positionPicker(); }, true);
   document.addEventListener("pointerdown", event => {
