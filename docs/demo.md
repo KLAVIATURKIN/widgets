@@ -69,9 +69,10 @@ public/
       index.html
       settings.json
   shared/
+    settings.html
 ```
 
-1. Copy `public/demo/settings/index.html` into `my-widget/settings/` unchanged. The relative paths load its adjacent JSON, the new widget's `../index.html`, and the common editor.
+1. Use a URL-safe widget folder name such as `my-widget`, with letters, numbers, hyphens, or underscores. Copy the small `public/demo/settings/index.html` launcher into `my-widget/settings/` unchanged. It opens `public/shared/settings.html` for the current widget, while keeping the original settings URL in the address bar. The shared editor finds the adjacent JSON and overlay from the folder name. Change markup, styles, or editor logic in `public/shared/` once to update every widget.
 2. Create `my-widget/settings/settings.json` with a short `name`, widget-specific `groups` and `fields`, and `events` if needed. The connection fields are supplied by `settingsGroups(schema)`; don't copy them into the JSON.
 3. Build the new overlay's `index.html` and rendering code. Use `public/demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. If the widget needs events other than the demo's Follow and Action packets, add the appropriate subscription and event mapping.
 4. Keep the existing Streamer.bot mapping for `public/` and open `/widgets/my-widget/settings/index.html`. The shared scripts and styles need no copies.

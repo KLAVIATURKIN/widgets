@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const publicRoot = new URL("../public/", import.meta.url);
 
-for (const path of ["demo/index.html", "demo/settings/index.html"]) {
+for (const [path, moduleCount] of [["demo/index.html",2], ["demo/settings/index.html",2], ["shared/settings.html",3]]) {
   test(path + " uses static-server-compatible script and favicon URLs", async () => {
     const page = new URL(path, publicRoot);
     const html = await readFile(page, "utf8");
@@ -22,6 +22,6 @@ for (const path of ["demo/index.html", "demo/settings/index.html"]) {
       }
     }
     await checkScript(new URL(scripts[0][1], page));
-    assert.equal(seen.size, 2);
+    assert.equal(seen.size, moduleCount);
   });
 }

@@ -1,3 +1,4 @@
+import { resourcesFor } from "./settings-context.js";
 import { flatten, settingsGroups, decode, encode, literal, ipv4, bindingAllowed, samples, connect } from "./config.js";
 const $ = id => document.getElementById(id);
 const el = (name, options = {}) => Object.assign(document.createElement(name), options);
@@ -6,12 +7,13 @@ const button = (text, fn, options = {}) => {
   b.addEventListener("click", fn);
   return b;
 };
-const widgetURL = new URL(document.body.dataset.widget, location.href);
+
 const preview = $("preview"), picker = $("picker"), importer = $("importer");
 const tell = text => { $("notice").textContent = text; };
 
 try {
-  const res = await fetch(document.body.dataset.schema);
+  const { widget: widgetURL, schema: schemaURL } = resourcesFor(location.href);
+  const res = await fetch(schemaURL);
   if (!res.ok) throw new Error("Could not read settings.json");
   const schema = await res.json();
   const groups = settingsGroups(schema);
