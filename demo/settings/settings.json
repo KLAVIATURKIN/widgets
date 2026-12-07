@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "name": "Signal Card",
+  "events": {
+    "Twitch.Follow": {
+      "variables": {
+        "viewerName": {
+          "path": "targetUser.name",
+          "type": "text",
+          "sample": "Alex Rivera"
+        },
+        "isTest": {
+          "path": "isTest",
+          "type": "boolean",
+          "sample": true
+        }
+      }
+    },
+    "widgets.demo": {
+      "variables": {
+        "viewerName": {
+          "path": "args.viewerName",
+          "type": "text",
+          "sample": "Alex Rivera"
+        },
+        "isTest": {
+          "path": "args.isTest",
+          "type": "boolean",
+          "sample": true
+        },
+        "points": {
+          "path": "args.points",
+          "type": "number",
+          "sample": 250
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "appearance",
+      "label": "Appearance",
+      "icon": "◈",
+      "fields": [
+        {
+          "id": "layout",
+          "label": "Treatment",
+          "help": "Change the card treatment without moving the on-stream text.",
+          "type": "switch",
+          "default": "signal",
+          "options": [
+            {
+              "value": "signal",
+              "label": "Signal"
+            },
+            {
+              "value": "outline",
+              "label": "Outline"
+            },
+            {
+              "value": "bare",
+              "label": "Bare"
+            }
+          ],
+          "previewTarget": "card"
+        },
+        {
+          "id": "accent",
+          "label": "Accent color",
+          "help": "Colors the live indicator, icon, and edge of the alert.",
+          "type": "color",
+          "default": "#4da6ff",
+          "previewTarget": "accent"
+        },
+        {
+          "id": "message",
+          "label": "Message",
+          "help": "Type a message or right-click the row to insert a variable. Use the pencil to adjust its typography.",
+          "type": "input-field",
+          "format": "text",
+          "default": "Thanks for following, {viewerName}!",
+          "previewTarget": "message",
+          "children": {
+            "showWhen": "notEmpty",
+            "fields": [
+              {
+                "id": "messageColor",
+                "label": "Text color",
+                "help": "Colors the on-stream message.",
+                "type": "color",
+                "default": "#f3f5ef",
+                "previewTarget": "message"
+              },
+              {
+                "id": "messageFont",
+                "label": "Font",
+                "help": "Choose a system font stack; no online fonts are loaded.",
+                "type": "font",
+                "default": "system",
+                "options": [
+                  {
+                    "value": "system",
+                    "label": "System sans"
+                  },
+                  {
+                    "value": "serif",
+                    "label": "Serif"
+                  },
+                  {
+                    "value": "mono",
+                    "label": "Monospace"
+                  }
+                ],
+                "previewTarget": "message"
+              },
+              {
+                "id": "messageSize",
+                "label": "Font size",
+                "help": "Size of the message in pixels.",
+                "type": "input-field",
+                "format": "number",
+                "min": 14,
+                "max": 72,
+                "step": 1,
+                "default": 30,
+                "previewTarget": "message",
+                "unit": "px"
+              }
+            ]
+          }
+        },
+        {
+          "id": "showBadge",
+          "label": "Show badge",
+          "help": "Show the LIVE SIGNAL label, or bind visibility to a boolean event parameter.",
+          "type": "checkbox",
+          "default": true,
+          "previewTarget": "badge"
+        },
+        {
+          "id": "width",
+          "label": "Card width",
+          "help": "Maximum card width in pixels.",
+          "type": "input-field",
+          "format": "number",
+          "min": 260,
+          "max": 760,
+          "step": 1,
+          "default": 500,
+          "previewTarget": "card",
+          "unit": "px"
+        }
+      ]
+    }
+  ]
+}
