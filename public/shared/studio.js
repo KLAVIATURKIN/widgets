@@ -18,7 +18,9 @@ try {
   if (new Set(fields.map(f => f.id)).size !== fields.length) throw new Error("Duplicate setting IDs");
   $("widgetName").textContent = schema.name;
   let state = decode(fields, new URLSearchParams(location.search));
-  let packet = samples.native, activeGroup = schema.groups[0].id, currentTarget, activePick;
+  const controlGroups = schema.groups.filter(group => group.id !== "connection");
+  const connectionGroup = schema.groups.find(group => group.id === "connection");
+  let packet = samples.native, activeGroup = controlGroups[0]?.id, currentTarget, activePick;
   let connectedKey, stopConnection;
   const expanded = new Set();
 
@@ -67,8 +69,9 @@ try {
   preview.src = previewURL.href;
 
   function renderGroup() {
-    $("eventTools").hidden = activeGroup !== "connection";
-    $("groups").replaceChildren(...schema.groups.map(group => {
+    $("connectionSettings").hidden = !connectionGroup;
+    $("groups").hidden = controlGroups.length < 2;
+    $("groups").replaceChildren(...controlGroups.map(group => {
       const go = button(group.label, () => {
         activeGroup = group.id;
         highlight(undefined);
@@ -78,7 +81,8 @@ try {
       go.setAttribute("aria-pressed", group.id === activeGroup);
       return go;
     }));
-    $("form").replaceChildren(...schema.groups.find(g => g.id === activeGroup).fields.map(renderField));
+    $("form").replaceChildren(...(controlGroups.find(g => g.id === activeGroup)?.fields ?? []).map(renderField));
+    $("connectionFields").replaceChildren(...(connectionGroup?.fields ?? []).map(renderField));
   }
 
   function renderField(f) {
@@ -87,27 +91,25 @@ try {
     const row = el("div", { className:"row" }), title = el("div", { className:"setting-label" }), controls = el("div", { className:"setting-controls" });
     const label = el("label", { textContent:f.label, htmlFor:"field-" + f.id });
     const tooltip = el("p", { id:"help-" + f.id, className:"tooltip", textContent:f.help, hidden:true });
-    let pinned = false;
-    const info = button("i", () => {
-      pinned = !pinned; tooltip.hidden = !pinned;
-      info.setAttribute("aria-expanded", String(pinned));
-    }, { className:"iconBtn", title:"About " + f.label });
+    tooltip.setAttribute("role", "tooltip");
+    const info = el("span", { className:"info-dot", textContent:"i", tabIndex:0 });
     info.setAttribute("aria-label", "About " + f.label);
-    info.setAttribute("aria-controls", tooltip.id);
-    info.setAttribute("aria-expanded", "false");
-    info.addEventListener("pointerenter", () => { tooltip.hidden = false; });
-    info.addEventListener("pointerleave", () => { tooltip.hidden = !pinned; });
-    info.addEventListener("focus", () => { tooltip.hidden = false; });
-    info.addEventListener("blur", () => { tooltip.hidden = !pinned; });
-    info.addEventListener("keydown", event => {
-      if (event.key === "Escape") { pinned = false; tooltip.hidden = true; info.setAttribute("aria-expanded", "false"); }
-    });
-    title.append(info, label);
+    info.setAttribute("aria-describedby", tooltip.id);
+    function hint(visible) {
+      tooltip.hidden = !visible;
+      highlight(visible ? f.previewTarget : undefined);
+    }
+    title.addEventListener("pointerenter", () => hint(true));
+    title.addEventListener("pointerleave", () => hint(false));
+    info.addEventListener("focus", () => hint(true));
+    info.addEventListener("blur", () => hint(false));
+    info.addEventListener("keydown", event => { if (event.key === "Escape") hint(false); });
+    title.append(info, label, tooltip);
     row.append(title, controls);
-    card.append(row, tooltip);
+    card.append(row);
 
-    const childBox = f.children && el("div", { className:"children", id:"children-" + f.id });
-    let pencil, input, bindLine, slider;
+    const childBox = f.children && el("div", { className:"fine-tune", id:"children-" + f.id });
+    let pencil, input, bindLine, scrub;
     function children() {
       if (!childBox) return;
       const available = f.children.showWhen !== "notEmpty" || String(state.values[f.id]).trim() !== "";
@@ -117,7 +119,7 @@ try {
     }
     function changed(value) {
       state.values[f.id] = literal(f, value);
-      if (slider) slider.value = state.values[f.id];
+      if (scrub) scrub.setAttribute("aria-valuenow", state.values[f.id]);
       children();
       syncPreview();
       if (f.id === "source") syncSocket();
@@ -142,6 +144,7 @@ try {
     } else {
       const type = f.type === "input-field" ? f.format : f.type;
       input = el("input", { type });
+      if (type === "checkbox") { input.setAttribute("role", "switch"); card.classList.add("toggle-card"); }
       if (type === "text") input.maxLength = 360;
       if (type === "number") for (const bound of ["min","max","step"]) if (f[bound] != null) input[bound] = f[bound];
       if (type === "checkbox") input.checked = state.values[f.id];
@@ -158,17 +161,41 @@ try {
     input.id = "field-" + f.id;
     if (f.type === "switch") label.removeAttribute("for");
     if (f.slider && f.format === "number") {
-      slider = el("input", { type:"range", min:f.min, max:f.max, step:f.step, value:state.values[f.id] });
-      slider.setAttribute("aria-label", f.label + " slider");
-      slider.addEventListener("input", () => { input.value = slider.value; changed(slider.value); });
-      const sliderControl = el("div", { className:"slider-control" });
-      sliderControl.append(slider, input);
-      controls.append(sliderControl);
+      // Vanilla DOM port of the BeautifulUI Fine-tune Card's scrub field.
+      scrub = el("span", { className:"scrub-handle", textContent:"↔", tabIndex:0, title:"Drag to adjust " + f.label });
+      scrub.setAttribute("role", "slider");
+      for (const [k,v] of Object.entries({ label:f.label + " adjustment", valuenow:state.values[f.id], valuemin:f.min, valuemax:f.max })) scrub.setAttribute("aria-" + k, v);
+      let drag;
+      function setNumber(value) { changed(value); input.value = state.values[f.id]; }
+      scrub.addEventListener("pointerdown", e => {
+        if (input.disabled || e.button !== 0) return;
+        scrub.setPointerCapture?.(e.pointerId);
+        drag = { x:e.clientX, v:state.values[f.id] };
+      });
+      scrub.addEventListener("pointermove", e => {
+        if (drag) setNumber(drag.v + (e.clientX - drag.x) / 2 * f.step);
+      });
+      for (const event of ["pointerup","pointercancel","lostpointercapture"]) scrub.addEventListener(event, () => { drag = undefined; });
+      scrub.addEventListener("keydown", e => {
+        const direction = { ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1 }[e.key];
+        if (!direction || input.disabled) return;
+        e.preventDefault();
+        setNumber(state.values[f.id] + direction * f.step * (e.shiftKey ? 10 : 1));
+      });
+      const scrubField = el("div", { className:"scrub-field" });
+      scrubField.append(scrub, input, el("span",{className:"scrub-unit",textContent:"px"}));
+      controls.append(scrubField);
     } else controls.append(input);
+    if (f.type === "checkbox") {
+      card.addEventListener("click", event => {
+        if (event.target.closest(".setting") !== card || event.target.closest("button, input, label, .info-dot, .tooltip, .binding, .fine-tune")) return;
+        input.click();
+      });
+    }
 
     const supported = f.variable !== false && (f.type === "checkbox" || f.type === "input-field");
     if (supported) {
-      const open = () => openPicker(f, input);
+      const open = () => openPicker(f, input, card);
       controls.append(button("{}", open, { className:"iconBtn", title:"Event parameters", ariaLabel:"Event parameters for " + f.label }));
       card.addEventListener("contextmenu", event => {
         if (event.target.closest(".setting") !== card) return;
@@ -179,20 +206,21 @@ try {
         bindLine = el("div", { className:"binding", hidden:!state.bindings[f.id] });
         const boundName = el("span");
         const b = state.bindings[f.id];
-        if (b) boundName.textContent = "Bound to {" + b.key + "}" + (typeof b.equals === "boolean" ? " = " + b.equals : "");
+        if (b) boundName.textContent = "{" + b.key + "}" + (b.op ? " " + b.op + (b.value === undefined ? "" : " " + JSON.stringify(b.value)) : typeof b.equals === "boolean" ? " = " + b.equals : "");
         bindLine.append(boundName, button("Remove binding", () => {
           delete state.bindings[f.id]; syncPreview(); renderGroup();
           $(input.id)?.focus();
         }));
-        input.disabled = Boolean(b);
-        if (slider) slider.disabled = Boolean(b);
+        input.disabled = Boolean(b) && f.type !== "checkbox";
+        if (b && f.type === "checkbox") input.setAttribute("aria-label", f.label + " fallback");
+        if (scrub && input.disabled) { scrub.tabIndex = -1; scrub.setAttribute("aria-disabled", "true"); }
         card.append(bindLine);
       }
     } else {
       card.addEventListener("contextmenu", event => {
         if (event.target.closest(".setting") !== card) return;
         event.preventDefault();
-        openPicker(f, input);
+        openPicker(f, input, card);
       });
     }
 
@@ -203,54 +231,137 @@ try {
       }, { className:"iconBtn", title:"Fine-tune " + f.label, ariaLabel:"Fine-tune " + f.label });
       pencil.setAttribute("aria-controls", childBox.id);
       controls.append(pencil);
-      childBox.append(el("h3", { textContent:f.label + " styling" }), ...f.children.fields.map(renderField));
+      const fineHead = el("div", { className:"fine-tune-head" });
+      const closeFine = button("Done", () => { expanded.delete(f.id); children(); pencil.focus(); }, { className:"fine-done" });
+      fineHead.append(el("h3", { textContent:f.label + " styling" }), closeFine);
+      const fineBody = el("div", { className:"fine-tune-body" });
+      const fineFooter = el("div", { className:"fine-tune-footer" });
+      for (const fChild of f.children.fields) (fChild.type === "font" ? fineFooter : fineBody).append(renderField(fChild));
+      childBox.append(fineHead, fineBody, fineFooter);
       card.append(childBox);
       children();
     }
-    card.addEventListener("pointerover", evt => {
-      if (evt.target.closest(".setting") === card) highlight(f.previewTarget);
-    });
-    card.addEventListener("pointerleave", () => highlight(card.parentElement?.closest(".setting")?.querySelector(".row")?.dataset.target));
-    row.dataset.target = f.previewTarget ?? "";
-    card.addEventListener("focusin", evt => {
-      if (evt.target.closest(".setting") === card) highlight(f.previewTarget);
-    });
-    card.addEventListener("focusout", evt => {
-      if (!card.contains(evt.relatedTarget)) highlight(undefined);
-    });
     return card;
   }
 
-  function openPicker(field, input) {
-    activePick = { field, input, start: input.type === "text" ? input.selectionStart : null, end:input.type === "text" ? input.selectionEnd : null };
-    $("pickTitle").textContent = field.label + " · Event data";
-    const textField = field.format === "text", condition = field.type === "checkbox";
-    $("pickHint").textContent = textField ? "Click a value to insert its variable at the cursor." :
-      condition ? "Pick a boolean value and choose how it controls this checkbox." :
-      field.format === "number" && field.variable !== false ? "Click a numeric value to bind it to this field." : "This control uses a fixed value. The event data is shown for reference.";
-    $("bindingModes").hidden = !condition;
-    const selected = state.bindings[field.id]?.equals;
-    $("bindingRule").value = typeof selected === "boolean" ? String(selected) : "";
-    fillTree(activePick);
-    if (!picker.open) picker.showModal();
+  function positionPicker() {
+    if (!picker.open || !activePick?.card.isConnected) return;
+    const rect = activePick.card.getBoundingClientRect();
+    const viewport = document.documentElement;
+    const width = viewport.clientWidth || innerWidth;
+    const height = viewport.clientHeight || innerHeight;
+    const gap = 7, pad = 8;
+    const below = height - rect.bottom - gap - pad;
+    const above = rect.top - gap - pad;
+    const useBelow = below >= Math.min(290, height / 2) || below >= above;
+    picker.dataset.placement = useBelow ? "below" : "above";
+    picker.style.setProperty("--available", Math.max(100, useBelow ? below : above) + "px");
+    const size = picker.getBoundingClientRect();
+    picker.style.left = Math.max(pad, Math.min(rect.left, width - size.width - pad)) + "px";
+    picker.style.top = (useBelow ? Math.max(pad, rect.bottom + gap) : Math.max(pad, rect.top - size.height - gap)) + "px";
   }
+  function closePicker(restoreFocus = false) {
+    if (!picker.open) return;
+    const owner = activePick;
+    picker.close();
+    activePick = undefined;
+    if (restoreFocus && owner?.input.tabIndex >= 0) owner.input.focus();
+  }
+  addEventListener("resize", positionPicker);
+  addEventListener("scroll", event => { if (!event.target?.nodeType || !picker.contains(event.target)) positionPicker(); }, true);
+  document.addEventListener("pointerdown", event => {
+    if (picker.open && !picker.contains(event.target)) closePicker();
+  });
+  document.addEventListener("keydown", event => {
+    if (picker.open && event.key === "Escape") { event.preventDefault(); closePicker(true); }
+  });
+
+  function openPicker(field, input, card) {
+    const condition = field.type === "checkbox", saved = condition ? state.bindings[field.id] : undefined;
+    activePick = {
+      field, input, card,
+      start: input.type === "text" ? input.selectionStart : null,
+      end: input.type === "text" ? input.selectionEnd : null,
+      selected: saved ? { key:saved.key, observed:saved.value ?? true } : undefined
+    };
+    $("pickTitle").textContent = field.label + " · Event data";
+    $("pickHint").textContent = field.format === "text" ? "Select a field to insert its variable at the cursor." :
+      condition ? "Select a field, then build a visibility condition." :
+      field.format === "number" && field.variable !== false ? "Select a number to bind it to this field." : "This control uses a fixed value. The event data is shown for reference.";
+    $("bindingModes").hidden = !condition;
+    $("bindingRule").value = saved?.op ?? (saved?.equals === false ? "isFalse" : "isTrue");
+    $("bindingValue").value = saved?.value ?? "";
+    $("bindingError").textContent = "";
+    syncComposer();
+    fillTree(activePick);
+    if (!picker.open) picker.show();
+    positionPicker();
+  }
+  const unary = op => op === "isTrue" || op === "isFalse";
+  function syncComposer() {
+    const b = activePick?.selected, op = $("bindingRule").value;
+    $("bindingParameter").textContent = b ? "{" + b.key + "}" : "Choose a field in JSON";
+    $("bindingValue").hidden = unary(op);
+    $("applyCondition").disabled = !b || (!unary(op) && $("bindingValue").value === "");
+  }
+  $("bindingValue").addEventListener("input", () => { $("bindingError").textContent = ""; syncComposer(); });
+  $("bindingRule").addEventListener("change", () => {
+    $("bindingError").textContent = "";
+    syncComposer();
+    positionPicker();
+  });
+  $("bindingModes").addEventListener("submit", event => {
+    event.preventDefault();
+    const choice = activePick, picked = choice?.selected;
+    if (!picked || choice.field.type !== "checkbox") return;
+    const op = $("bindingRule").value;
+    let value = $("bindingValue").value;
+    if (unary(op) && typeof picked.observed !== "boolean") {
+      $("bindingError").textContent = "Pick a boolean field for this condition.";
+      return;
+    }
+    if (!unary(op) && op !== "equals" && typeof picked.observed !== "string") {
+      $("bindingError").textContent = "Pick a text field for this condition.";
+      return;
+    }
+    if (op === "equals" && typeof picked.observed === "number") {
+      if (!value.trim() || !Number.isFinite(Number(value))) {
+        $("bindingError").textContent = "Enter a number to compare.";
+        return;
+      }
+      value = Number(value);
+    } else if (op === "equals" && typeof picked.observed === "boolean") {
+      if (!["true","false"].includes(value.trim().toLowerCase())) {
+        $("bindingError").textContent = "Enter true or false.";
+        return;
+      }
+      value = value.trim().toLowerCase() === "true";
+    }
+    if (!unary(op) && value === "") return;
+    saveBinding(choice, { key:picked.key, op, ...(unary(op) ? {} : { value }) });
+  });
 
   function fillTree(choice) {
     const { field } = choice, tree = $("jsonTree"), schemaVars = schema.events[packet?.type]?.variables ?? {};
     $("pickerSource").textContent = packet.source + " · " + packet.type;
     tree.replaceChildren();
     function line(depth, text) {
-      const item = el("div", { className:"json-line", textContent:"  ".repeat(depth) + text });
-      tree.append(item);
-      return item;
+      const row = el("div", { className:"json-line" });
+      const code = el("span", { className:"json-indent", textContent:text });
+      code.style.paddingInlineStart = depth * 2 + "ch";
+      row.append(code);
+      tree.append(row);
+      return code;
     }
     function walk(node, depth, keys, prefix, suffix) {
-      if (depth > 8 || tree.childElementCount > 300) return;
+      if (tree.childElementCount > 300) return;
       if (node !== null && typeof node === "object") {
         const array = Array.isArray(node);
+        if (depth > 8) { line(depth, prefix + (array ? "[…]" : "{…}") + suffix); return; }
         line(depth, prefix + (array ? "[" : "{"));
-        const entries = Object.entries(node).slice(0, 60);
-        entries.forEach(([key,value], index) => walk(value, depth + 1, [...keys,key], array ? "" : JSON.stringify(key) + ": ", index < entries.length - 1 ? "," : ""));
+        const all = Object.entries(node), entries = all.slice(0, 60);
+        entries.forEach(([key,value], index) => walk(value, depth + 1, [...keys,key], array ? "" : JSON.stringify(key) + ": ", index < all.length - 1 ? "," : ""));
+        if (all.length > entries.length) line(depth + 1, "…");
         line(depth, (array ? "]" : "}") + suffix);
       } else {
         const path = keys.join(".");
@@ -260,7 +371,7 @@ try {
         const row = line(depth, "");
         const shown = (JSON.stringify(node) ?? "null").slice(0, 240);
         if (safe && bindingAllowed(field, node)) {
-          const b = button(prefix + shown, () => applyParameter(choice, key), {
+          const b = button(prefix + shown, () => applyParameter(choice, key, node), {
             title:"Use {" + key + "}", className:"json-" + (typeof node === "boolean" ? "bool" : typeof node)
           });
           b.setAttribute("aria-label", "Use " + path + " as {" + key + "}");
@@ -270,46 +381,65 @@ try {
       }
     }
     walk(packet.data, 0, [], "", "");
+    positionPicker();
   }
 
-  function applyParameter({ field, input, start, end }, key) {
+  function saveBinding(choice, binding) {
+    state.bindings[choice.field.id] = binding;
+    closePicker();
+    syncPreview();
+    renderGroup();
+    document.querySelector('[data-field="' + CSS.escape(choice.field.id) + '"] button[title="Event parameters"]')?.focus();
+    tell("Applied {" + binding.key + "}");
+  }
+
+  function applyParameter(choice, key, observed) {
+    const { field, input, start, end } = choice;
     if (field.format === "text") {
       const token = "{" + key + "}", value = input.value, pos = start ?? value.length;
       const next = value.slice(0,pos) + token + value.slice(end ?? pos);
       if (next.length > input.maxLength) { tell("The message cannot fit this parameter."); return; }
       input.value = next;
       input.dispatchEvent(new Event("input"));
-      picker.close();
+      closePicker();
       input.focus();
       input.setSelectionRange(pos + token.length, pos + token.length);
-    } else {
-      const condition = $("bindingRule").value;
-      state.bindings[field.id] = { key, ...(field.type === "checkbox" && condition ? { equals:condition === "true" } : {}) };
-      picker.close();
-      syncPreview();
-      renderGroup();
-      document.querySelector('[data-field="' + CSS.escape(field.id) + '"] button[title="Event parameters"]')?.focus();
-    }
-    tell("Applied {" + key + "}");
+      tell("Applied {" + key + "}");
+    } else if (field.type === "checkbox") {
+      choice.selected = { key, observed };
+      $("bindingError").textContent = "";
+      if (unary($("bindingRule").value) && typeof observed !== "boolean") $("bindingRule").value = "equals";
+      syncComposer();
+      positionPicker();
+      if (unary($("bindingRule").value)) saveBinding(choice, { key, op:$("bindingRule").value });
+      else $("bindingValue").focus();
+    } else saveBinding(choice, { key });
   }
 
-  $("closePick").addEventListener("click", () => picker.close());
+  $("closePick").addEventListener("click", () => closePicker(true));
   $("nativeTest").addEventListener("click", () => showPacket(samples.native));
   $("actionTest").addEventListener("click", () => showPacket(samples.action));
   $("copy").addEventListener("click", async () => {
-    const b = $("copy"); clearTimeout(b.resetText);
+    const b = $("copy"), label = $("copyLabel"), control = b.closest(".url-control");
+    clearTimeout(b.resetText);
     try {
       await navigator.clipboard.writeText($("output").value);
-      b.textContent = "Copied";
+      control.dataset.copied = "true";
+      label.textContent = "Copied";
       tell("Widget URL copied");
     } catch {
+      control.dataset.manual = "true";
+      $("output").focus();
       $("output").select();
-      b.textContent = "Select & copy";
+      label.textContent = "URL selected";
       tell("URL selected. Press Control+C or Command+C to copy.");
     }
-    b.resetText = setTimeout(() => { b.textContent = "Copy link"; }, 1800);
+    b.resetText = setTimeout(() => {
+      delete control.dataset.copied;
+      label.textContent = "Click to copy URL";
+    }, 1600);
   });
-  $("output").addEventListener("focus", () => $("output").select());
+  $("output").addEventListener("blur", () => { delete $("output").closest(".url-control").dataset.manual; });
   $("openImport").addEventListener("click", () => {
     $("importUrl").value = "";
     $("importError").textContent = "";

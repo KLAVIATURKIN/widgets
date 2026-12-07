@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flatten, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect } from "../public/shared/config.js";
+import { flatten, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect, evaluateCondition } from "../public/shared/config.js";
 
 const schema = JSON.parse(await readFile(new URL("../public/demo/settings/settings.json", import.meta.url), "utf8"));
 const fields = flatten(schema.groups);
@@ -83,4 +83,30 @@ test("WebSocket subscribes to Follow and delivers both message shapes", () => {
   stop();
   assert.equal(ws.closed,true);
   assert.deepEqual(status,["Connecting","Connected"]);
+});
+
+test("checkbox conditions use typed comparisons without evaluating expressions", () => {
+  for (const [actual,op,expected,result] of [
+    ["Alex","equals","Alex",true], ["Alex","equals","alex",false],
+    [250,"equals",250,true], [250,"equals","250",false],
+    ["Alex","equalsIgnoreCase","ALEX",true], ["Alex","contains","le",true],
+    ["Alex","contains","LE",false], ["Alex","containsIgnoreCase","LE",true],
+    [true,"isTrue",undefined,true], ["true","isTrue",undefined,false],
+    [false,"isFalse",undefined,true], [0,"isFalse",undefined,false],
+    ["Alex","alert(1)",null,false]
+  ]) assert.equal(evaluateCondition(actual,op,expected),result);
+});
+
+test("data conditions round-trip by URL and preserve missing-field fallback", () => {
+  const state = defaults();
+  state.values.showBadge = false;
+  state.bindings.showBadge = { key:"viewerName", op:"containsIgnoreCase", value:"MORGAN" };
+  const url = encode(fields,state,base);
+  const resumed = decode(fields,url.searchParams);
+  assert.deepEqual(resumed, state);
+  assert.equal(resolve(fields,schema,resumed,samples.action).showBadge,true);
+  assert.equal(resolve(fields,schema,resumed,samples.native).showBadge,false);
+  assert.equal(resolve(fields,schema,resumed,undefined).showBadge,false);
+  const bad = new URLSearchParams({"bind.showBadge":JSON.stringify(["constructor.name","equals","Object"])});
+  assert.equal(decode(fields,bad).bindings.showBadge,undefined);
 });
