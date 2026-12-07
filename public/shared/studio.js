@@ -87,9 +87,41 @@ try {
     $("form").replaceChildren(...(controlGroups.find(g => g.id === activeGroup)?.fields ?? []).map(renderField));
     const connectionFields = connectionGroup?.fields ?? [];
     const endpointFields = connectionFields.filter(f => f.id === "host" || f.id === "port");
+    $("connectionFields").replaceChildren(renderEndpoint(endpointFields), ...connectionFields.filter(f => !endpointFields.includes(f)).map(renderField));
+  }
+
+  function renderEndpoint(fields) {
     const endpoint = el("fieldset", { className:"endpoint-card" });
-    endpoint.append(el("legend", { textContent:"WebSocket endpoint" }), ...endpointFields.map(renderField));
-    $("connectionFields").replaceChildren(endpoint, ...connectionFields.filter(f => !endpointFields.includes(f)).map(renderField));
+    const row = el("div", { className:"endpoint-row" });
+    const controls = fields.map(field => {
+      const fieldCard = renderField(field);
+      return {
+        field,
+        label:fieldCard.querySelector("label"),
+        input:fieldCard.querySelector("input"),
+        help:fieldCard.querySelector(".setting-help")
+      };
+    });
+    if (controls.length) {
+      const help = controls[0].help;
+      help.querySelector(".info-dot").setAttribute("aria-label", "About WebSocket endpoint");
+      help.querySelector(".tooltip").textContent = "IP and port of the Streamer.bot WebSocket server, not the HTTP server.";
+      row.append(help);
+    }
+    for (const { field, label, input } of controls) {
+      label.dataset.endpointField = field.id;
+      input.dataset.endpointField = field.id;
+      row.append(label, input);
+    }
+    row.addEventListener("contextmenu", event => {
+      const id = event.target.closest("[data-endpoint-field]")?.dataset.endpointField;
+      const control = controls.find(entry => entry.field.id === id) ?? controls[0];
+      if (!control) return;
+      event.preventDefault();
+      openPicker(control.field, control.input, endpoint);
+    });
+    endpoint.append(el("legend", { textContent:"WebSocket endpoint" }), row);
+    return endpoint;
   }
 
   function renderField(f) {

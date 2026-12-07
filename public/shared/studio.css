@@ -129,16 +129,18 @@ input[role=switch]:checked::before{transform:translateX(15px);background:#fff}
 
 .link-bar h1{margin:0;padding-right:4px;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .inspector:has(.sidebar-head:not([hidden])){grid-template-rows:auto minmax(0,1fr)}
-.endpoint-card{margin:0 0 7px;min-width:0;padding:5px 8px 7px;display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;border:1px solid var(--rule);border-radius:6px;background:var(--row)}
+.endpoint-card{margin:0 0 7px;min-width:0;padding:0;border:1px solid var(--rule);border-radius:6px;background:var(--row)}
 .endpoint-card legend{padding:0 4px;color:var(--muted);font-size:11px}
-.endpoint-card>.setting{margin:0;padding:0;border:0;background:transparent}
-.endpoint-card .row,.fine-tune-body .row{grid-template-columns:30px minmax(0,1fr)}
-.endpoint-card .setting-help,.fine-tune-body .setting-help{grid-row:1 / span 2}
-.endpoint-card .setting-controls,.fine-tune-body .setting-controls{grid-column:2;grid-row:2;justify-content:flex-start;padding-top:0}
-.endpoint-card .row>.setting-label,.fine-tune-body .row>.setting-label{padding-bottom:4px}
+.endpoint-row{position:relative;display:grid;grid-template-columns:30px max-content minmax(0,112px) max-content minmax(0,65px);column-gap:6px;min-width:0;align-items:center;padding-right:6px}
+.endpoint-row>.setting-help{align-self:stretch}
+.endpoint-row>label{font-size:13px;font-weight:550}
+.endpoint-row>input{width:100%;margin:4px 0}
+.fine-tune-body .row{grid-template-columns:30px minmax(0,1fr)}
+.fine-tune-body .setting-help{grid-row:1 / span 2}
+.fine-tune-body .setting-controls{grid-column:2;grid-row:2;justify-content:flex-start;padding-top:0}
+.fine-tune-body .row>.setting-label{padding-bottom:4px}
 .fine-tune-body .row:has(.binding:not([hidden]))>.setting-help{grid-row:1 / span 3}
 .fine-tune-body .row>.binding{grid-row:3}
 .fine-tune-body .setting-controls .iconBtn{flex-shrink:0}
-.endpoint-card .setting-controls,.endpoint-card input:not([type=checkbox]){width:100%}
 .endpoint-card input:invalid{border-color:#d08075}
 @media(max-width:425px){.link-bar h1{font-size:12px;padding-right:0;max-width:23vw}.link-bar>button{padding-inline:6px}}
