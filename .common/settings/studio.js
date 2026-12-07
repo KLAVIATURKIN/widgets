@@ -465,8 +465,16 @@ try {
         const row = line(depth, "");
         const shown = (JSON.stringify(node) ?? "null").slice(0, 240);
         if (safe && bindingAllowed(field, node)) {
-          const b = button(prefix + shown, () => applyParameter(choice, key, node), {
+          const b = button(prefix + shown, event => {
+            const selection = document.getSelection();
+            if (event.detail && selection && !selection.isCollapsed && selection.containsNode(b, true)) return;
+            applyParameter(choice, key, node);
+          }, {
             title:"Use {" + key + "}", className:"json-" + (typeof node === "boolean" ? "bool" : typeof node)
+          });
+          b.addEventListener("pointerdown", event => {
+            const selection = document.getSelection();
+            if (event.button === 0 && !event.shiftKey && selection?.containsNode(b, true)) selection.removeAllRanges();
           });
           b.setAttribute("aria-label", "Use " + path + " as {" + key + "}");
           row.append(b);

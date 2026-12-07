@@ -57,6 +57,7 @@ h2{font-size:15px;font-weight:640}
 .event-content{border-top:1px solid var(--rule);padding:7px 8px}
 .event-label{margin:7px 0 3px}
 pre,.code-tree{background:#151515;overflow:auto;tab-size:2;font:12px/1.6 var(--mono);color:#dadada}
+#payload,#jsonTree,.json-line button{-webkit-user-select:text;user-select:text}
 pre{margin:0;padding:7px;border:1px solid var(--rule);border-radius:5px;max-height:160px}
 dialog{background:var(--page);color:var(--text);border:1px solid #505050;border-radius:7px;padding:12px;width:min(560px,calc(100% - 24px))}
 dialog::backdrop{background:#0009}
@@ -119,6 +120,7 @@ input[role=switch]:checked::before{transform:translateX(15px);background:#fff}
 .json-line button{padding-inline:0}
 .condition-composer{margin:6px 0 9px;padding:6px;border:1px solid #4a4a4a;border-radius:10px;background:#212121;display:grid;gap:5px;flex-direction:column}
 .condition-composer:focus-within{border-color:#6382a5}
+#bindingRule:focus{outline:none}
 .condition-composer #bindingValue{width:100%;background:#191919}
 .composer-controls{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .composer-controls code{min-width:0;max-width:100%;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;background:#181818;color:var(--blue);font:11px var(--mono);border-radius:4px}
