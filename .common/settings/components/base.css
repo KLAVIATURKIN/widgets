@@ -1,0 +1,29 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--page:#181818;--row:#202020;--raised:#272727;--field:#161616;--rule:#363636;--muted:#a9a9a9;--text:#f2f2f2;--blue:#77b7ff;--mono:ui-monospace,Consolas,monospace;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{width:100%;height:100%;margin:0}
+body{min-width:320px;background:var(--page);color:var(--text);-webkit-user-select:none;user-select:none}
+input:is(:not([type]),[type=text],[type=number],[type=url]),textarea{-webkit-user-select:text;user-select:text}
+button,input,select{font:inherit;color:inherit}
+button,input,select{border:1px solid var(--rule);border-radius:5px;background:var(--field)}
+button{padding:6px 9px;cursor:pointer;font-weight:550;white-space:nowrap;line-height:1.35}
+button:hover:not(:disabled){background:#2c2c2c;border-color:#565656}
+button:disabled{opacity:.42;cursor:not-allowed}
+:where(button,select,summary,[tabindex]:not(input,textarea)):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+:where(input,textarea):focus{outline:none}
+.primary{color:#111820;background:#81baff;border-color:#81baff}
+.primary:hover:not(:disabled){color:#111820;background:#a5cfff;border-color:#a5cfff}
+input:not([type=checkbox],[type=color],[type=range]),select{min-width:0;padding:6px 8px}
+input[type=range]{width:90px;min-width:0;accent-color:#77b7ff}
+h1,h2,h3,p{margin:0}
+h1{font-size:16px;font-weight:640;margin:0 0 10px}
+h2{font-size:15px;font-weight:640}
+.iconBtn{display:grid;place-items:center;width:24px;height:24px;padding:0;color:var(--muted);background:transparent;font:500 13px var(--mono)}
+dialog{background:var(--page);color:var(--text);border:1px solid #505050;border-radius:7px;padding:12px;width:min(560px,calc(100% - 24px))}
+dialog::backdrop{background:#0009}
+dialog p{color:var(--muted);font-size:12px;margin:6px 0 9px}
+code{font-family:var(--mono)}
+.form-error{color:#ffb6ac}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.checks{display:flex;align-items:center;gap:6px;min-width:0}
+.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:8px}

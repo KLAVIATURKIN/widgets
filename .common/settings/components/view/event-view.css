@@ -1,0 +1,2 @@
+.picker-shade>div{position:fixed;z-index:8;background:#0009;pointer-events:none}
+.picker{position:fixed;inset:auto;margin:0;max-height:var(--available, min(520px,96vh));overflow:auto;width:min(510px,calc(100vw - 16px));z-index:9;box-shadow:0 12px 32px #000a}

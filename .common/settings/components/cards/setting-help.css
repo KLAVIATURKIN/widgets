@@ -1,0 +1,4 @@
+.tooltip{position:absolute;z-index:5;inset:calc(100% - 1px) auto auto 7px;max-width:min(310px,calc(100% - 14px));padding:7px 9px;border:1px solid #4a4a4a;border-radius:5px;background:#141414;color:var(--text);box-shadow:0 5px 16px #0008;font-size:12px}
+.info-dot{display:grid;place-items:center;flex:none;width:16px;height:16px;border:1px solid #666;border-radius:50%;font:11px/1 var(--mono);color:#c3c3c3}
+.setting-help:hover .info-dot,.info-dot:focus-visible{color:var(--blue);border-color:#6382a5}
+.tooltip{inset:calc(100% - 1px) auto auto 7px;pointer-events:none}

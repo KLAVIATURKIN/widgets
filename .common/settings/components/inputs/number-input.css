@@ -1,0 +1,7 @@
+.row:has(>.setting-controls>input[type=number]){grid-template-columns:36px fit-content(32%) minmax(0,1fr)}
+.scrub-field{display:flex;align-items:center;gap:4px;min-width:0;border:1px solid #3d3d3d;border-radius:5px;background:#171717;padding:2px 4px}
+.scrub-field input[type=number]{flex:1 1 0;background:transparent;border:0;padding:2px;width:0;font-variant-numeric:tabular-nums}
+.scrub-handle{cursor:ew-resize;touch-action:none;user-select:none;color:var(--muted);padding:1px 3px}
+.scrub-unit{font-size:10px;color:var(--muted)}
+.row:has(>.setting-controls>.scrub-field){grid-template-columns:36px minmax(0,1fr) max(40%,148px)}
+.setting-controls>:is(input[type=number],.scrub-field){flex:1 1 0;width:0}
