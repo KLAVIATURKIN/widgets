@@ -12,6 +12,8 @@ The default overlay waits for an event before showing its template; the editor s
 
 The same files can be previewed without Streamer.bot: from the repository root, run `python -m http.server 7474 --bind 127.0.0.1 --directory public` and open `http://127.0.0.1:7474/demo/settings/index.html`.
 
+If you tested an earlier revision, update the checked-out branch and hard-refresh the settings page. The editor now loads standard `.js` modules; it does not depend on `.mjs` MIME handling. The event inspector and sample buttons are inside the **Streamer.bot** tab.
+
 ## Try both event paths
 
 - **Offline samples:** use **Test native** and **Test action** in the event inspector. These only set preview values; they never send an event to Streamer.bot or OBS.

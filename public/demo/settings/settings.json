@@ -69,7 +69,7 @@
           "label": "Accent color",
           "help": "Colors the live indicator, icon, and edge of the alert.",
           "type": "color",
-          "default": "#b8f34a",
+          "default": "#4da6ff",
           "previewTarget": "accent"
         },
         {
@@ -123,7 +123,8 @@
                 "max": 72,
                 "step": 1,
                 "default": 30,
-                "previewTarget": "message"
+                "previewTarget": "message",
+                "slider": true
               }
             ]
           }

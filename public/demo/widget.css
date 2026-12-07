@@ -1,17 +1,17 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;font-family:system-ui,sans-serif}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:transparent;color:#f3f5ef}
-.signal{--accent:#b8f34a;--width:500px;--message:#f3f5ef;--size:30px;--font:system-ui,sans-serif;position:relative;display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:17px;width:min(100%,var(--width));padding:21px 24px;border:1px solid #373c30;border-left:3px solid var(--accent);border-radius:8px;background:#1a1e18;box-shadow:0 12px 30px #0005}
-.signal[data-layout="outline"]{background:#121410cc;border:1px solid var(--accent);box-shadow:none}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:transparent;color:#f2f2f2}
+.signal{--accent:#4da6ff;--width:500px;--message:#f2f2f2;--size:30px;--font:system-ui,sans-serif;position:relative;display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:17px;width:min(100%,var(--width));padding:21px 24px;border:1px solid #363636;border-left:3px solid var(--accent);border-radius:8px;background:#202020;box-shadow:0 12px 30px #0005}
+.signal[data-layout="outline"]{background:#161616dd;border:1px solid var(--accent);box-shadow:none}
 .signal[data-layout="bare"]{background:transparent;border-color:transparent;box-shadow:none}
-.signal-icon{display:grid;place-items:center;height:58px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,#151914);border:1px solid color-mix(in srgb,var(--accent) 35%,#151914);border-radius:6px}
+.signal-icon{display:grid;place-items:center;height:58px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,#202020);border:1px solid color-mix(in srgb,var(--accent) 35%,#202020);border-radius:6px}
 .signal-content{min-width:0}
 .signal-badge{display:flex;align-items:center;gap:7px;width:max-content;margin:0 0 6px;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.13em;color:var(--accent)}
 .signal-badge span{display:inline-block;width:6px;height:6px;border-radius:100%;background:currentColor}
 .signal-badge[hidden]{display:none}
 .signal-badge[hidden].highlight{display:flex;opacity:.65}
 #message{margin:0;color:var(--message);font:650 var(--size)/1.16 var(--font);overflow-wrap:anywhere;white-space:pre-wrap;min-height:1em}
-.highlight{outline:2px solid #e8ad66;outline-offset:3px}
-#error{color:#f3f5ef}
+.highlight{outline:2px solid #77b7ff;outline-offset:3px}
+#error{color:#f2f2f2}
 
 .signal[hidden]{display:none}

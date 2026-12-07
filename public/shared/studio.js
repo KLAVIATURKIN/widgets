@@ -1,4 +1,4 @@
-import { flatten, decode, encode, literal, bindingAllowed, samples, connect } from "./config.mjs";
+import { flatten, decode, encode, literal, bindingAllowed, samples, connect } from "./config.js";
 const $ = id => document.getElementById(id);
 const el = (name, options = {}) => Object.assign(document.createElement(name), options);
 const button = (text, fn, options = {}) => {
@@ -67,8 +67,9 @@ try {
   preview.src = previewURL.href;
 
   function renderGroup() {
+    $("eventTools").hidden = activeGroup !== "connection";
     $("groups").replaceChildren(...schema.groups.map(group => {
-      const go = button(group.icon + "  " + group.label, () => {
+      const go = button(group.label, () => {
         activeGroup = group.id;
         highlight(undefined);
         renderGroup();
@@ -106,7 +107,7 @@ try {
     card.append(row, tooltip);
 
     const childBox = f.children && el("div", { className:"children", id:"children-" + f.id });
-    let pencil, input, bindLine;
+    let pencil, input, bindLine, slider;
     function children() {
       if (!childBox) return;
       const available = f.children.showWhen !== "notEmpty" || String(state.values[f.id]).trim() !== "";
@@ -116,6 +117,7 @@ try {
     }
     function changed(value) {
       state.values[f.id] = literal(f, value);
+      if (slider) slider.value = state.values[f.id];
       children();
       syncPreview();
       if (f.id === "source") syncSocket();
@@ -155,7 +157,14 @@ try {
     }
     input.id = "field-" + f.id;
     if (f.type === "switch") label.removeAttribute("for");
-    controls.append(input);
+    if (f.slider && f.format === "number") {
+      slider = el("input", { type:"range", min:f.min, max:f.max, step:f.step, value:state.values[f.id] });
+      slider.setAttribute("aria-label", f.label + " slider");
+      slider.addEventListener("input", () => { input.value = slider.value; changed(slider.value); });
+      const sliderControl = el("div", { className:"slider-control" });
+      sliderControl.append(slider, input);
+      controls.append(sliderControl);
+    } else controls.append(input);
 
     const supported = f.variable !== false && (f.type === "checkbox" || f.type === "input-field");
     if (supported) {
@@ -176,6 +185,7 @@ try {
           $(input.id)?.focus();
         }));
         input.disabled = Boolean(b);
+        if (slider) slider.disabled = Boolean(b);
         card.append(bindLine);
       }
     } else {
@@ -193,7 +203,7 @@ try {
       }, { className:"iconBtn", title:"Fine-tune " + f.label, ariaLabel:"Fine-tune " + f.label });
       pencil.setAttribute("aria-controls", childBox.id);
       controls.append(pencil);
-      childBox.append(el("h3", { textContent:"Fine-tune / " + f.label }), ...f.children.fields.map(renderField));
+      childBox.append(el("h3", { textContent:f.label + " styling" }), ...f.children.fields.map(renderField));
       card.append(childBox);
       children();
     }
@@ -213,7 +223,7 @@ try {
 
   function openPicker(field, input) {
     activePick = { field, input, start: input.type === "text" ? input.selectionStart : null, end:input.type === "text" ? input.selectionEnd : null };
-    $("pickTitle").textContent = field.label + " / Event data";
+    $("pickTitle").textContent = field.label + " · Event data";
     const textField = field.format === "text", condition = field.type === "checkbox";
     $("pickHint").textContent = textField ? "Click a value to insert its variable at the cursor." :
       condition ? "Pick a boolean value and choose how it controls this checkbox." :
@@ -227,6 +237,7 @@ try {
 
   function fillTree(choice) {
     const { field } = choice, tree = $("jsonTree"), schemaVars = schema.events[packet?.type]?.variables ?? {};
+    $("pickerSource").textContent = packet.source + " · " + packet.type;
     tree.replaceChildren();
     function line(depth, text) {
       const item = el("div", { className:"json-line", textContent:"  ".repeat(depth) + text });
@@ -246,15 +257,15 @@ try {
         const alias = Object.entries(schemaVars).find(([, v]) => v.path === path)?.[0];
         const safe = keys.every(key => /^[A-Za-z0-9_-]+$/.test(key) && !["__proto__", "prototype", "constructor"].includes(key));
         const key = alias ?? "event." + path;
-        const row = line(depth, prefix);
+        const row = line(depth, "");
         const shown = (JSON.stringify(node) ?? "null").slice(0, 240);
         if (safe && bindingAllowed(field, node)) {
-          const b = button(shown, () => applyParameter(choice, key), {
+          const b = button(prefix + shown, () => applyParameter(choice, key), {
             title:"Use {" + key + "}", className:"json-" + (typeof node === "boolean" ? "bool" : typeof node)
           });
           b.setAttribute("aria-label", "Use " + path + " as {" + key + "}");
           row.append(b);
-        } else row.append(document.createTextNode(shown));
+        } else row.append(document.createTextNode(prefix + shown));
         row.append(document.createTextNode(suffix));
       }
     }

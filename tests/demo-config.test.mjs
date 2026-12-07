@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flatten, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect } from "../public/shared/config.mjs";
+import { flatten, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect } from "../public/shared/config.js";
 
 const schema = JSON.parse(await readFile(new URL("../public/demo/settings/settings.json", import.meta.url), "utf8"));
 const fields = flatten(schema.groups);
@@ -43,7 +43,7 @@ test("validates the URL fields and resolves only safe own-property paths", () =>
   const p = new URLSearchParams("width=99999&accent=invalid&layout=arbitrary&showBadge=false&bind.port=%7Bpoints%7D");
   const { values, bindings } = decode(fields,p);
   assert.equal(values.width,760);
-  assert.equal(values.accent,"#b8f34a");
+  assert.equal(values.accent,"#4da6ff");
   assert.equal(values.layout,"signal");
   assert.equal(values.showBadge,false);
   assert.equal(bindings.port,undefined);

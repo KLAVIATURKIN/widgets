@@ -1,4 +1,4 @@
-import { flatten, decode, resolve, connect } from "../shared/config.mjs";
+import { flatten, decode, resolve, connect } from "../shared/config.js";
 
 const preview = new URLSearchParams(location.search).get("preview") === "1" && parent !== window;
 const card = document.querySelector(".signal");
