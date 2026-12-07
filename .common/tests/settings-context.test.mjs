@@ -33,12 +33,13 @@ test("widget selection cannot point outside the intended static folder", () => {
 });
 
 test("widget shell contains only the shared approach; editor controls have one source", async () => {
-  const paths = ["demo/settings/index.html",".common/settings/index.html"];
-  const [shell,editor] = await Promise.all(paths.map(p=>readFile(new URL("../../" + p, import.meta.url), "utf8")));
+  const paths = ["demo/settings/index.html", ".common/settings/index.html", ".common/settings/components/view/left-side.js", ".common/settings/components/view/condition-composer.js"];
+  const [shell,editor,sidebar,condition] = await Promise.all(paths.map(p=>readFile(new URL("../../" + p, import.meta.url), "utf8")));
   assert.match(shell, /settings-loader\.js/);
-  assert.doesNotMatch(shell, /id="form"|id="bindingModes"|id="widgetName"/);
-  assert.match(editor, /id="form"/);
-  assert.match(editor, /id="bindingModes"/);
+  assert.doesNotMatch(shell + editor, /id="form"|id="bindingModes"|id="widgetName"/);
+  assert.match(editor, /class="workbench"/);
+  assert.match(sidebar, /id="form"/);
+  assert.match(condition, /id="bindingModes"/);
 });
 
 test("the common HTTP alias works without exposing the dot-prefixed URL", () => {

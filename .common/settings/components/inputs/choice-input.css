@@ -1,0 +1,3 @@
+.segment{display:flex;padding:2px;background:#151515;box-shadow:inset 0 0 0 1px var(--rule);border-radius:5px;gap:2px}
+.segment button{border-color:transparent;padding:4px 6px;font-size:11px;color:var(--muted)}
+.segment button[aria-pressed=true]{color:#e5efff;border-color:#455a73;background:#2c3949}

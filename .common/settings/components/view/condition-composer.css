@@ -1,0 +1,8 @@
+.condition-composer{margin:6px 0 9px;padding:6px;border:1px solid #4a4a4a;border-radius:10px;background:#212121;display:grid;gap:5px;flex-direction:column}
+.condition-composer:focus-within{border-color:#6382a5}
+#bindingRule:focus{outline:none}
+.condition-composer #bindingValue{width:100%;background:#191919}
+.composer-controls{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.composer-controls code{min-width:0;max-width:100%;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;background:#181818;color:var(--blue);font:11px var(--mono);border-radius:4px}
+.composer-controls select,.composer-controls button{font-size:12px}
+.condition-composer .form-error{margin:0}

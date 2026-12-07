@@ -1,0 +1,7 @@
+.endpoint-card{margin:0 0 7px;min-width:0;padding:0;border:1px solid var(--rule);border-radius:6px;background:var(--row)}
+.endpoint-card legend{padding:0 4px;color:var(--muted);font-size:11px}
+.endpoint-row{position:relative;display:grid;grid-template-columns:30px max-content minmax(0,112px) max-content minmax(0,65px);column-gap:6px;min-width:0;align-items:center;padding-right:6px}
+.endpoint-row>.setting-help{align-self:stretch}
+.endpoint-row>label{font-size:13px;font-weight:550}
+.endpoint-row>input{width:100%;margin:4px 0}
+.endpoint-card input:invalid{border-color:#d08075}

@@ -8,7 +8,7 @@ function physicalURL(url) {
   return new URL(relative.replace(/^common\//, ".common/"), root);
 }
 
-for (const [path, moduleCount] of [["demo/index.html",2], ["demo/settings/index.html",2], [".common/settings/index.html",3]]) {
+for (const [path, moduleCount] of [["demo/index.html",2], ["demo/settings/index.html",2], [".common/settings/index.html",null]]) {
   test(path + " uses static-server-compatible script and favicon URLs", async () => {
     const page = new URL(path, root);
     const html = await readFile(page, "utf8");
@@ -29,6 +29,27 @@ for (const [path, moduleCount] of [["demo/index.html",2], ["demo/settings/index.
       }
     }
     for (const ref of refs) await checkScript(new URL(ref[1], page));
-    assert.equal(seen.size, moduleCount);
+    if (moduleCount !== null) assert.equal(seen.size, moduleCount);
+    else for (const component of ["inputs/text-input", "inputs/boolean-input", "cards/setting-card", "view/left-side", "view/event-view"]) {
+      assert.ok(seen.has(new URL(".common/settings/components/" + component + ".js", root).href), component);
+    }
   });
 }
+
+test("the shared editor loads component CSS through both static URL mappings", async () => {
+  for (const prefix of [".common", "common"]) {
+    const seen = new Set();
+    async function checkStyle(url) {
+      assert.ok(url.href.startsWith(root.href));
+      assert.ok(url.pathname.endsWith(".css"));
+      assert.ok(!seen.has(url.href), "Stylesheet imported more than once: " + url.pathname);
+      seen.add(url.href);
+      const css = await readFile(physicalURL(url), "utf8");
+      for (const [, ref] of css.matchAll(/^@import "([^"]+)";/gm)) await checkStyle(new URL(ref, url));
+    }
+    await checkStyle(new URL(prefix + "/settings/studio.css", root));
+    for (const component of ["inputs/text-input", "inputs/boolean-input", "cards/setting-card", "view/left-side", "view/event-view"]) {
+      assert.ok(seen.has(new URL(prefix + "/settings/components/" + component + ".css", root).href), component);
+    }
+  }
+});

@@ -1,0 +1,15 @@
+#importer input{width:100%}
+/* Nutty-style source bar. The visible URL is the copy target. */
+.link-bar{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content max-content;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--rule);background:#181818}
+.link-bar>button{padding-inline:13px}
+.url-control{position:relative;display:grid;min-width:0;height:33px;border:1px solid #444;border-radius:6px;background:#242424;color:var(--text)}
+.url-control #output,.url-control #copy{grid-area:1/1;min-width:0;width:100%;height:100%;border:0;border-radius:5px}
+.url-control #output{background:transparent;color:inherit;font:12px var(--mono);text-overflow:ellipsis;opacity:0}
+.url-control #copy{z-index:1;background:transparent;color:#cfcfcf;text-align:center;padding:0 6px}
+.url-control:hover #output,.url-control:focus-within #output,.url-control[data-manual=true] #output{opacity:1}
+.url-control:hover #copyLabel,.url-control:focus-within #copyLabel{visibility:hidden}
+.url-control[data-copied=true] #copyLabel{visibility:visible;padding:2px 6px;border-radius:4px;background:#252525;color:#a7d0ff}
+.url-control[data-manual=true] #copy{pointer-events:none}
+.link-bar h1{margin:0;padding-right:4px;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+@media(max-width:740px){.link-bar{padding:7px 8px;gap:5px}.link-bar>button{padding-inline:8px}}
+@media(max-width:425px){.link-bar h1{font-size:12px;padding-right:0;max-width:23vw}.link-bar>button{padding-inline:6px}}

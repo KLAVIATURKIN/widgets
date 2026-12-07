@@ -83,3 +83,11 @@ my-widget/
 2. Create `my-widget/settings/settings.json` with a short `name`, widget-specific `groups` and `fields`, and `events` if needed. The connection fields are supplied by `settingsGroups(schema)`; don't copy them into the JSON.
 3. Build the new overlay's `index.html` and rendering code. Use `demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. If the widget needs events other than the demo's Follow and Action packets, add the appropriate subscription and event mapping.
 4. Keep the shared mapping and add `widgets/my-widget` for the new folder, then open `/widgets/my-widget/settings/index.html`. The shared scripts and styles need no copies.
+
+
+## Editing the shared settings UI
+
+- `.common/settings/studio.js` wires the editor components to settings state, the preview, and Streamer.bot.
+- `components/inputs/` contains the text, number, boolean, color, and choice controls. `components/cards/` contains the setting card, help rail, and expandable dependent settings that those controls share.
+- `components/view/` contains the sidebar, WebSocket endpoint, Event Inspector, preview, link bar, and right-click event picker. The JSON tree and condition composer are separate parts of the picker.
+- Edit the CSS beside its component. `studio.css` loads those stylesheets; the editor runs directly from static files with no build step.

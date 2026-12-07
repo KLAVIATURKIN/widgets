@@ -1,0 +1,6 @@
+input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#77b7ff}
+input[role=switch]{appearance:none;display:inline-grid;align-items:center;width:34px;height:19px;border:1px solid #555;border-radius:99px;background:#3a3a3a;margin:0;padding:2px;cursor:pointer}
+input[role=switch]::before{content:"";width:13px;height:13px;border-radius:50%;background:#dfdfdf;transition:transform 130ms ease}
+input[role=switch]:checked{border-color:#719ecd;background:#527cac}
+input[role=switch]:checked::before{transform:translateX(15px);background:#fff}
+@media(prefers-reduced-motion:reduce){input[role=switch]::before{transition:none}}

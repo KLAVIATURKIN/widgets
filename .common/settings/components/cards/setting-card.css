@@ -1,0 +1,15 @@
+.setting{position:relative;margin:0 0 5px;padding:0;border:1px solid #303030;background:var(--row);border-radius:6px}
+.setting:hover,.setting:focus-within{border-color:#505050;background:#232323}
+.row{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,max-content);min-width:0;align-items:stretch}
+.setting-help{display:grid;place-items:center;min-height:36px;grid-column:1;grid-row:1;border-right:1px solid var(--rule)}
+.row:has(.binding:not([hidden]))>.setting-help{grid-row:1 / span 2}
+.setting-label{grid-column:2;grid-row:1;align-self:center;padding:6px 7px;font-size:13px;font-weight:550;overflow-wrap:anywhere}
+.setting-controls{grid-column:3;grid-row:1;justify-content:flex-end;align-self:center;padding:5px 7px}
+.setting-controls>.iconBtn{flex:none}
+.binding{grid-column:2/-1;grid-row:2;justify-content:space-between;margin:0;padding:2px 7px 7px;color:var(--blue);font:11px var(--mono)}
+.binding button{font-size:10px;padding:3px 4px}
+@media(max-width:425px){
+  .row:has(>.setting-controls>:is(input[type=text],input[type=number],.scrub-field))>.setting-label{padding-inline:3px}
+  .setting-controls:has(>:is(input[type=text],input[type=number],.scrub-field)){gap:4px;padding-inline:4px}
+}
+.setting-label,.setting-controls,.binding,.slider-control{display:flex;align-items:center;gap:6px;min-width:0}

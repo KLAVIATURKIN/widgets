@@ -1,0 +1,12 @@
+.code-head{padding:6px 9px;font:11px var(--mono);color:var(--muted);border:1px solid var(--rule);border-radius:5px 5px 0 0;background:var(--raised)}
+.code-tree{max-height:min(54vh,430px);border:1px solid var(--rule);border-top:0;border-radius:0 0 5px 5px;padding:4px 5px;counter-reset:line}
+.json-line{display:flex;align-items:baseline;white-space:pre;min-height:21px;counter-increment:line}
+.json-line::before{content:counter(line);display:inline-block;width:3ch;flex:none;margin-right:8px;text-align:right;color:#969696;user-select:none}
+.json-line button{font:inherit;text-align:left;padding:0 3px;background:transparent;color:#9dceff;border-color:transparent;white-space:pre}
+.json-number{color:#f0bb9b!important}.json-bool{color:#c5b7f4!important}.json-string{color:#abd2ff!important}
+.json-line .json-indent{display:inline-block;white-space:pre}
+.json-line button{padding-inline:0}
+.code-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.code-tree{background:#151515;overflow:auto;tab-size:2;font:12px/1.6 var(--mono);color:#dadada}
+#jsonTree,.json-line button{-webkit-user-select:text;user-select:text}
+.picker .code-tree{max-height:min(42vh,310px)}

@@ -1,0 +1,6 @@
+.fine-tune{border-top:1px solid var(--rule);padding:8px;background:#171717;border-radius:0 0 5px 5px}
+.fine-tune-body{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--rule);border-radius:5px;background:var(--row)}
+.fine-tune-body>.setting{margin:0;padding:0;border:0;border-radius:4px;background:transparent}
+.fine-tune-body>.setting:hover,.fine-tune-body>.setting:focus-within{background:#232323}
+.fine-tune-body>.setting + .setting::before{content:"";position:absolute;inset:0 8px auto;border-top:1px solid var(--rule);z-index:1;pointer-events:none}
+.fine-tune-body>.setting>.row>.setting-label{font-size:12px}
