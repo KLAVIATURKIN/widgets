@@ -109,10 +109,10 @@ input[role=switch]:checked::before{transform:translateX(15px);background:#fff}
 .fine-tune-footer:empty{display:none}
 .fine-tune-footer:not(:empty){border-top:1px solid var(--rule)}
 .fine-tune-footer .setting{width:100%;border:0;background:transparent}
-.number-adjustment{display:flex;align-items:center;gap:4px;min-width:0;border:1px solid #3d3d3d;border-radius:5px;background:#171717;padding:2px 4px}
-.number-adjustment input[type=number]{background:transparent;border:0;padding:2px;width:40px;font-variant-numeric:tabular-nums}
-.number-adjustment input[type=range]{width:52px;margin:0}
-.number-unit{font-size:10px;color:var(--muted)}
+.scrub-field{display:flex;align-items:center;gap:4px;min-width:0;border:1px solid #3d3d3d;border-radius:5px;background:#171717;padding:2px 4px}
+.scrub-field input[type=number]{background:transparent;border:0;padding:2px;width:40px;font-variant-numeric:tabular-nums}
+.scrub-handle{cursor:ew-resize;touch-action:none;user-select:none;color:var(--muted);padding:1px 3px}
+.scrub-unit{font-size:10px;color:var(--muted)}
 .picker{position:fixed;inset:auto;margin:0;max-height:var(--available, min(520px,96vh));overflow:auto;width:min(510px,calc(100vw - 16px));z-index:9;box-shadow:0 12px 32px #000a}
 .picker .code-tree{max-height:min(42vh,310px)}
 .json-line .json-indent{display:inline-block;white-space:pre}
