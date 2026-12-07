@@ -5,7 +5,7 @@ const connectionGroup = {
   "fields": [
     {
       "id": "host",
-      "label": "IP address",
+      "label": "IP",
       "help": "IPv4 address of the Streamer.bot WebSocket server.",
       "type": "input-field",
       "format": "text",
@@ -15,7 +15,7 @@ const connectionGroup = {
     },
     {
       "id": "port",
-      "label": "WebSocket port",
+      "label": "Port",
       "help": "Local Streamer.bot WebSocket port. This is separate from the HTTP server port.",
       "type": "input-field",
       "format": "number",

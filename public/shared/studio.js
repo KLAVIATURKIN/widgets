@@ -88,7 +88,7 @@ try {
     const connectionFields = connectionGroup?.fields ?? [];
     const endpointFields = connectionFields.filter(f => f.id === "host" || f.id === "port");
     const endpoint = el("fieldset", { className:"endpoint-card" });
-    endpoint.append(el("legend", { textContent:"WebSocket endpoint" }), ...endpointFields.map(renderField));
+    endpoint.append(el("legend", { className:"sr", textContent:"WebSocket endpoint" }), ...endpointFields.map(renderField));
     $("connectionFields").replaceChildren(endpoint, ...connectionFields.filter(f => !endpointFields.includes(f)).map(renderField));
   }
 
