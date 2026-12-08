@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>AFTERIMAGE · OBS Overlay</title><link rel="icon" href="data:,"><link rel="preload" href="assets/fonts/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/OpenSans-Semibold.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/overlay.css?v=11"><script defer src="assets/core.js?v=11"></script><script defer src="assets/qrcode.js"></script><script defer src="assets/field.js?v=11"></script><script defer src="assets/icons.js?v=11"></script><script defer src="assets/feather.js?v=11"></script><script defer src="assets/overlay.js?v=11"></script></head>
+<body>
+  <div id="dimming" hidden></div>
+  <div id="perimeter" hidden><canvas id="edge-field" aria-hidden="true"></canvas><div class="radial-sparks" aria-hidden="true"></div></div>
+  <div id="housing" aria-hidden="true" hidden><div class="optic-stack"><div class="card-paper"></div><div class="trace"></div><div class="shine"></div></div><svg id="runner" aria-hidden="true"><defs><linearGradient id="runner-fade" gradientUnits="userSpaceOnUse"><stop offset="0" stop-opacity="0"/><stop offset=".27" stop-opacity=".85"/><stop offset=".48"/><stop offset=".72" stop-opacity=".9"/><stop offset="1" stop-opacity="0"/></linearGradient></defs><rect pathLength="100" class="runner-stroke"/><path class="runner-feather" fill="url(#runner-fade)"/></svg></div>
+  <div id="ink" hidden><div id="dock">
+    <article id="card" class="card">
+      <header class="card-top"><span class="kicker"><i></i><span id="event-kind"></span></span><span id="signal-no" class="signal-number"></span></header>
+      <div class="identity"><div class="avatar" id="avatar"><img id="avatar-img" alt="" referrerpolicy="no-referrer" hidden><span id="initials"></span></div><div class="who"><div class="kind-small" id="kind-small"></div><div class="name nick-surface" id="event-name"></div></div><div class="glyph" id="glyph" aria-hidden="true"></div><span class="event-emblem small-emblem" id="identity-emblem" aria-hidden="true"></span></div>
+      <div class="story" id="story"><div id="ref-note"></div><div class="event-line" id="event-line"><span class="event-emblem" aria-hidden="true"></span><span id="count" data-final=""><span id="count-content"></span></span><span id="detail"></span></div><div class="stats" id="stats"></div></div>
+      <section class="qr-panel" id="qr-panel"><div class="qr-plate" id="qr-plate"><canvas id="qr" role="img" aria-label="QR-код профиля Twitch"></canvas><span id="qr-avatar" aria-hidden="true"><img id="qr-avatar-img" alt="" referrerpolicy="no-referrer" hidden><span id="qr-avatar-initials"></span><img id="qr-logo-img" alt="" referrerpolicy="no-referrer" hidden></span><i class="scanline"></i></div><div id="profile-url"></div></section>
+      <footer class="signature"><span class="signature-brand">AFTERIMAGE<span class="sig-dot">.</span></span><span id="stage-caption"></span><span class="barcode" aria-hidden="true"></span></footer>
+    </article>
+    <div id="tail"><div id="tail-avatar"><img id="tail-img" alt="" referrerpolicy="no-referrer" hidden><span id="tail-initials"></span></div><b id="tail-kind"></b><span id="tail-name"></span><span class="tail-bars"></span><span class="event-emblem small-emblem" id="tail-emblem" aria-hidden="true"></span></div>
+  </div></div>
+</body></html>

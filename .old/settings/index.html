@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Afterimage · Настройка уведомлений</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=11"><script defer src="../assets/core.js?v=11"></script><script defer src="fields.js?v=11"></script><script defer src="settings.js?v=11"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">✳︎</span><div><h1>Afterimage</h1><p>Уведомления для OBS</p></div></div>
+  <div class="source"><label for="obs-url">Ссылка для OBS</label><div class="line"><input id="obs-url" readonly spellcheck="false"><button class="primary" id="copy">Копировать</button></div></div>
+  <div class="json-actions" aria-label="Файлы настроек">
+    <input id="import-file" type="file" accept=".json,application/json" hidden>
+    <button id="import-json" type="button">Импорт JSON</button><button id="export-json" type="button">Экспорт JSON</button>
+  </div>
+</header>
+<main class="desk">
+  <section class="editor" aria-label="Редактор уведомлений">
+    <nav class="tabs" aria-label="Разделы настроек">
+      <button data-tab="events" aria-current="page"><span class="index">01</span> События</button>
+      <button data-tab="show"><span class="index">02</span> Порядок показа</button>
+      <button data-tab="look"><span class="index">03</span> Внешний вид</button>
+    </nav>
+    <div class="pane" id="editor-pane">
+      <section id="events" class="page">
+        <div class="heading"><span class="kicker">ИСТОЧНИК УВЕДОМЛЕНИЙ</span><h2>На что реагировать?</h2><p>Отметь события, которые виджет должен показывать в эфире.</p></div>
+        <div class="group">
+          <div class="group-head"><h3>События Twitch</h3><span id="event-count" class="pill"></span></div>
+          <div id="event-list" class="event-grid"></div>
+          <div class="button-row subtle"><button id="all-twitch" class="bare">Выбрать все Twitch</button><button id="clear-twitch" class="bare">Снять все Twitch</button></div>
+        </div>
+        <details class="fold"><summary>События из своих Actions <small id="custom-badge"></small></summary><div id="custom-event" class="detail-body"></div></details>
+        <details class="fold"><summary>Подключение Streamer.bot <small id="live-badge"></small></summary><div class="detail-body">
+          <label class="inline"><input id="live" type="checkbox"> Принимать события в OBS</label>
+          <label class="stack">Адрес WebSocket<input id="ws" spellcheck="false" placeholder="ws://127.0.0.1:8080/"></label>
+          <div class="button-row"><button id="test-ws">Проверить подключение</button><button id="test-url" class="bare">Копировать тестовый URL</button><span id="ws-state" class="muted" role="status"></span></div>
+        </div></details>
+        <div class="end-nav"><button data-go="show">Настроить порядок показа →</button></div>
+      </section>
+      <section id="show" class="page" hidden>
+        <div class="heading"><span class="kicker">ОТ СОБЫТИЯ ДО ПОСЛЕДНЕЙ КАРТОЧКИ</span><h2>Что будет на экране?</h2><p>Сначала фон, затем карточки сверху вниз по списку.</p></div>
+        <div class="group ambient">
+          <div class="group-head"><h3>В момент события</h3><span class="pill">СРАЗУ</span></div>
+          <div id="ambient" class="button-row"></div>
+        </div>
+        <div class="group arrange">
+          <div class="group-head"><h3>Затем карточки</h3><span id="duration" class="pill"></span></div>
+          <div id="delay"></div>
+          <div id="script-scope"></div>
+          <ol id="track" aria-label="Порядок карточек"></ol>
+          <div id="add-area"></div>
+        </div>
+        <details class="fold" id="transition-controls"><summary>Скорость переходов</summary><div class="detail-body" id="transition-list"></div></details>
+        <details class="fold"><summary>Дополнительные параметры анимации</summary><div class="detail-body" id="motion"></div></details>
+        <div class="end-nav"><button data-go="look">Настроить внешний вид →</button></div>
+      </section>
+      <section id="look" class="page" hidden>
+        <div class="heading"><span class="kicker">ОФОРМЛЕНИЕ</span><h2>Как это выглядит?</h2><p>Выбери, что меняешь. Настройки остальных элементов не затронутся.</p></div>
+        <div id="look-picks" class="look-picks" role="group" aria-label="Выбрать карточку или фон"></div>
+        <div id="look-panel"></div>
+      </section>
+    </div>
+  </section>
+  <aside class="previews" aria-label="Предпросмотры">
+    <section class="monitor full">
+      <header class="monitor-head"><div><span class="kicker">01 / ЭФИР</span><h2>Вся анимация</h2></div><div class="button-row"><button class="icon" id="stop" aria-label="Остановить предпросмотр" title="Остановить">■</button><button class="primary" id="play">▶︎ Проиграть</button></div></header>
+      <div class="viewport" id="viewport" data-bg="demo"><div id="backdrop"></div><iframe title="Предпросмотр полного уведомления" id="full-frame" src="../index.html?preview=1"></iframe><p id="preview-tip" class="frame-empty">Нажми «Проиграть», чтобы увидеть уведомление целиком.</p><span class="frame-state" id="frame-state">16:9 · ТЕСТ</span></div>
+      <div class="preview-tools"><label>Тестовое событие<select id="sample"></select></label><label id="bits-label" hidden>Bits<input id="bits" type="number" min="1" max="999999999"></label><label>Фон<select id="bg"><option value="demo">Как в демо</option><option value="dark">Тёмный</option><option value="grid">Прозрачный</option><option value="light">Светлый</option></select></label></div>
+    </section>
+    <section class="monitor close">
+      <header class="monitor-head"><div><span class="kicker">02 / КРУПНЫЙ ПЛАН</span><h2 id="close-title">Карточка</h2></div><button class="bare" id="edit-card">Настроить ↗︎</button></header>
+      <div class="viewport checker" id="close-viewport"><iframe title="Предпросмотр выбранной карточки" id="close-frame" src="../index.html?preview=1"></iframe><p id="no-card" class="frame-empty" hidden></p></div>
+      <p class="monitor-note">Без переходов. Для проверки положения в кадре используй верхнее превью.</p>
+    </section>
+  </aside>
+</main>
+<output id="message" aria-live="polite"></output>
+</body></html>
