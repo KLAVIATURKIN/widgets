@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { bindingAllowed, connect } from "../settings/config.js";
+import { createEventProfiles } from "../settings/event-profiles.js";
+import { glowAlpha } from "../../glowo/glow-field.js";
+
+const schema = JSON.parse(await readFile(new URL("../../glowo/settings/settings.json", import.meta.url), "utf8"));
+const model = createEventProfiles(schema);
+
+test("glowo profiles default to four enabled events without URL settings", () => {
+  const params = new URLSearchParams();
+  const profiles = model.read(params);
+  assert.deepEqual(profiles.map(profile => profile.name), ["Follow", "Sub", "ReSub", "Raid"]);
+  assert.ok(profiles.every(profile => profile.enabled));
+  model.write(params, profiles);
+  assert.equal(params.toString(), "");
+});
+
+test("profile names, active switches, values and bindings survive URL round trips", () => {
+  const profiles = model.read(new URLSearchParams());
+  profiles[0].enabled = false;
+  profiles[1].values.brightness = 77;
+  const custom = model.add(profiles);
+  assert.equal(model.nameAvailable("raid", profiles, custom.id), false);
+  assert.equal(model.nameAvailable("  ", profiles, custom.id), false);
+  custom.name = "Golden Reward";
+  custom.values.color = "#aa7744";
+  custom.bindColor = "event.args.color";
+  const params = new URLSearchParams("host=127.0.0.2");
+  model.write(params, profiles);
+  assert.equal(params.get("host"), "127.0.0.2");
+  assert.deepEqual(model.read(params), profiles);
+  assert.equal(model.match(profiles, { eventName:" golden reward " }), custom);
+});
+
+test("invalid imported profiles are skipped and unsafe bindings and settings fall back", () => {
+  const params = new URLSearchParams();
+  params.set("eventProfiles", JSON.stringify([
+    { id:"follow", values:{ brightness:100000, duration:"infinite", color:"red" }, bindColor:"event.args.constructor" },
+    { id:"custom-1", name:"Raid" },
+    { id:"custom-2", name:"My Event", enabled:false },
+    { id:"custom-3", name:"my event" },
+    { id:"invalid", name:"Another" }
+  ]));
+  const profiles = model.read(params);
+  assert.equal(profiles.length, 5);
+  assert.equal(profiles[0].values.brightness, 100);
+  assert.equal(profiles[0].values.duration, 3);
+  assert.equal(profiles[0].values.color, "#63e6b9");
+  assert.equal(profiles[0].bindColor, undefined);
+  assert.equal(profiles.at(-1).name, "My Event");
+  assert.equal(profiles.at(-1).enabled, false);
+  assert.equal(model.read(new URLSearchParams("eventProfiles=bad")).length, 4);
+  while (model.add(profiles)) {}
+  assert.equal(profiles.length, 4 + model.maxCustom);
+});
+
+test("native and Action formats route to their profiles and honor source mode", () => {
+  const profiles = model.read(new URLSearchParams());
+  for (const name of ["Follow", "Sub", "ReSub", "Raid"]) {
+    const native = { event:{ source:"Twitch", type:name }, data:{} };
+    assert.equal(model.match(profiles, model.protocol.normalize(native, "native")).name, name);
+    assert.equal(model.protocol.normalize(native, "action"), null);
+  }
+  assert.equal(model.protocol.normalize({ event:{ source:"Twitch", type:"RaidSend" }, data:{} }, "both"), null);
+  const action = { type:"widgets.glowo", eventName:"raid", args:{ color:"#AABBCC" } };
+  assert.equal(model.match(profiles, model.protocol.normalize(action, "action")).name, "Raid");
+  assert.equal(model.protocol.normalize(action, "native"), null);
+  assert.equal(model.protocol.normalize({ ...action, args:[] }, "both"), null);
+  assert.equal(model.protocol.normalize({ ...action, type:"widgets.demo" }, "both"), null);
+});
+
+test("color bindings accept only opt-in hex values and retain fallback", () => {
+  assert.equal(bindingAllowed({ type:"color" }, "#aaccee"), false);
+  assert.equal(bindingAllowed({ type:"color", variable:true }, "#aaccee"), true);
+  assert.equal(bindingAllowed({ type:"color", variable:true }, "pink"), false);
+  const profiles = model.read(new URLSearchParams());
+  const profile = profiles[0];
+  profile.bindColor = "event.args.color";
+  const packet = color => model.protocol.normalize({ type:"widgets.glowo", eventName:"Follow", args:{ color } });
+  assert.equal(model.resolve(profile, packet("#A1B2C3")).color, "#a1b2c3");
+  assert.equal(model.resolve(profile, packet("red")).color, profile.values.color);
+  assert.equal(model.resolve(profile, undefined).color, profile.values.color);
+});
+
+test("glowo WebSocket subscribes to its four events and not the demo protocol", () => {
+  let socket;
+  class MockSocket extends EventTarget {
+    constructor(url) { super(); this.url = url; socket = this; }
+    send(data) { this.subscription = JSON.parse(data); }
+    close() {}
+  }
+  const received = [];
+  const stop = connect({ source:"both", protocol:model.protocol, onStatus() {}, onPacket:packet => received.push(packet) }, MockSocket);
+  socket.dispatchEvent(new Event("open"));
+  assert.equal(socket.url, "ws://127.0.0.1:8080/");
+  assert.deepEqual(socket.subscription.events, { Twitch:["Follow", "Sub", "ReSub", "Raid"] });
+  socket.dispatchEvent(new MessageEvent("message", { data:JSON.stringify({ type:"widgets.glowo", eventName:"Raid", args:{} }) }));
+  assert.equal(received[0].eventName, "Raid");
+  stop();
+});
+
+test("the glow softens inward, rounds its corners and scales with the short side", () => {
+  const edge = glowAlpha(0, 270, 960, 540, 10, 62);
+  assert.equal(edge, 0.62);
+  assert.ok(glowAlpha(30, 270, 960, 540, 10, 62) < edge);
+  assert.ok(glowAlpha(30, 270, 960, 540, 20, 62) > glowAlpha(30, 270, 960, 540, 10, 62));
+  assert.equal(glowAlpha(480, 270, 960, 540, 35, 100), 0);
+  assert.equal(glowAlpha(0, 0, 960, 540, 10, 62), 0);
+  assert.equal(glowAlpha(30, 270, 960, 540, 10, 62), glowAlpha(60, 540, 1920, 1080, 10, 62));
+});

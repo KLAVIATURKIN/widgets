@@ -8,7 +8,7 @@ function physicalURL(url) {
   return new URL(relative.replace(/^common\//, ".common/"), root);
 }
 
-for (const [path, moduleCount] of [["demo/index.html",2], ["demo/settings/index.html",2], [".common/settings/index.html",null]]) {
+for (const [path, moduleCount] of [["demo/index.html",2], ["demo/settings/index.html",2], ["glowo/index.html",4], ["glowo/settings/index.html",2], [".common/settings/index.html",null]]) {
   test(path + " uses static-server-compatible script and favicon URLs", async () => {
     const page = new URL(path, root);
     const html = await readFile(page, "utf8");

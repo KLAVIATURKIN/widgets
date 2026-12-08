@@ -47,17 +47,18 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
       event.preventDefault();
       open();
     });
-    const supported = field.variable !== false && (field.type === "checkbox" || field.type === "input-field");
+    const colorBinding = field.type === "color" && field.variable === true;
+    const supported = field.variable !== false && (field.type === "checkbox" || field.type === "input-field" || colorBinding);
     if (supported) {
       controls.append(button("{}", open, { className:"iconBtn", title:"Event parameters", ariaLabel:"Event parameters for " + field.label }));
-      if (field.type === "checkbox" || field.format === "number") {
+      if (field.type === "checkbox" || field.format === "number" || colorBinding) {
         const binding = getBinding(field.id);
         const line = el("div", { className:"binding", hidden:!binding });
         line.append(el("span", { textContent:bindingText(binding) }), button("Remove binding", () => {
           removeBinding(field.id);
           byId(input.id)?.focus();
         }));
-        input.disabled = Boolean(binding) && field.type !== "checkbox";
+        input.disabled = Boolean(binding) && field.type !== "checkbox" && !colorBinding;
         if (binding && field.type === "checkbox") input.setAttribute("aria-label", field.label + " fallback");
         if (input.disabled) control.disableHandle?.();
         row.append(line);

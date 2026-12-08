@@ -1,0 +1,38 @@
+# glowo
+
+A transparent OBS Browser Source that fades a stationary, rounded glow in and out along the screen edges. The center stays transparent. Effects are configured per event and there is no build step.
+
+## Set up
+
+1. Map `widgets/glowo` to the repository's `glowo` folder in the Streamer.bot HTTP Server. Keep `widgets/common` mapped to `.common`.
+2. Open `http://127.0.0.1:7474/widgets/glowo/settings/index.html` (adjust for your HTTP server). Copy the Browser Source URL from the top of the editor. In OBS, give the source the same width and height as the canvas, then align it to the full canvas. Leave **Local file** off.
+3. Enable the separate Streamer.bot WebSocket server. Set **IP**, **Port** and **Event source** at the bottom of the settings panel. Use loopback when OBS and Streamer.bot share the same PC. No WebSocket password is stored in the URL or supported by this widget.
+
+The default preview is **Follow**. Expand any event card and select **Play** to show that event in the preview until you pick another one. The preview stays visible even when the event is disabled, so you can tune it. Brightness, color and depth update immediately. Duration and fades apply only in OBS. **Play** sends no event to Twitch, OBS or Streamer.bot.
+
+## Use events
+
+- **Native:** use Twitch Follow, Sub, ReSub and incoming Raid. Use Streamer.bot's simulation tools if available for your version.
+- **Action:** use a **Test** trigger or your own trigger with an **Execute C# Code** action. Select **Add event**, name it `Golden Reward`, then use the same name in the packet below. Built-in names such as `Raid` work with Action packets too. Names are matched case-insensitively. A card's switch controls whether that event appears in OBS.
+- **Both:** accepts both sources. Choose one instead if you also forward the same native event from a Streamer.bot Action and want to avoid handling it twice. A new enabled event replaces an in-progress glow rather than stacking over it.
+
+```csharp
+using Newtonsoft.Json;
+
+public class CPHInline
+{
+    public bool Execute()
+    {
+        CPH.WebsocketBroadcastString(JsonConvert.SerializeObject(new {
+            type = "widgets.glowo",
+            eventName = "Golden Reward",
+            args = new { color = "#FFD28C" }
+        }));
+        return true;
+    }
+}
+```
+
+Open an event card, then right-click **Color** and select a hexadecimal value in the packet (for the example above, `args.color`). The editor shows the last packet received for that card, or a sample Action packet if none has arrived. The binding only accepts `#RRGGBB`; the color you set in the card is the fallback for missing or invalid values. Custom cards, their settings, and bindings are saved in the copyable URL. Captured payloads are not included.
+
+For an offline check, run `python -m http.server 7474 --bind 127.0.0.1` from the repository root and open `http://127.0.0.1:7474/glowo/settings/index.html`.

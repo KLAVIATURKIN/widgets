@@ -19,6 +19,7 @@ export function createEventInspector() {
 
   return {
     element,
+    hideSampleButtons() { element.querySelector(".checks").hidden = true; },
     onSample(showPacket) {
       element.querySelector("#nativeTest").addEventListener("click", () => showPacket(samples.native));
       element.querySelector("#actionTest").addEventListener("click", () => showPacket(samples.action));

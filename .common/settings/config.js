@@ -77,13 +77,18 @@ export function evaluateCondition(actual, op, expected) {
   }
 }
 
-function validKey(key) {
+export function validKey(key) {
   return typeof key === "string" && key.length <= 240 && safePath.test(key) && !key.split(".").some(part => safeParts.has(part));
 }
 
-const bindable = f => f.variable !== false && (f.type === "checkbox" || (f.type === "input-field" && f.format === "number"));
+const bindsColor = f => f.type === "color" && f.variable === true;
+const hexColor = value => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
+const bindable = f => f.variable !== false && (f.type === "checkbox" ||
+  (f.type === "input-field" && f.format === "number") || bindsColor(f));
 export function bindingAllowed(f, value) {
-  return f.variable === false ? false : f.type === "input-field" && f.format === "text" ? scalar(value) :
+  if (f.variable === false) return false;
+  if (bindsColor(f)) return hexColor(value);
+  return f.type === "input-field" && f.format === "text" ? scalar(value) :
     f.type === "checkbox" ? scalar(value) :
     f.type === "input-field" && f.format === "number" ? typeof value === "number" : false;
 }
@@ -114,7 +119,7 @@ export function literal(f, value) {
       if (Number.isFinite(n)) return Math.max(f.min ?? -Infinity, Math.min(f.max ?? Infinity, f.step === 1 ? Math.round(n) : n));
     }
   } else if (f.type === "color") {
-    if (typeof value === "string" && /^#[\da-f]{6}$/i.test(value)) return value.toLowerCase();
+    if (hexColor(value)) return value.toLowerCase();
   } else if (f.options) {
     if (f.options.some(option => option.value === value)) return value;
   } else if (typeof value === "string") {
@@ -165,7 +170,7 @@ export function encode(fields, state, base) {
 }
 
 export function getVariable(schema, packet, key) {
-  const definitions = schema.events[packet?.type]?.variables;
+  const definitions = schema.events?.[packet?.type]?.variables;
   if (definitions && Object.hasOwn(definitions, key)) {
     return readPath(packet.data, definitions[key].path);
   }
@@ -210,7 +215,9 @@ export const samples = {
   action: { type: "widgets.demo", source: "Sample · Action", data: { args: { viewerName: "Morgan Lee", isTest: false, points: 250 } } }
 };
 
-export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus }, Socket = globalThis.WebSocket) {
+const demoProtocol = { id:"widgets-demo", subscriptions:{ Twitch:["Follow"] }, normalize:normalizePacket };
+
+export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus, protocol = demoProtocol }, Socket = globalThis.WebSocket) {
   const address = ipv4(host) ?? "127.0.0.1";
   const endpointPort = Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8080;
   let socket, timer, stopped = false, retry = 1000;
@@ -226,15 +233,15 @@ export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus }
       retry = 1000;
       onStatus("Connected");
       if (source !== "action") {
-        current.send(JSON.stringify({ request: "Subscribe", id: "widgets-demo", events: { Twitch: ["Follow"] } }));
+        current.send(JSON.stringify({ request: "Subscribe", id: protocol.id, events: protocol.subscriptions }));
       }
     });
     current.addEventListener("message", evt => {
       if (stopped || attempt !== generation || typeof evt.data !== "string" || evt.data.length > 65536) return;
       let frame;
       try { frame = JSON.parse(evt.data); } catch { return; }
-      if (frame?.id === "widgets-demo" && frame.status === "error") onStatus("Subscription rejected");
-      const packet = normalizePacket(frame, source);
+      if (frame?.id === protocol.id && frame.status === "error") onStatus("Subscription rejected");
+      const packet = protocol.normalize(frame, source);
       if (packet) onPacket(packet);
     });
     current.addEventListener("close", () => {

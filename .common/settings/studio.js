@@ -7,6 +7,9 @@ import { createEventView } from "./components/view/event-view.js";
 import { createLinkBar } from "./components/view/link-bar.js";
 import { createPreviewView } from "./components/view/preview-view.js";
 
+import { createEventProfiles } from "./event-profiles.js";
+import { createEventProfilesView } from "./components/view/event-profiles-view.js";
+
 const sidebar = createLeftSide();
 const preview = createPreviewView();
 document.querySelector(".workbench").append(sidebar.element, preview.element);
@@ -20,15 +23,24 @@ try {
   const fields = flatten(groups);
   if (new Set(fields.map(field => field.id)).size !== fields.length) throw new Error("Duplicate setting IDs");
 
-  let state = decode(fields, new URLSearchParams(location.search));
+  const params = new URLSearchParams(location.search);
+  let state = decode(fields, params);
+  const eventModel = schema.eventProfiles ? createEventProfiles(schema) : null;
+  let profiles = eventModel?.read(params), selectedProfile = profiles?.[0]?.id;
+  const packets = new Map();
+  const profileFor = id => profiles?.find(profile => profile.id === id);
+  const packetFor = profile => profile && (packets.get(profile.id) ?? eventModel.sample(profile));
   let packet = samples.native, currentTarget, connectedKey, stopConnection;
   const getValue = id => state.values[id];
   const getBinding = id => state.bindings[id];
 
   function syncPreview() {
     const url = encode(fields, state, widgetURL);
+    if (eventModel) eventModel.write(url.searchParams, profiles);
     linkBar.setURL(url);
-    preview.post({ kind:"configure", query:url.search, packet });
+    const profile = profileFor(selectedProfile);
+    preview.post({ kind:"configure", query:url.search,
+      packet:eventModel ? packetFor(profile) : packet, ...(profile ? { profileId:profile.id } : {}) });
   }
   function highlight(target) {
     currentTarget = target;
@@ -36,6 +48,10 @@ try {
   }
   function showPacket(next) {
     packet = next;
+    if (eventModel) {
+      const profile = eventModel.match(profiles, next);
+      if (profile) packets.set(profile.id, next);
+    }
     sidebar.events.showPacket(next);
     syncPreview();
     eventView.refresh();
@@ -46,7 +62,7 @@ try {
     if (key === connectedKey) return;
     connectedKey = key;
     stopConnection?.();
-    stopConnection = connect({ host, port, source, onPacket:showPacket, onStatus:sidebar.setStatus });
+    stopConnection = connect({ host, port, source, onPacket:showPacket, onStatus:sidebar.setStatus, protocol:eventModel?.protocol });
   }
   function changeValue(field, value, refresh) {
     state.values[field.id] = literal(field, value);
@@ -56,15 +72,25 @@ try {
   }
   function replaceState(params) {
     state = decode(fields, params);
+    if (eventModel) {
+      profiles = eventModel.read(params);
+      selectedProfile = profiles[0]?.id;
+      packets.clear();
+      sidebar.events.showPacket(packetFor(profiles[0]));
+    }
     render();
     syncPreview();
     syncSocket();
   }
 
   const eventView = createEventView({
-    schema, inspector:sidebar.element, getPacket:() => packet, getBinding, tell:sidebar.tell,
+    schema, inspector:sidebar.element,
+    getPacket:field => field.profileId ? packetFor(profileFor(field.profileId)) : packet,
+    getBinding, tell:sidebar.tell,
     onBinding(id, binding) {
-      state.bindings[id] = binding;
+      const profile = profiles?.find(entry => id === "event-" + entry.id + "-color");
+      if (profile) profile.bindColor = binding.key;
+      else state.bindings[id] = binding;
       syncPreview();
       render();
     }
@@ -77,20 +103,44 @@ try {
       render();
     }
   });
+  const profilesView = eventModel && createEventProfilesView({
+    model:eventModel, getProfiles:() => profiles, getSelected:() => selectedProfile,
+    onPlay(profile) {
+      selectedProfile = profile.id;
+      sidebar.events.showPacket(packetFor(profile));
+      syncPreview();
+    },
+    onChange:syncPreview,
+    onRename(profile) {
+      packets.delete(profile.id);
+      if (selectedProfile === profile.id) sidebar.events.showPacket(packetFor(profile));
+    },
+    onRemove(profile) {
+      profiles = profiles.filter(entry => entry !== profile);
+      packets.delete(profile.id);
+      if (selectedProfile === profile.id) {
+        selectedProfile = profiles[0]?.id;
+        sidebar.events.showPacket(packetFor(profiles[0]));
+      }
+    },
+    openPicker:eventView.open, tell:sidebar.tell
+  });
   const render = sidebar.configure({
-    groups, renderField:cards.renderField, beforeRender:eventView.close, highlight,
+    groups, renderField:cards.renderField, beforeRender:eventView.close, highlight, renderExtra:profilesView?.render,
     renderEndpoint:fields => createWebSocketEndpoint(fields, { getValue, changeValue, syncSocket, highlight, openPicker:eventView.open })
   });
   const linkBar = createLinkBar({
     widgetURL, name:schema.name, tell:sidebar.tell, onImport:replaceState,
     onReset() {
       cards.clearExpanded();
+      profilesView?.clearExpanded();
       replaceState(new URLSearchParams());
     }
   });
   document.body.prepend(linkBar.element);
   document.body.append(linkBar.importer);
-  sidebar.events.onSample(showPacket);
+  if (eventModel) sidebar.events.hideSampleButtons();
+  else sidebar.events.onSample(showPacket);
   addEventListener("pagehide", () => { stopConnection?.(); connectedKey = undefined; });
   addEventListener("pageshow", syncSocket);
   preview.load(widgetURL, () => {
@@ -99,7 +149,8 @@ try {
   });
 
   render();
-  showPacket(samples.native);
+  if (eventModel) { sidebar.events.showPacket(packetFor(profiles[0])); syncPreview(); }
+  else showPacket(samples.native);
   syncSocket();
 } catch (error) {
   console.error(error);

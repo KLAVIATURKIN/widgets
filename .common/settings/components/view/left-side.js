@@ -25,7 +25,7 @@ export function createLeftSide() {
   const events = createEventInspector();
   $("connectionFields").after(events.element);
 
-  function configure({ groups, renderField, renderEndpoint, beforeRender, highlight }) {
+  function configure({ groups, renderField, renderEndpoint, beforeRender, highlight, renderExtra }) {
     const controlGroups = groups.filter(group => group.id !== "connection");
     const connectionGroup = groups.find(group => group.id === "connection");
     let activeGroup = controlGroups[0]?.id;
@@ -45,6 +45,7 @@ export function createLeftSide() {
         return tab;
       }));
       $("form").replaceChildren(...(controlGroups.find(group => group.id === activeGroup)?.fields ?? []).map(renderField));
+      if (renderExtra) $("form").append(renderExtra());
       const fields = connectionGroup?.fields ?? [];
       const endpoint = fields.filter(field => field.id === "host" || field.id === "port");
       $("connectionFields").replaceChildren(renderEndpoint(endpoint), ...fields.filter(field => !endpoint.includes(field)).map(renderField));

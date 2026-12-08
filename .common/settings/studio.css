@@ -10,6 +10,7 @@
 @import "./components/view/left-side.css";
 @import "./components/view/event-inspector.css";
 @import "./components/view/event-view.css";
+@import "./components/view/event-profiles-view.css";
 @import "./components/view/event-tree.css";
 @import "./components/view/condition-composer.css";
 @import "./components/view/websocket-endpoint.css";

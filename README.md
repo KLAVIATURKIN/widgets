@@ -6,7 +6,7 @@ A collection of alerts, interactive widgets, and other overlays for my streams.
 
 ## Widget list
 
-_No widgets linked yet._
+- [glowo](.common/docs/glowo.md): event-driven edge glow for OBS.
 
 <!-- Add one link per line: - [Widget name](URL) -->
 
