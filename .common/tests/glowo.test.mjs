@@ -107,6 +107,19 @@ test("the glow softens inward, rounds its corners and scales with the short side
   assert.ok(glowAlpha(30, 270, 960, 540, 10, 62) < edge);
   assert.ok(glowAlpha(30, 270, 960, 540, 20, 62) > glowAlpha(30, 270, 960, 540, 10, 62));
   assert.equal(glowAlpha(480, 270, 960, 540, 35, 100), 0);
-  assert.equal(glowAlpha(0, 0, 960, 540, 10, 62), 0);
   assert.equal(glowAlpha(30, 270, 960, 540, 10, 62), glowAlpha(60, 540, 1920, 1080, 10, 62));
+});
+
+test("the glow fills every corner without a gap or a black seam", () => {
+  for (const [width, height] of [[960, 540], [540, 960], [540, 540]]) {
+    for (const depth of [1, 10, 35]) {
+      const at = (x, y) => glowAlpha(x, y, width, height, depth, 62);
+      assert.ok(at(0, 0) > 0.5);
+      assert.equal(at(width, 0), at(0, 0));
+      assert.equal(at(width, height), at(0, 0));
+      assert.equal(at(0, height), at(0, 0));
+      for (let x = 1; x <= 30; x++) assert.ok(at(x, 0) >= at(x - 1, 0));
+      assert.equal(at(width / 2, height / 2), 0);
+    }
+  }
 });

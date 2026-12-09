@@ -4,7 +4,7 @@ import { createBooleanInput } from "../inputs/boolean-input.js";
 import { createFieldRenderer } from "../cards/setting-card.js";
 import { createSettingHelp } from "../cards/setting-help.js";
 
-export function createEventProfilesView({ model, getProfiles, getSelected, onPlay, onChange, onRemove, onRename, openPicker, tell }) {
+export function createEventProfilesView({ model, getProfiles, onChange, onRemove, onRename, openPicker, tell }) {
   const element = el("section", { className:"event-profiles" });
   element.setAttribute("aria-label", "Event effects");
   const expanded = new Set();
@@ -94,30 +94,21 @@ export function createEventProfilesView({ model, getProfiles, getSelected, onPla
       openPicker
     });
     fine.append(...fields.map(renderer.renderField));
-    const actions = el("div", { className:"profile-actions" });
-    const play = button("Play", () => {
-      onPlay(profile);
-      selectPreview();
-    });
-    play.dataset.playProfile = profile.id;
-    play.title = "Show this event in the preview";
-    actions.append(play);
-    if (!profile.builtIn) actions.append(button("Remove event", () => {
-      expanded.delete(profile.id);
-      onRemove(profile);
-      onChange();
-      render();
-      element.querySelector(".add-profile").focus();
-    }));
-    details.append(fine, actions);
+    details.append(fine);
+    if (!profile.builtIn) {
+      const remove = button("Remove event", () => {
+        expanded.delete(profile.id);
+        onRemove(profile);
+        onChange();
+        render();
+        element.querySelector(".add-profile").focus();
+      });
+      const actions = el("div", { className:"profile-actions" });
+      actions.append(remove);
+      details.append(actions);
+    }
     updateDetails();
     return card;
-  }
-
-  function selectPreview() {
-    for (const play of element.querySelectorAll("[data-play-profile]")) {
-      play.setAttribute("aria-pressed", String(play.dataset.playProfile === getSelected()));
-    }
   }
 
   function render() {
@@ -130,7 +121,6 @@ export function createEventProfilesView({ model, getProfiles, getSelected, onPla
       element.querySelector('[data-profile="' + profile.id + '"] .profile-name').select();
     }, { className:"add-profile", disabled:profiles.filter(profile => !profile.builtIn).length >= model.maxCustom });
     element.replaceChildren(...profiles.map(renderProfile), add);
-    selectPreview();
     return element;
   }
 

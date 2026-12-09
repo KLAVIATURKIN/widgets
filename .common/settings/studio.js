@@ -28,19 +28,32 @@ try {
   const eventModel = schema.eventProfiles ? createEventProfiles(schema) : null;
   let profiles = eventModel?.read(params), selectedProfile = profiles?.[0]?.id;
   const packets = new Map();
+  let previewingSample = false;
   const profileFor = id => profiles?.find(profile => profile.id === id);
   const packetFor = profile => profile && (packets.get(profile.id) ?? eventModel.sample(profile));
+  const previewPacketFor = profile => previewingSample && profile ? eventModel.sample(profile) : packetFor(profile);
   let packet = samples.native, currentTarget, connectedKey, stopConnection;
   const getValue = id => state.values[id];
   const getBinding = id => state.bindings[id];
 
   function syncPreview() {
     const url = encode(fields, state, widgetURL);
-    if (eventModel) eventModel.write(url.searchParams, profiles);
+    if (eventModel) {
+      eventModel.write(url.searchParams, profiles);
+      sidebar.events.setPreviewEvents(profiles, selectedProfile, playProfile);
+    }
     linkBar.setURL(url);
     const profile = profileFor(selectedProfile);
     preview.post({ kind:"configure", query:url.search,
-      packet:eventModel ? packetFor(profile) : packet, ...(profile ? { profileId:profile.id } : {}) });
+      packet:eventModel ? previewPacketFor(profile) : packet, ...(profile ? { profileId:profile.id } : {}) });
+  }
+  function playProfile(id) {
+    const profile = profileFor(id);
+    if (!profile?.enabled) return;
+    selectedProfile = id;
+    previewingSample = true;
+    sidebar.events.showPacket(previewPacketFor(profile));
+    syncPreview();
   }
   function highlight(target) {
     currentTarget = target;
@@ -50,7 +63,10 @@ try {
     packet = next;
     if (eventModel) {
       const profile = eventModel.match(profiles, next);
-      if (profile) packets.set(profile.id, next);
+      if (profile) {
+        packets.set(profile.id, next);
+        if (profile.id === selectedProfile) previewingSample = false;
+      }
     }
     sidebar.events.showPacket(next);
     syncPreview();
@@ -76,6 +92,7 @@ try {
       profiles = eventModel.read(params);
       selectedProfile = profiles[0]?.id;
       packets.clear();
+      previewingSample = false;
       sidebar.events.showPacket(packetFor(profiles[0]));
     }
     render();
@@ -104,22 +121,18 @@ try {
     }
   });
   const profilesView = eventModel && createEventProfilesView({
-    model:eventModel, getProfiles:() => profiles, getSelected:() => selectedProfile,
-    onPlay(profile) {
-      selectedProfile = profile.id;
-      sidebar.events.showPacket(packetFor(profile));
-      syncPreview();
-    },
+    model:eventModel, getProfiles:() => profiles,
     onChange:syncPreview,
     onRename(profile) {
       packets.delete(profile.id);
-      if (selectedProfile === profile.id) sidebar.events.showPacket(packetFor(profile));
+      if (selectedProfile === profile.id) sidebar.events.showPacket(previewPacketFor(profile));
     },
     onRemove(profile) {
       profiles = profiles.filter(entry => entry !== profile);
       packets.delete(profile.id);
       if (selectedProfile === profile.id) {
         selectedProfile = profiles[0]?.id;
+        previewingSample = false;
         sidebar.events.showPacket(packetFor(profiles[0]));
       }
     },
@@ -139,8 +152,7 @@ try {
   });
   document.body.prepend(linkBar.element);
   document.body.append(linkBar.importer);
-  if (eventModel) sidebar.events.hideSampleButtons();
-  else sidebar.events.onSample(showPacket);
+  if (!eventModel) sidebar.events.onSample(showPacket);
   addEventListener("pagehide", () => { stopConnection?.(); connectedKey = undefined; });
   addEventListener("pageshow", syncSocket);
   preview.load(widgetURL, () => {

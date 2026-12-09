@@ -4,19 +4,19 @@ const smooth = value => value * value * (3 - 2 * value);
 export function glowAlpha(x, y, width, height, depth, brightness) {
   const short = Math.min(width, height);
   const reach = short * depth / 100;
-  const radius = short * 0.046;
-  // A single distance to a rounded rectangle blends corners and sides without overlaps.
-  const dx = Math.abs(x - width / 2) - (width / 2 - radius);
-  const dy = Math.abs(y - height / 2) - (height / 2 - radius);
-  const signed = Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - radius;
-  // Soften the join between side gradients deeper inside the frame.
-  const blend = reach * 0.8;
-  const join = Math.max(0, blend - Math.abs(dx - dy));
-  const inside = Math.max(0, -signed);
-  const relief = (join * join / (4 * blend)) * smooth(clamp((inside - radius * 0.3) / radius, 0, 1));
-  const inward = smooth(clamp(1 - (inside - relief) / reach, 0, 1));
-  const corner = smooth(clamp(1 - Math.max(signed, 0) / (radius * 0.4), 0, 1));
-  return inward * corner * brightness / 100;
+  const dx = Math.min(x, width - x);
+  const dy = Math.min(y, height - y);
+  const edge = Math.min(dx, dy);
+
+  // The side gradients merge into a rounded inner contour instead of clipping the outer corner.
+  const overlap = smooth(clamp(1 - Math.abs(dx - dy) / reach, 0, 1));
+  const cornerWeight = smooth(clamp(1 - edge / (short * 0.42), 0, 1));
+  const inward = edge * (1 - 0.32 * overlap * cornerWeight);
+  const core = smooth(clamp(1 - inward / (reach * 0.52), 0, 1));
+  const bloom = smooth(clamp(1 - inward / reach, 0, 1));
+  // Round the corner with a gentle falloff, but keep the pixel at the tip lit.
+  const tip = smooth(clamp(1 - Math.hypot(dx, dy) / (short * 0.046), 0, 1));
+  return (0.32 * core + 0.68 * bloom) * (1 - 0.16 * tip) * brightness / 100;
 }
 
 export function paintGlow(canvas, { color, depth, brightness }) {
