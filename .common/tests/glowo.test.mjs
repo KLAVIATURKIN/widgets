@@ -114,12 +114,37 @@ test("the glow fills every corner without a gap or a black seam", () => {
   for (const [width, height] of [[960, 540], [540, 960], [540, 540]]) {
     for (const depth of [1, 10, 35]) {
       const at = (x, y) => glowAlpha(x, y, width, height, depth, 62);
-      assert.ok(at(0, 0) > 0.5);
+      assert.equal(at(0, 0), 0.62);
       assert.equal(at(width, 0), at(0, 0));
       assert.equal(at(width, height), at(0, 0));
       assert.equal(at(0, height), at(0, 0));
-      for (let x = 1; x <= 30; x++) assert.ok(at(x, 0) >= at(x - 1, 0));
+      for (let x = 1; x <= 30; x++) assert.equal(at(x, 0), at(0, 0));
       assert.equal(at(width / 2, height / 2), 0);
     }
+  }
+});
+
+test("rounded opacity contours meet each side tangentially and have no diagonal crease", () => {
+  const width = 960, height = 540;
+  const at = (x, y, depth) => glowAlpha(x, y, width, height, depth, 62);
+
+  for (const depth of [1, 10, 20, 35]) {
+    const reach = height * depth / 100;
+    const inset = 0.45 * reach;
+    const radius = Math.min(1.6, height * 0.46 / reach - 1) * inset;
+    const center = inset + radius;
+    const reference = at(inset, height / 2, depth);
+    for (const angle of [0, Math.PI / 8, Math.PI / 4, 3 * Math.PI / 8, Math.PI / 2]) {
+      const x = center - radius * Math.cos(angle);
+      const y = center - radius * Math.sin(angle);
+      assert.ok(Math.abs(at(x, y, depth) - reference) < 1e-12);
+    }
+
+    const diagonal = center - radius / Math.sqrt(2);
+    const step = reach * 0.0001;
+    const alongDiagonal = at(diagonal, diagonal, depth);
+    const acrossDiagonal = at(diagonal - step, diagonal + step, depth);
+    assert.ok(Math.abs(alongDiagonal - acrossDiagonal) < 1e-6);
+    assert.ok(Math.abs(at(inset, center - step, depth) - reference) < 1e-6);
   }
 });
