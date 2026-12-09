@@ -21,14 +21,14 @@ export function createNumberInput(field, { getValue, onChange, onCommit }) {
   }
   const step = field.step ?? 1;
   let drag;
-  function setNumber(value) { onChange(value); input.value = getValue(); }
+  function setNumber(value) { onChange(Number(value.toFixed(12))); input.value = getValue(); }
   handle.addEventListener("pointerdown", event => {
     if (input.disabled || event.button !== 0) return;
     handle.setPointerCapture?.(event.pointerId);
     drag = { x:event.clientX, v:getValue() };
   });
   handle.addEventListener("pointermove", event => {
-    if (drag) setNumber(drag.v + (event.clientX - drag.x) / 2 * step);
+    if (drag) setNumber(drag.v + Math.round((event.clientX - drag.x) / 2) * step);
   });
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
     handle.addEventListener(event, () => { drag = undefined; });
@@ -41,7 +41,7 @@ export function createNumberInput(field, { getValue, onChange, onCommit }) {
   });
   const element = el("div", { className:"scrub-field" });
   element.append(handle, input);
-  if (field.unit === "px") element.append(el("span", { className:"scrub-unit", textContent:"px" }));
+  if (field.unit) element.append(el("span", { className:"scrub-unit", textContent:field.unit }));
   return {
     input, element,
     refresh: () => handle.setAttribute("aria-valuenow", getValue()),

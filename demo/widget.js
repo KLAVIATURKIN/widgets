@@ -12,11 +12,11 @@ try {
   const schema = await response.json();
   const fields = flatten(settingsGroups(schema));
   let state = decode(fields, new URLSearchParams(location.search));
-  let packet;
+  let packet, previewMode;
 
   function render() {
     const v = resolve(fields, schema, state, packet);
-    card.hidden = !preview && !packet && /\{[A-Za-z0-9_.-]+\}/.test(state.values.message);
+    card.hidden = (!preview || previewMode === "dynamic") && !packet && /\{[A-Za-z0-9_.-]+\}/.test(state.values.message);
     message.textContent = v.message;
     badge.hidden = !v.showBadge;
     card.dataset.layout = v.layout;
@@ -30,8 +30,11 @@ try {
     addEventListener("message", event => {
       if (event.origin !== location.origin || event.source !== parent || event.data?.channel !== "signal-preview") return;
       if (event.data.kind === "configure") {
-        state = decode(fields, new URLSearchParams(event.data.query));
-        packet = event.data.packet;
+        const { mode, trigger, query, packet:next } = event.data;
+        state = decode(fields, new URLSearchParams(query));
+        if (mode !== "dynamic" || trigger) packet = next;
+        else if (previewMode !== mode) packet = undefined;
+        previewMode = mode;
         render();
       } else if (event.data.kind === "highlight") {
         for (const element of document.querySelectorAll("[data-target]")) {

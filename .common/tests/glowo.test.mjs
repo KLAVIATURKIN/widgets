@@ -17,6 +17,15 @@ test("glowo profiles default to four enabled events without URL settings", () =>
   assert.equal(params.toString(), "");
 });
 
+test("numeric effect fields use the shared scrub control and their own units", () => {
+  const numeric = model.fields.filter(field => field.format === "number");
+  assert.deepEqual(numeric.map(({ id, slider, unit, step }) => ({ id, slider, unit, step })), [
+    { id:"duration", slider:true, unit:"s", step:0.1 },
+    { id:"brightness", slider:true, unit:"%", step:1 },
+    { id:"depth", slider:true, unit:"%", step:1 }
+  ]);
+});
+
 test("profile names, active switches, values and bindings survive URL round trips", () => {
   const profiles = model.read(new URLSearchParams());
   profiles[0].enabled = false;

@@ -8,7 +8,12 @@ A transparent OBS Browser Source that fades a stationary, rounded glow in and ou
 2. Open `http://127.0.0.1:7474/widgets/glowo/settings/index.html` (adjust for your HTTP server). Copy the Browser Source URL from the top of the editor. In OBS, give the source the same width and height as the canvas, then align it to the full canvas. Leave **Local file** off.
 3. Enable the separate Streamer.bot WebSocket server. Set **IP**, **Port** and **Event source** at the bottom of the settings panel. Use loopback when OBS and Streamer.bot share the same PC. No WebSocket password is stored in the URL or supported by this widget.
 
-The default preview is **Follow**. Open **Streamer.bot → Event inspector** and click an enabled event by name to show its glow and sample JSON. The preview stays visible until you choose another event. Brightness, color and depth update immediately. Duration and fades apply only in OBS. The test buttons send no events to Twitch, OBS or Streamer.bot.
+Open **Streamer.bot → Preview mode** to control how the settings preview behaves:
+
+- **Static** (default) starts with Follow and keeps the selected glow visible while you edit. Duration and fades are ignored.
+- **Dynamic** waits for an enabled event, then uses the OBS fade in, duration, and fade out. Editing a setting does not replay the event.
+
+An enabled event received from Streamer.bot applies to the preview and updates the **Event inspector**. A disabled event can still be inspected but does not play. Click an enabled event by name in the inspector to preview it with sample JSON. This sends nothing to Twitch, OBS or Streamer.bot. Preview mode is not included in the OBS URL.
 
 ## Use events
 

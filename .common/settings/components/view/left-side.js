@@ -56,6 +56,7 @@ export function createLeftSide() {
 
   return {
     element, events, configure,
+    addPreviewMode(control) { events.element.before(control); },
     tell(text) { $("notice").textContent = text; },
     setStatus(value) {
       $("socket").textContent = value;

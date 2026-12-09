@@ -14,17 +14,17 @@ try {
   const model = createEventProfiles(schema);
   const params = new URLSearchParams(location.search);
   let profiles = model.read(params), current, effect, previousStyle;
-  let stopConnection;
+  let stopConnection, previewMode;
 
   function draw(style, force = false) {
     if (!force && previousStyle?.color === style.color && previousStyle.depth === style.depth && previousStyle.brightness === style.brightness) return;
     paintGlow(canvas, style);
     previousStyle = style;
   }
-  function show(profile, packet) {
+  function show(profile, packet, still = false) {
     current = model.resolve(profile, packet);
     draw(current);
-    if (preview) { canvas.style.opacity = "1"; return; }
+    if (still) { canvas.style.opacity = "1"; return; }
     const startOpacity = Number(getComputedStyle(canvas).opacity);
     effect?.cancel();
     const duration = current.duration * 1000;
@@ -39,13 +39,20 @@ try {
 
   addEventListener("resize", () => { if (current) draw(current, true); });
   if (preview) {
-    show(profiles[0]);
+    show(profiles[0], undefined, true);
     addEventListener("message", event => {
       if (event.origin !== location.origin || event.source !== parent || event.data?.channel !== "signal-preview" ||
           event.data.kind !== "configure") return;
-      profiles = model.read(new URLSearchParams(event.data.query));
-      const profile = profiles.find(candidate => candidate.id === event.data.profileId) ?? profiles[0];
-      show(profile, event.data.packet);
+      const { mode, trigger, query, profileId, packet } = event.data;
+      if (mode !== previewMode) {
+        effect?.cancel();
+        canvas.style.opacity = "";
+        previewMode = mode;
+      }
+      profiles = model.read(new URLSearchParams(query));
+      const profile = profiles.find(candidate => candidate.id === profileId) ?? profiles[0];
+      if (mode !== "dynamic") show(profile, packet, true);
+      else if (trigger && profile?.enabled) show(profile, packet);
     });
     parent.postMessage({ channel:"signal-preview", kind:"ready" }, location.origin);
   } else {
