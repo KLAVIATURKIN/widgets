@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { editorFor, resourcesFor } from "../settings/settings-context.js";
+import { editorFor, readEditorSchema, resourcesFor, widgetFile } from "../settings/settings-context.js";
 
 test("one launcher opens the shared editor under a Streamer.bot mapping", () => {
   const base = "http://127.0.0.1:7474/widgets/";
@@ -48,4 +48,22 @@ test("the common HTTP alias works without exposing the dot-prefixed URL", () => 
   assert.equal(editor.pathname, "/widgets/common/settings/index.html");
   assert.equal(resourcesFor(editor).schema.href, base + "demo/settings/settings.json");
   assert.equal(resourcesFor(editor).widget.href, base + "demo/index.html");
+});
+
+
+test("the editor can compose a widget-owned schema without loading outside the widget", async () => {
+  const ctx = resourcesFor("http://127.0.0.1:7474/widgets/common/settings/index.html?widget=glowo");
+  const fetchFile = async url => ({
+    ok:true, json:async () => url.href === ctx.schema.href
+      ? { schema:"widget.json", eventModule:"event-profiles.js" }
+      : { name:"glowo", groups:[] }
+  });
+  assert.equal((await readEditorSchema(ctx, fetchFile)).name, "glowo");
+  assert.equal(widgetFile(ctx.widget, "event-profiles.js", "js").pathname, "/widgets/glowo/event-profiles.js");
+  for (const bad of ["../event-profiles.js", "/other/events.js", "https://example.com/events.js", "events.json", "events.js?x=1"]) {
+    assert.throws(() => widgetFile(ctx.widget, bad, "js"), /Invalid widget file/);
+  }
+  await assert.rejects(readEditorSchema(ctx, async () => ({
+    ok:true, json:async () => ({ schema:"../widget.json" })
+  })), /Invalid widget file/);
 });

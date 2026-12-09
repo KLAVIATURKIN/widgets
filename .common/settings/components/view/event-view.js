@@ -111,7 +111,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
 
   function saveBinding(choice, binding) {
     closePicker();
-    onBinding(choice.field.id, binding);
+    onBinding(choice.field, binding);
     inspector.querySelector('[data-field="' + CSS.escape(choice.field.id) + '"] button[title="Event parameters"]')?.focus();
     tell("Applied {" + binding.key + "}");
   }

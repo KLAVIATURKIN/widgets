@@ -11,7 +11,7 @@ export function createEventTree() {
   const tree = fromMarkup(treeMarkup);
 
   function render({ field, packet, schemaVars, onPick }) {
-    head.querySelector("#pickerSource").textContent = packet.source + " · " + packet.type;
+    head.querySelector("#pickerSource").textContent = packet ? packet.source + " · " + packet.type : "No event received";
     tree.replaceChildren();
     function line(depth, text) {
       const row = el("div", { className:"json-line" });
@@ -56,7 +56,8 @@ export function createEventTree() {
         row.append(document.createTextNode(suffix));
       }
     }
-    walk(packet.data, 0, [], "", "");
+    if (packet) walk(packet.data, 0, [], "", "");
+    else line(0, "No event data available.");
   }
 
   return { head, tree, render };

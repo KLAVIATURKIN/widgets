@@ -1,4 +1,5 @@
-import { bindingAllowed, getVariable, literal, validKey } from "./config.js";
+const { bindingAllowed, getVariable, literal, validKey } =
+  await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
 
 const PARAM = "eventProfiles";
 const MAX_CUSTOM = 16;
@@ -36,40 +37,75 @@ export function createEventProfiles(schema) {
       !profiles.some(profile => profile.id !== except && (normalized(profile.name) === normalized(name) ||
         (profile.builtIn && normalized(profile.id) === normalized(name))));
   }
-  function read(params) {
-    let saved = [];
+  function legacyEntries(params) {
     const raw = params.get(PARAM);
-    if (raw && raw.length <= 16000) {
-      try { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) saved = parsed.filter(object); }
-      catch { /* Invalid imported settings use the defaults. */ }
+    if (!raw || raw.length > 16000) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter(object) : [];
+    } catch { return []; }
+  }
+
+  function read(params) {
+    const legacy = legacyEntries(params);
+    const customIds = new Set(legacy.filter(entry => typeof entry.id === "string" && CUSTOM_ID.test(entry.id)).map(entry => entry.id));
+    for (const key of params.keys()) {
+      if (!key.endsWith(".name")) continue;
+      const id = key.slice(0, -5);
+      if (CUSTOM_ID.test(id)) customIds.add(id);
     }
-    const profiles = builtIn.map(spec => make(spec, saved.find(entry => entry.id === spec.id)));
-    for (const entry of saved) {
+
+    function readProfile(id) {
+      const saved = legacy.find(entry => entry.id === id);
+      const values = { ...saved?.values };
+      for (const field of fields) {
+        const value = params.get(id + "." + field.id);
+        if (value !== null) values[field.id] = value;
+      }
+      const enabled = params.get(id + ".enabled");
+      return {
+        id,
+        name:params.get(id + ".name") ?? saved?.name,
+        enabled:enabled === "false" ? false : enabled === "true" ? true : saved?.enabled,
+        values,
+        bindColor:params.get("bind." + id + ".color") ?? saved?.bindColor
+      };
+    }
+
+    const profiles = builtIn.map(spec => make(spec, readProfile(spec.id)));
+    for (const id of customIds) {
       if (profiles.length >= builtIn.length + MAX_CUSTOM) break;
-      if (typeof entry.id !== "string" || !CUSTOM_ID.test(entry.id) || profiles.some(profile => profile.id === entry.id)) continue;
-      if (!nameAvailable(entry.name, profiles)) continue;
-      profiles.push(make(null, { ...entry, name:entry.name.trim() }));
+      const entry = readProfile(id);
+      if (nameAvailable(entry.name, profiles)) profiles.push(make(null, { ...entry, name:entry.name.trim() }));
     }
     return profiles;
   }
+
   function write(params, profiles) {
-    const list = profiles.flatMap(profile => {
+    const owned = key => {
+      const match = /^(bind\.)?([a-z0-9-]+)\.([a-z]+)$/.exec(key);
+      if (!match) return false;
+      const [, binding, id, prop] = match;
+      if (!byId.has(id) && !CUSTOM_ID.test(id)) return false;
+      return binding ? prop === "color" : prop === "name" || prop === "enabled" || fields.some(field => field.id === prop);
+    };
+    for (const key of new Set(params.keys())) {
+      if (key === PARAM || owned(key)) params.delete(key);
+    }
+    for (const profile of profiles) {
       const spec = byId.get(profile.id);
       const baseline = spec ? builtInValues(spec) : defaults;
-      const values = Object.fromEntries(fields.filter(field => profile.values[field.id] !== baseline[field.id])
-        .map(field => [field.id, profile.values[field.id]]));
-      const entry = {
-        id:profile.id,
-        ...(!spec ? { name:profile.name } : {}),
-        ...(!profile.enabled ? { enabled:false } : {}),
-        ...(Object.keys(values).length ? { values } : {}),
-        ...(profile.bindColor ? { bindColor:profile.bindColor } : {})
-      };
-      return !spec || Object.keys(entry).length > 1 ? [entry] : [];
-    });
-    if (list.length) params.set(PARAM, JSON.stringify(list));
-    else params.delete(PARAM);
+      const prefix = profile.id + ".";
+      if (!spec) params.set(prefix + "name", profile.name);
+      if (!profile.enabled) params.set(prefix + "enabled", "false");
+      for (const field of fields) {
+        const value = profile.values[field.id];
+        if (value !== baseline[field.id]) params.set(prefix + field.id, String(value));
+      }
+      if (profile.bindColor) params.set("bind." + prefix + "color", profile.bindColor);
+    }
   }
+
   function add(profiles) {
     if (profiles.length >= builtIn.length + MAX_CUSTOM) return null;
     let suffix = 1;
@@ -94,6 +130,9 @@ export function createEventProfiles(schema) {
       color:bindingAllowed(colorField, resolved) ? resolved.toLowerCase() : profile.values.color
     };
   }
+  const actionPacket = (eventName, args, source) => ({
+    type:actionType, source, eventName, data:{ type:actionType, eventName, args }
+  });
   const protocol = {
     id:actionType,
     subscriptions:{ Twitch:[...byNative.keys()] },
@@ -104,13 +143,22 @@ export function createEventProfiles(schema) {
         return { type:"Twitch." + native, source:"Native", profileId:byNative.get(native), data:frame.data };
       }
       if (source !== "native" && frame.type === actionType && validName(frame.eventName) && object(frame.args)) {
-        return { type:actionType, source:"Action", eventName:frame.eventName.trim(), data:{ args:frame.args } };
+        return actionPacket(frame.eventName.trim(), frame.args, "Action");
       }
       return null;
     }
   };
   function sample(profile) {
-    return { type:actionType, source:"Sample · Action", eventName:profile.name, data:{ args:{ ...sampleArgs } } };
+    return actionPacket(profile.name, { ...sampleArgs }, "Sample · Action");
   }
-  return { fields, read, write, add, match, resolve, sample, protocol, nameAvailable, maxCustom:MAX_CUSTOM, maxName:MAX_NAME };
+  function getBinding(profile, field) {
+    return field === "color" && profile.bindColor ? { key:profile.bindColor } : undefined;
+  }
+  function setBinding(profile, field, binding) {
+    if (field !== "color") return;
+    if (validKey(binding?.key)) profile.bindColor = binding.key;
+    else delete profile.bindColor;
+  }
+  return { fields, read, write, add, match, resolve, sample, protocol, nameAvailable, getBinding, setBinding,
+    maxCustom:MAX_CUSTOM, maxName:MAX_NAME };
 }

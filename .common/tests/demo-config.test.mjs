@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect, evaluateCondition } from "../settings/config.js";
+import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, literal, connect, evaluateCondition } from "../settings/config.js";
+import { normalizePacket, protocol, samples } from "../../demo/events.js";
 
-const schema = JSON.parse(await readFile(new URL("../../demo/settings/settings.json", import.meta.url), "utf8"));
+const schema = JSON.parse(await readFile(new URL("../../demo/widget.json", import.meta.url), "utf8"));
 const fields = flatten(settingsGroups(schema));
 const base = new URL("http://127.0.0.1:7474/widgets/demo/index.html");
 const defaults = () => decode(fields,new URLSearchParams());
@@ -70,7 +71,7 @@ test("WebSocket subscribes to Follow and delivers both message shapes", () => {
     close() { this.closed=true; this.dispatchEvent(new Event("close")); }
   }
   const status=[],packets=[];
-  const stop=connect({host:"192.168.1.25",port:9080,source:"both",onStatus:v=>status.push(v),onPacket:v=>packets.push(v)},TestSocket);
+  const stop=connect({protocol,host:"192.168.1.25",port:9080,source:"both",onStatus:v=>status.push(v),onPacket:v=>packets.push(v)},TestSocket);
   const ws=TestSocket.socket;
   ws.dispatchEvent(new Event("open"));
   assert.equal(ws.url,"ws://192.168.1.25:9080/");

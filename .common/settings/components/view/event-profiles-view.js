@@ -19,7 +19,7 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
     const describe = () => profile.builtIn ? profile.name : "Custom event";
     const help = createSettingHelp({
       id:"profile-" + profile.id, label:describe(),
-      help:profile.builtIn ? "Enable this event in OBS and fine-tune its glow." : "Use the same event name in your Streamer.bot Action."
+      help:profile.builtIn ? "Enable this event in OBS and fine-tune its effect." : "Use the same event name in your Streamer.bot Action."
     }, () => {});
     const { input:toggle } = createBooleanInput({}, {
       getValue:() => profile.enabled,
@@ -76,17 +76,17 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
     const fields = model.fields.map(field => ({
       ...field, id:"event-" + profile.id + "-" + field.id, valueKey:field.id, profileId:profile.id
     }));
-    const colorId = fields.find(field => field.valueKey === "color").id;
+    const fieldFor = id => fields.find(field => field.id === id);
     const renderer = createFieldRenderer({
-      getValue:id => profile.values[fields.find(field => field.id === id).valueKey],
-      getBinding:id => id === colorId && profile.bindColor ? { key:profile.bindColor } : undefined,
+      getValue:id => profile.values[fieldFor(id).valueKey],
+      getBinding:id => model.getBinding(profile, fieldFor(id).valueKey),
       changeValue(field, value, refresh) {
         profile.values[field.valueKey] = literal(field, value);
         refresh();
         onChange();
       },
-      removeBinding() {
-        delete profile.bindColor;
+      removeBinding(id) {
+        model.setBinding(profile, fieldFor(id).valueKey, undefined);
         onChange();
         render();
       },

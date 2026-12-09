@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { bindingAllowed, connect } from "../settings/config.js";
-import { createEventProfiles } from "../settings/event-profiles.js";
+import { bindingAllowed, connect } from "../runtime/config.js";
+import { createEventProfiles } from "../../glowo/event-profiles.js";
 import { glowAlpha } from "../../glowo/glow-field.js";
 
-const schema = JSON.parse(await readFile(new URL("../../glowo/settings/settings.json", import.meta.url), "utf8"));
+const schema = JSON.parse(await readFile(new URL("../../glowo/widget.json", import.meta.url), "utf8"));
 const model = createEventProfiles(schema);
 
 test("glowo profiles default to four enabled events without URL settings", () => {
@@ -41,6 +41,48 @@ test("profile names, active switches, values and bindings survive URL round trip
   assert.equal(params.get("host"), "127.0.0.2");
   assert.deepEqual(model.read(params), profiles);
   assert.equal(model.match(profiles, { eventName:" golden reward " }), custom);
+});
+
+test("flat URLs show each changed setting; legacy links migrate without data loss", () => {
+  const params = new URLSearchParams("host=127.0.0.2");
+  params.set("eventProfiles", JSON.stringify([
+    { id:"raid", enabled:false, values:{ color:"#ffd28c", depth:18 }, bindColor:"event.args.color" },
+    { id:"custom-4", name:"A+B #4 & guests", values:{ duration:1.2 } }
+  ]));
+  const profiles = model.read(params);
+  model.write(params, profiles);
+  assert.equal(params.has("eventProfiles"), false);
+  assert.equal(params.get("raid.enabled"), "false");
+  assert.equal(params.get("raid.color"), "#ffd28c");
+  assert.equal(params.get("raid.depth"), "18");
+  assert.equal(params.get("bind.raid.color"), "event.args.color");
+  assert.equal(params.get("custom-4.name"), "A+B #4 & guests");
+  assert.equal(params.get("custom-4.duration"), "1.2");
+  assert.equal(params.get("host"), "127.0.0.2");
+  assert.equal(params.has("follow.duration"), false);
+  assert.deepEqual(model.read(new URLSearchParams(params.toString())), profiles);
+
+  profiles.pop();
+  model.write(params, profiles);
+  assert.equal(params.has("custom-4.name"), false);
+  assert.equal(params.has("custom-4.duration"), false);
+});
+
+test("flat imports respect explicit precedence, limits, and safe paths", () => {
+  const params = new URLSearchParams({
+    eventProfiles:JSON.stringify([{ id:"raid", values:{ depth:18 }, enabled:false }]),
+    "raid.depth":"1000", "raid.enabled":"true", "raid.color":"red", "bind.raid.color":"event.constructor",
+    "custom-1.name":"Raid", "custom-2.name":"Golden Reward", "custom-3.name":"golden reward",
+    "custom-2.duration":"-2", "custom-4.brightness":"12"
+  });
+  const result = model.read(params);
+  assert.equal(result.length, 5);
+  assert.equal(result[3].enabled, true);
+  assert.equal(result[3].values.depth, 35);
+  assert.equal(result[3].values.color, "#69a3ff");
+  assert.equal(result[3].bindColor, undefined);
+  assert.equal(result[4].values.duration, 0.5);
+  assert.equal(result[4].name, "Golden Reward");
 });
 
 test("invalid imported profiles are skipped and unsafe bindings and settings fall back", () => {

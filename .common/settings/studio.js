@@ -1,5 +1,5 @@
-import { resourcesFor } from "./settings-context.js";
-import { flatten, settingsGroups, decode, encode, literal, samples, connect } from "./config.js";
+import { readEditorSchema, resourcesFor, widgetFile } from "./settings-context.js";
+import { flatten, settingsGroups, decode, encode, literal, connect } from "./config.js";
 import { createFieldRenderer } from "./components/cards/setting-card.js";
 import { createLeftSide } from "./components/view/left-side.js";
 import { createWebSocketEndpoint } from "./components/view/websocket-endpoint.js";
@@ -8,7 +8,6 @@ import { createLinkBar } from "./components/view/link-bar.js";
 import { createPreviewView } from "./components/view/preview-view.js";
 import { createPreviewMode } from "./components/view/preview-mode.js";
 
-import { createEventProfiles } from "./event-profiles.js";
 import { createEventProfilesView } from "./components/view/event-profiles-view.js";
 
 const sidebar = createLeftSide();
@@ -16,24 +15,22 @@ const preview = createPreviewView();
 document.querySelector(".workbench").append(sidebar.element, preview.element);
 
 try {
-  const { widget:widgetURL, schema:schemaURL } = resourcesFor(location.href);
-  const response = await fetch(schemaURL);
-  if (!response.ok) throw new Error("Could not read settings.json");
-  const schema = await response.json();
+  const resources = resourcesFor(location.href);
+  const { widget:widgetURL } = resources;
+  const schema = await readEditorSchema(resources);
+  const adapter = schema.eventModule ? await import(widgetFile(widgetURL, schema.eventModule, "js")) : {};
   const groups = settingsGroups(schema);
   const fields = flatten(groups);
   if (new Set(fields.map(field => field.id)).size !== fields.length) throw new Error("Duplicate setting IDs");
 
   const params = new URLSearchParams(location.search);
   let state = decode(fields, params);
-  const eventModel = schema.eventProfiles ? createEventProfiles(schema) : null;
+  const eventModel = adapter.createEventProfiles?.(schema);
   let profiles = eventModel?.read(params), selectedProfile = profiles?.[0]?.id;
-  const packets = new Map();
   let previewMode = "static", previewReady = false, pendingPlayback = false;
   let displayedPacket = eventModel?.sample(profiles[0]);
   const profileFor = id => profiles?.find(profile => profile.id === id);
-  const packetFor = profile => profile && (packets.get(profile.id) ?? eventModel.sample(profile));
-  let packet = samples.native, currentTarget, connectedKey, stopConnection;
+  let packet = displayedPacket ?? adapter.samples?.native, currentTarget, connectedKey, stopConnection;
   const getValue = id => state.values[id];
   const getBinding = id => state.bindings[id];
 
@@ -53,19 +50,22 @@ try {
     if (!profile?.enabled) return;
     selectedProfile = id;
     displayedPacket = eventModel.sample(profile);
-    sidebar.events.showPacket(displayedPacket);
+    inspectPacket(displayedPacket);
     syncPreview(true);
   }
   function highlight(target) {
     currentTarget = target;
     preview.post({ kind:"highlight", target });
   }
-  function showPacket(next) {
+  function inspectPacket(next) {
     packet = next;
     sidebar.events.showPacket(next);
+    eventView.refresh();
+  }
+  function showPacket(next) {
+    inspectPacket(next);
     if (eventModel) {
       const profile = eventModel.match(profiles, next);
-      if (profile) packets.set(profile.id, next);
       if (profile?.enabled) {
         selectedProfile = profile.id;
         displayedPacket = next;
@@ -74,15 +74,16 @@ try {
     } else {
       syncPreview(true);
     }
-    eventView.refresh();
   }
   function syncSocket() {
+    const protocol = eventModel?.protocol ?? adapter.protocol;
+    if (!protocol) return;
     const { host, port, source } = state.values;
     const key = host + "|" + port + "|" + source;
     if (key === connectedKey) return;
     connectedKey = key;
     stopConnection?.();
-    stopConnection = connect({ host, port, source, onPacket:showPacket, onStatus:sidebar.setStatus, protocol:eventModel?.protocol });
+    stopConnection = connect({ host, port, source, onPacket:showPacket, onStatus:sidebar.setStatus, protocol });
   }
   function changeValue(field, value, refresh) {
     state.values[field.id] = literal(field, value);
@@ -96,9 +97,8 @@ try {
     if (eventModel) {
       profiles = eventModel.read(params);
       selectedProfile = profiles[0]?.id;
-      packets.clear();
       displayedPacket = eventModel.sample(profiles[0]);
-      sidebar.events.showPacket(displayedPacket);
+      inspectPacket(displayedPacket);
     }
     render();
     syncPreview();
@@ -107,12 +107,12 @@ try {
 
   const eventView = createEventView({
     schema, inspector:sidebar.element,
-    getPacket:field => field.profileId ? packetFor(profileFor(field.profileId)) : packet,
+    getPacket:() => packet,
     getBinding, tell:sidebar.tell,
-    onBinding(id, binding) {
-      const profile = profiles?.find(entry => id === "event-" + entry.id + "-color");
-      if (profile) profile.bindColor = binding.key;
-      else state.bindings[id] = binding;
+    onBinding(field, binding) {
+      const profile = profileFor(field.profileId);
+      if (profile) eventModel.setBinding(profile, field.valueKey, binding);
+      else state.bindings[field.id] = binding;
       syncPreview();
       render();
     }
@@ -129,20 +129,18 @@ try {
     model:eventModel, getProfiles:() => profiles,
     onChange:syncPreview,
     onRename(profile) {
-      packets.delete(profile.id);
       if (selectedProfile === profile.id) {
         displayedPacket = eventModel.sample(profile);
-        sidebar.events.showPacket(displayedPacket);
+        inspectPacket(displayedPacket);
       }
     },
     onRemove(profile) {
       profiles = profiles.filter(entry => entry !== profile);
-      packets.delete(profile.id);
       if (selectedProfile === profile.id) {
         selectedProfile = profiles[0]?.id;
         pendingPlayback = false;
-        displayedPacket = packetFor(profiles[0]);
-        sidebar.events.showPacket(displayedPacket);
+        displayedPacket = eventModel.sample(profiles[0]);
+        inspectPacket(displayedPacket);
       }
     },
     openPicker:eventView.open, tell:sidebar.tell
@@ -170,7 +168,7 @@ try {
       syncPreview();
     }
   }));
-  if (!eventModel) sidebar.events.onSample(showPacket);
+  if (!eventModel) sidebar.events.onSample(adapter.samples, showPacket);
   addEventListener("pagehide", () => { stopConnection?.(); connectedKey = undefined; });
   addEventListener("pageshow", syncSocket);
   preview.load(widgetURL, () => {
@@ -181,7 +179,7 @@ try {
   });
 
   render();
-  sidebar.events.showPacket(eventModel ? displayedPacket : samples.native);
+  sidebar.events.showPacket(packet);
   syncPreview();
   syncSocket();
 } catch (error) {

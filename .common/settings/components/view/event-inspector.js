@@ -1,5 +1,4 @@
 import { button, fromMarkup } from "../dom.js";
-import { samples } from "../../config.js";
 
 const markup = `
 <details id="eventTools" class="events">
@@ -46,16 +45,14 @@ export function createEventInspector() {
         if (checks.children[index] !== control) checks.insertBefore(control, checks.children[index] ?? null);
       });
     },
-    onSample(showPacket) {
+    onSample(samples, showPacket) {
+      if (!samples) { checks.replaceChildren(); checks.hidden = true; return; }
       element.querySelector("#nativeTest").addEventListener("click", () => showPacket(samples.native));
       element.querySelector("#actionTest").addEventListener("click", () => showPacket(samples.action));
     },
     showPacket(packet) {
-      label.textContent = packet.source + " / " + packet.type;
-      const data = packet.eventName
-        ? { type:packet.type, eventName:packet.eventName, ...packet.data }
-        : packet.data;
-      payload.textContent = JSON.stringify(data, null, 2);
+      label.textContent = packet ? packet.source + " / " + packet.type : "No event received";
+      payload.textContent = packet ? JSON.stringify(packet.data, null, 2) : "";
     }
   };
 }

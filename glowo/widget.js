@@ -1,14 +1,13 @@
+import { createEventProfiles } from "./event-profiles.js";
 import { paintGlow } from "./glow-field.js";
 
 const canvas = document.querySelector("#glow");
 const preview = new URLSearchParams(location.search).get("preview") === "1" && parent !== window;
 
 try {
-  const { flatten, settingsGroups, decode, connect } =
-    await import("../.common/settings/config.js").catch(() => import("../common/settings/config.js"));
-  const { createEventProfiles } =
-    await import("../.common/settings/event-profiles.js").catch(() => import("../common/settings/event-profiles.js"));
-  const response = await fetch("./settings/settings.json");
+  const { connectionFields, decode, connect } =
+    await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
+  const response = await fetch("./widget.json");
   if (!response.ok) throw new Error("Missing glowo settings");
   const schema = await response.json();
   const model = createEventProfiles(schema);
@@ -56,7 +55,7 @@ try {
     });
     parent.postMessage({ channel:"signal-preview", kind:"ready" }, location.origin);
   } else {
-    const { host, port, source } = decode(flatten(settingsGroups(schema)), params).values;
+    const { host, port, source } = decode(connectionFields, params).values;
     function open() {
       if (stopConnection) return;
       stopConnection = connect({
