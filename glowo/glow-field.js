@@ -7,25 +7,19 @@ function glowField(width, height, depth, brightness) {
   const strength = brightness / 100;
   if (reach <= 0 || strength <= 0) return () => 0;
 
-  // Each opacity contour is an inset rounded rectangle. Its radius grows
-  // with the inset, so contours meet the full screen edge without a cutout.
-  const radiusRatio = Math.min(1.6, short * 0.46 / reach - 1);
-  const centerRatio = 1 + radiusRatio;
-  const centerSquared = centerRatio * centerRatio;
-  const radiusSquared = radiusRatio * radiusRatio;
-  const arcDivisor = 2 * centerSquared - radiusSquared;
+  // Measure every part of the falloff normal to the same rounded contour.
+  // Offset it inward so the brightest part reaches all four frame corners.
+  const contourInset = reach * 0.55;
+  const radius = reach * 0.48;
+  const center = contourInset + radius;
 
   return (x, y) => {
     const dx = Math.min(x, width - x);
     const dy = Math.min(y, height - y);
-    let inset = Math.min(dx, dy);
-
-    if (Math.max(dx, dy) < centerRatio * inset) {
-      // Solve (dx - center)^2 + (dy - center)^2 = radius^2 for the
-      // inset on the quarter arc. At tangency this matches the straight edge.
-      const discriminant = radiusSquared * (dx * dx + dy * dy) - centerSquared * (dx - dy) ** 2;
-      inset = (centerRatio * (dx + dy) + Math.sqrt(Math.max(0, discriminant))) / arcDivisor;
-    }
+    const qx = center - dx, qy = center - dy;
+    const distance = Math.min(Math.max(qx, qy), 0)
+      + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - radius;
+    const inset = Math.max(0, contourInset - distance);
 
     if (inset >= reach) return 0;
     const core = smooth(clamp(1 - inset / (reach * 0.52), 0, 1));

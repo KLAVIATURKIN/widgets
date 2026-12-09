@@ -124,27 +124,28 @@ test("the glow fills every corner without a gap or a black seam", () => {
   }
 });
 
-test("rounded opacity contours meet each side tangentially and have no diagonal crease", () => {
-  const width = 960, height = 540;
-  const at = (x, y, depth) => glowAlpha(x, y, width, height, depth, 62);
+test("the falloff at each rounded corner matches the straight edges", () => {
+  for (const [width, height] of [[960, 540], [540, 960], [540, 540]]) {
+    for (const depth of [1, 10, 20, 35]) {
+      const reach = Math.min(width, height) * depth / 100;
+      const center = 1.03 * reach;
+      const at = (x, y) => glowAlpha(x, y, width, height, depth, 62);
 
-  for (const depth of [1, 10, 20, 35]) {
-    const reach = height * depth / 100;
-    const inset = 0.45 * reach;
-    const radius = Math.min(1.6, height * 0.46 / reach - 1) * inset;
-    const center = inset + radius;
-    const reference = at(inset, height / 2, depth);
-    for (const angle of [0, Math.PI / 8, Math.PI / 4, 3 * Math.PI / 8, Math.PI / 2]) {
-      const x = center - radius * Math.cos(angle);
-      const y = center - radius * Math.sin(angle);
-      assert.ok(Math.abs(at(x, y, depth) - reference) < 1e-12);
+      for (const fraction of [0.18, 0.35, 0.55, 0.7, 0.9]) {
+        const offset = fraction * reach;
+        const radius = center - offset;
+        const edge = at(width / 2, offset);
+        for (let degrees = 0; degrees <= 90; degrees += 5) {
+          const angle = degrees * Math.PI / 180;
+          const x = center - radius * Math.cos(angle);
+          const y = center - radius * Math.sin(angle);
+          for (const cx of [x, width - x]) {
+            for (const cy of [y, height - y]) {
+              assert.ok(Math.abs(at(cx, cy) - edge) < 1e-12);
+            }
+          }
+        }
+      }
     }
-
-    const diagonal = center - radius / Math.sqrt(2);
-    const step = reach * 0.0001;
-    const alongDiagonal = at(diagonal, diagonal, depth);
-    const acrossDiagonal = at(diagonal - step, diagonal + step, depth);
-    assert.ok(Math.abs(alongDiagonal - acrossDiagonal) < 1e-6);
-    assert.ok(Math.abs(at(inset, center - step, depth) - reference) < 1e-6);
   }
 });
