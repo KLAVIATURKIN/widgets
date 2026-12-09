@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { bindingAllowed, connect } from "../runtime/config.js";
-import { createEventProfiles } from "../../glowo/event-profiles.js";
+import { createEventProfiles } from "../../glowo/events.js";
 import { glowAlpha } from "../../glowo/glow-field.js";
 
-const schema = JSON.parse(await readFile(new URL("../../glowo/widget.json", import.meta.url), "utf8"));
+const schema = JSON.parse(await readFile(new URL("../../glowo/settings/settings.json", import.meta.url), "utf8"));
 const model = createEventProfiles(schema);
 
 test("glowo profiles default to four enabled events without URL settings", () => {

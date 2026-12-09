@@ -1,4 +1,4 @@
-import { createEventProfiles } from "./event-profiles.js";
+import { createEventProfiles } from "./events.js";
 import { paintGlow } from "./glow-field.js";
 
 const canvas = document.querySelector("#glow");
@@ -7,7 +7,7 @@ const preview = new URLSearchParams(location.search).get("preview") === "1" && p
 try {
   const { connectionFields, decode, connect } =
     await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
-  const response = await fetch("./widget.json");
+  const response = await fetch("./settings/settings.json");
   if (!response.ok) throw new Error("Missing glowo settings");
   const schema = await response.json();
   const model = createEventProfiles(schema);

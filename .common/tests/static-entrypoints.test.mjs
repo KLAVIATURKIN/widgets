@@ -10,6 +10,7 @@ function physicalURL(url) {
 
 for (const [path, moduleCount] of [["demo/index.html",3], ["demo/settings/index.html",2], ["glowo/index.html",4], ["glowo/settings/index.html",2], [".common/settings/index.html",null]]) {
   test(path + " uses static-server-compatible script and favicon URLs", async () => {
+    const browserSource = path === "demo/index.html" || path === "glowo/index.html";
     const page = new URL(path, root);
     const html = await readFile(page, "utf8");
     assert.match(html, /<link rel="icon" href="data:,"/);
@@ -20,15 +21,20 @@ for (const [path, moduleCount] of [["demo/index.html",3], ["demo/settings/index.
     async function checkScript(url) {
       assert.ok(url.href.startsWith(root.href));
       assert.ok(url.pathname.endsWith(".js"));
-      if (path === "demo/index.html" || path === "glowo/index.html") {
+      if (browserSource) {
         assert.doesNotMatch(url.pathname, /\/settings\//, "Browser Source code must stay independent of the editor");
       }
       const target = physicalURL(url);
       if (seen.has(target.href)) return;
       seen.add(target.href);
       const code = await readFile(target, "utf8");
-      if (path === "demo/index.html" || path === "glowo/index.html") {
-        assert.doesNotMatch(code, /fetch\(["']\.\/settings\//, "Browser Source data must stay independent of the editor");
+      if (browserSource) {
+        for (const [, ref] of code.matchAll(/\bfetch\(["']([^"']+)["']\)/g)) {
+          const resource = new URL(ref, url);
+          assert.equal(resource.href, new URL("./settings/settings.json", page).href,
+            "Browser Sources may load their own schema, not shared editor data");
+          await readFile(physicalURL(resource), "utf8");
+        }
       }
       for (const ref of [...code.matchAll(/^import .+ from ["']([^"']+)["']/gm), ...code.matchAll(imports)]) {
         await checkScript(new URL(ref[1], url));

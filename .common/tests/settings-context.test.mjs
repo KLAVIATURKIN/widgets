@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { editorFor, readEditorSchema, resourcesFor, widgetFile } from "../settings/settings-context.js";
+import { editorFor, resourcesFor } from "../settings/settings-context.js";
 
 test("one launcher opens the shared editor under a Streamer.bot mapping", () => {
   const base = "http://127.0.0.1:7474/widgets/";
@@ -50,20 +50,17 @@ test("the common HTTP alias works without exposing the dot-prefixed URL", () => 
   assert.equal(resourcesFor(editor).widget.href, base + "demo/index.html");
 });
 
-
-test("the editor can compose a widget-owned schema without loading outside the widget", async () => {
-  const ctx = resourcesFor("http://127.0.0.1:7474/widgets/common/settings/index.html?widget=glowo");
-  const fetchFile = async url => ({
-    ok:true, json:async () => url.href === ctx.schema.href
-      ? { schema:"widget.json", eventModule:"event-profiles.js" }
-      : { name:"glowo", groups:[] }
-  });
-  assert.equal((await readEditorSchema(ctx, fetchFile)).name, "glowo");
-  assert.equal(widgetFile(ctx.widget, "event-profiles.js", "js").pathname, "/widgets/glowo/event-profiles.js");
-  for (const bad of ["../event-profiles.js", "/other/events.js", "https://example.com/events.js", "events.json", "events.js?x=1"]) {
-    assert.throws(() => widgetFile(ctx.widget, bad, "js"), /Invalid widget file/);
+test("settings.json holds the full pretty-printed schema for each widget", async () => {
+  for (const widget of ["demo", "glowo"]) {
+    const path = new URL("../../" + widget + "/settings/settings.json", import.meta.url);
+    const raw = await readFile(path, "utf8");
+    const schema = JSON.parse(raw);
+    assert.ok(schema.name);
+    assert.ok(schema.groups.length > 0);
+    assert.equal(raw, JSON.stringify(schema, null, 2) + "\n");
+    assert.equal(schema.schema, undefined);
+    assert.equal(schema.eventModule, undefined);
+    const ctx = resourcesFor("http://127.0.0.1:7474/widgets/common/settings/index.html?widget=" + widget);
+    assert.equal(ctx.eventModule.pathname, "/widgets/" + widget + "/events.js");
   }
-  await assert.rejects(readEditorSchema(ctx, async () => ({
-    ok:true, json:async () => ({ schema:"../widget.json" })
-  })), /Invalid widget file/);
 });

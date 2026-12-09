@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, literal, connect, evaluateCondition } from "../settings/config.js";
 import { normalizePacket, protocol, samples } from "../../demo/events.js";
 
-const schema = JSON.parse(await readFile(new URL("../../demo/widget.json", import.meta.url), "utf8"));
+const schema = JSON.parse(await readFile(new URL("../../demo/settings/settings.json", import.meta.url), "utf8"));
 const fields = flatten(settingsGroups(schema));
 const base = new URL("http://127.0.0.1:7474/widgets/demo/index.html");
 const defaults = () => decode(fields,new URLSearchParams());

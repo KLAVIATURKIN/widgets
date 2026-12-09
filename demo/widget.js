@@ -9,7 +9,7 @@ const fonts = { system: "system-ui, sans-serif", serif: "Georgia, serif", mono: 
 try {
   const { widgetFields, decode, resolve, connect } =
     await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
-  const response = await fetch("./widget.json");
+  const response = await fetch("./settings/settings.json");
   if (!response.ok) throw new Error("Missing settings");
   const schema = await response.json();
   const fields = widgetFields(schema);

@@ -1,6 +1,6 @@
 # Signal Card demo
 
-A static OBS overlay and reusable settings editor. No build step, CDN, or database is required. The widget owns its schema in `demo/widget.json`. The editor reads it through the manifest at `demo/settings/settings.json`.
+A static OBS overlay and reusable settings editor. No build step, CDN, or database is required. The complete demo schema is `demo/settings/settings.json`; both the widget and the editor read it.
 
 ## Start locally
 
@@ -73,7 +73,7 @@ Keep widgets beside `.common/` at the repository root:
 my-widget/
   index.html
   widget.js
-  widget.json
+  events.js       # For event-driven widgets
   widget.css
   settings/
     index.html
@@ -81,8 +81,8 @@ my-widget/
 ```
 
 1. Use a URL-safe widget folder name such as `my-widget`, with letters, numbers, hyphens, or underscores. Copy the small `demo/settings/index.html` launcher into `my-widget/settings/` unchanged. It opens `.common/settings/index.html` for the current widget, while keeping the original settings URL in the address bar. The shared editor finds the adjacent JSON and overlay from the folder name. Change markup, styles, or editor logic in `.common/settings/` once to update every widget.
-2. Create `my-widget/widget.json` with a short `name`, widget-specific `groups` and `fields`, and `events` if needed. Point `settings/settings.json` at it with `{ "schema": "widget.json" }`. The shared connection fields are supplied by the common runtime; do not copy them into the JSON.
-3. Build the new overlay's `index.html` and rendering code. Use `demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. For event-driven widgets, keep the subscription and event mapping in a widget-owned module. Reference its filename in the settings manifest as `eventModule` so the editor can use the same event format. Browser Sources do not load the settings manifest or any editor files.
+2. Put the complete schema in `my-widget/settings/settings.json`: a short `name`, widget-specific `groups` and `fields`, and `events` if needed. Use pretty-printed JSON. The shared connection fields are supplied by the common runtime; do not copy them into the JSON.
+3. Build the new overlay's `index.html` and rendering code. Use `demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. For event-driven widgets, keep the subscription and event mapping in the widget’s `events.js` so the editor can use the same event format. Browser Sources may read their own `settings/settings.json`, but do not load scripts from the shared editor.
 4. Keep the shared mapping and add `widgets/my-widget` for the new folder, then open `/widgets/my-widget/settings/index.html`. The shared scripts and styles need no copies.
 
 

@@ -1,4 +1,4 @@
-import { readEditorSchema, resourcesFor, widgetFile } from "./settings-context.js";
+import { resourcesFor } from "./settings-context.js";
 import { flatten, settingsGroups, decode, encode, literal, connect } from "./config.js";
 import { createFieldRenderer } from "./components/cards/setting-card.js";
 import { createLeftSide } from "./components/view/left-side.js";
@@ -15,10 +15,12 @@ const preview = createPreviewView();
 document.querySelector(".workbench").append(sidebar.element, preview.element);
 
 try {
-  const resources = resourcesFor(location.href);
-  const { widget:widgetURL } = resources;
-  const schema = await readEditorSchema(resources);
-  const adapter = schema.eventModule ? await import(widgetFile(widgetURL, schema.eventModule, "js")) : {};
+  const { widget:widgetURL, schema:schemaURL, eventModule } = resourcesFor(location.href);
+  const response = await fetch(schemaURL);
+  if (!response.ok) throw new Error("Could not read settings.json");
+  const schema = await response.json();
+  const hasEvents = schema.eventProfiles || Object.keys(schema.events ?? {}).length > 0;
+  const adapter = hasEvents ? await import(eventModule) : {};
   const groups = settingsGroups(schema);
   const fields = flatten(groups);
   if (new Set(fields.map(field => field.id)).size !== fields.length) throw new Error("Duplicate setting IDs");

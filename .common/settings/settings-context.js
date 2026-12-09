@@ -11,26 +11,9 @@ export function resourcesFor(editorHref) {
   const root = new URL("../../" + slug + "/", editor);
   return {
     widget: new URL("index.html", root),
-    schema: new URL("settings/settings.json", root)
+    schema: new URL("settings/settings.json", root),
+    eventModule: new URL("events.js", root)
   };
-}
-
-export function widgetFile(widget, name, extension) {
-  if (typeof name !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*\.(js|json)$/.test(name) ||
-      !name.endsWith("." + extension)) {
-    throw new Error("Invalid widget file");
-  }
-  return new URL(name, widget);
-}
-
-export async function readEditorSchema({ widget, schema }, fetchFile = fetch) {
-  const read = async url => {
-    const response = await fetchFile(url);
-    if (!response.ok) throw new Error("Could not read " + url.pathname);
-    return response.json();
-  };
-  const manifest = await read(schema);
-  return manifest.schema ? { ...await read(widgetFile(widget, manifest.schema, "json")), ...manifest } : manifest;
 }
 
 export function editorFor(launcherHref, editorHref) {
