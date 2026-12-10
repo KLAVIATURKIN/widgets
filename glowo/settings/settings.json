@@ -39,13 +39,13 @@
     "fields": [
       {
         "id": "glow-type",
-        "label": "Glow type",
+        "label": "Type",
         "type": "select",
-        "default": "soft-glow",
+        "default": "soft",
         "options": [
           {
-            "value": "soft-glow",
-            "label": "Soft glow"
+            "value": "soft",
+            "label": "Soft"
           }
         ],
         "variable": false,
@@ -160,8 +160,8 @@
             "label": "Drift"
           },
           {
-            "value": "ripple",
-            "label": "Ripple"
+            "value": "wave",
+            "label": "Wave"
           },
           {
             "value": "sweep",
@@ -210,9 +210,9 @@
             "type": "input-field",
             "format": "number",
             "default": 0.15,
-            "min": 0.1,
+            "min": 0.01,
             "max": 2,
-            "step": 0.05,
+            "step": 0.01,
             "slider": true,
             "unit": "laps/s",
             "variable": false,
@@ -220,28 +220,16 @@
             "help": "Travel speed along the perimeter in laps per second."
           },
           {
-            "id": "custom-color",
-            "label": "Custom color",
-            "type": "checkbox",
-            "default": false,
-            "variable": false,
+            "id": "highlight-color",
+            "label": "Highlight color",
+            "type": "color",
+            "default": null,
             "previewTarget": "motion",
-            "help": "Use a separate color instead of the base glow color.",
-            "children": {
-              "fields": [
-                {
-                  "id": "color",
-                  "label": "Highlight color",
-                  "type": "color",
-                  "default": "#ffffff",
-                  "previewTarget": "motion",
-                  "help": "Pick a highlight color or bind a #RRGGBB value from the event."
-                }
-              ]
-            }
+            "help": "Uses the glow color until you pick a different color or bind a #RRGGBB event value.",
+            "inherit": "color"
           }
         ],
-        "ripple": [
+        "wave": [
           {
             "id": "start",
             "label": "Start",
@@ -293,9 +281,9 @@
             "type": "input-field",
             "format": "number",
             "default": 0.4,
-            "min": 0.1,
+            "min": 0.01,
             "max": 2,
-            "step": 0.05,
+            "step": 0.01,
             "slider": true,
             "unit": "laps/s",
             "variable": false,
@@ -355,9 +343,9 @@
             "type": "input-field",
             "format": "number",
             "default": 0.35,
-            "min": 0.1,
+            "min": 0.01,
             "max": 2,
-            "step": 0.05,
+            "step": 0.01,
             "slider": true,
             "unit": "laps/s",
             "variable": false,

@@ -275,7 +275,7 @@ test("the falloff at each rounded corner matches the straight edges", () => {
 test("effect cards round-trip in order via readable parameters, with independent bindings", () => {
   const params = new URLSearchParams("host=127.0.0.2&follow.color=%230a1928");
   const profiles = model.read(params), follow = profiles[0], raid = profiles[3];
-  assert.equal(follow.values["glow-type"], "soft-glow");
+  assert.equal(follow.values["glow-type"], "soft");
   assert.deepEqual(follow.effects, []);
   assert.ok(model.effectList.add(follow.effects));
   follow.effects[0].values.direction = "counterclockwise";
@@ -283,18 +283,18 @@ test("effect cards round-trip in order via readable parameters, with independent
   model.effectList.changeType(follow.effects, 1, "drift");
   const drift = follow.effects[1];
   drift.values.count = 5;
-  drift.values["custom-color"] = true;
-  model.setBinding(follow, "effect.2.color", { key:"event.args.color" });
-  assert.equal(model.resolve(follow, model.sample(follow)).effects[1].color, "#7fc8ff");
-  assert.equal(model.resolve(follow).effects[1].color, "#ffffff");
+  drift.values["highlight-color"] = "#ffffff";
+  model.setBinding(follow, "effect.2.highlight-color", { key:"event.args.color" });
+  assert.equal(model.resolve(follow, model.sample(follow)).effects[1]["highlight-color"], "#7fc8ff");
+  assert.equal(model.resolve(follow).effects[1]["highlight-color"], "#ffffff");
   assert.ok(model.effectList.add(raid.effects));
-  model.effectList.changeType(raid.effects, 0, "ripple");
+  model.effectList.changeType(raid.effects, 0, "wave");
   model.write(params, profiles);
   assert.equal(params.get("follow.effect.1.type"), "sweep");
   assert.equal(params.get("follow.effect.1.direction"), "counterclockwise");
   assert.equal(params.get("follow.effect.2.count"), "5");
-  assert.equal(params.get("bind.follow.effect.2.color"), "event.args.color");
-  assert.equal(params.get("raid.effect.1.type"), "ripple");
+  assert.equal(params.get("bind.follow.effect.2.highlight-color"), "event.args.color");
+  assert.equal(params.get("raid.effect.1.type"), "wave");
   assert.equal(params.get("follow.color"), "#0a1928");
   assert.equal(params.get("host"), "127.0.0.2");
   assert.deepEqual(model.read(new URLSearchParams(params.toString())), profiles);
@@ -302,7 +302,7 @@ test("effect cards round-trip in order via readable parameters, with independent
   follow.effects.shift();
   model.write(params, profiles);
   assert.equal(params.get("follow.effect.1.type"), "drift");
-  assert.equal(params.get("bind.follow.effect.1.color"), "event.args.color");
+  assert.equal(params.get("bind.follow.effect.1.highlight-color"), "event.args.color");
   assert.equal([...params.keys()].some(key => key.includes("follow.effect.2.")), false);
 });
 
@@ -311,15 +311,41 @@ test("effect imports clamp numbers, ignore inapplicable settings, and default to
     "follow.glow-type":"unknown", "follow.effect.1.type":"pixel",
     "follow.effect.2.type":"sweep", "follow.effect.2.direction":"invalid",
     "follow.effect.2.depth":"-2", "follow.effect.2.start":"800",
-    "bind.follow.effect.2.color":"event.args.color",
-    "follow.effect.4.type":"ripple", "follow.effect.4.width":"100",
+    "bind.follow.effect.2.highlight-color":"event.args.color",
+    "follow.effect.4.type":"wave", "follow.effect.4.width":"100",
     "follow.effect.4.speed":"not-a-number", "follow.effect.5.type":"sweep"
   }));
-  assert.equal(follow.values["glow-type"], "soft-glow");
-  assert.deepEqual(follow.effects.map(item => item.type), ["sweep", "ripple"]);
+  assert.equal(follow.values["glow-type"], "soft");
+  assert.deepEqual(follow.effects.map(item => item.type), ["sweep", "wave"]);
   assert.deepEqual(follow.effects[0].values, { start:359, width:22, depth:1, speed:0.35, direction:"clockwise" });
   assert.deepEqual(follow.effects[1].values, { start:0, width:45, depth:14, speed:0.4 });
-  assert.equal(model.getBinding(follow, "effect.1.color"), undefined);
+  assert.equal(model.getBinding(follow, "effect.1.highlight-color"), undefined);
   while (model.effectList.add(follow.effects)) {}
   assert.equal(follow.effects.length, model.effectList.maxItems);
+});
+
+test("old effect URLs migrate and only active legacy custom colors are imported", () => {
+  const params = new URLSearchParams({
+    "follow.glow-type":"soft-glow", "follow.effect.1.type":"ripple", "follow.effect.1.speed":"0.02",
+    "follow.effect.2.type":"drift", "follow.effect.2.custom-color":"true",
+    "bind.follow.effect.2.color":"event.args.color",
+    "follow.effect.3.type":"drift", "follow.effect.3.color":"#118844", "follow.effect.3.speed":"0",
+    "bind.follow.effect.3.color":"event.args.color"
+  });
+  const profiles = model.read(params), follow = profiles[0];
+  assert.equal(follow.values["glow-type"], "soft");
+  assert.equal(follow.effects[0].type, "wave");
+  assert.equal(follow.effects[0].values.speed, 0.02);
+  assert.equal(follow.effects[1].values["highlight-color"], "#ffffff");
+  assert.equal(follow.effects[2].values["highlight-color"], null);
+  assert.equal(follow.effects[2].values.speed, 0.01);
+  assert.equal(model.resolve(follow, model.sample(follow)).effects[1]["highlight-color"], "#7fc8ff");
+  assert.equal(model.resolve(follow, model.sample(follow)).effects[2]["highlight-color"], null);
+  model.write(params, profiles);
+  assert.equal(params.get("follow.effect.1.type"), "wave");
+  assert.equal(params.get("follow.effect.2.highlight-color"), "#ffffff");
+  assert.equal(params.get("bind.follow.effect.2.highlight-color"), "event.args.color");
+  assert.equal(params.has("follow.effect.2.custom-color"), false);
+  assert.equal(params.has("follow.effect.3.highlight-color"), false);
+  assert.equal(params.has("bind.follow.effect.3.color"), false);
 });

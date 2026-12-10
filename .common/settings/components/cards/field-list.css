@@ -1,2 +1,5 @@
 .field-list{display:grid;gap:4px;padding-top:8px}
 .field-list .add-effect{width:100%}
+.field-list input[type=number]{appearance:textfield}
+.field-list input[type=number]::-webkit-inner-spin-button,
+.field-list input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}

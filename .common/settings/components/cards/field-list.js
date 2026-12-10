@@ -1,4 +1,5 @@
 import { button, el } from "../dom.js";
+import { createRemoveButton } from "./remove-button.js";
 
 export function createFieldList({ list, profile, expanded, scopeField, renderer, rerender, onChange }) {
   const section = el("section", { className:"field-list" });
@@ -26,16 +27,16 @@ export function createFieldList({ list, profile, expanded, scopeField, renderer,
     rerender(focus ?? add.id);
   }
   add.id = "add-effect-" + profile.id;
-  profile.effects.forEach((item, index) => {
+  profile.effects.forEach((_, index) => {
     const field = itemField(index);
-    const remove = button("×", () => {
+    const remove = createRemoveButton("Remove effect", () => {
       for (let i = index; i < profile.effects.length; i++) {
         const prefix = itemField(i).id.replace(/type$/, "");
         for (const id of expanded) if (id.startsWith(prefix)) expanded.delete(id);
       }
       profile.effects.splice(index, 1);
       change();
-    }, { className:"iconBtn", title:"Remove effect", ariaLabel:"Remove effect " + (index + 1) });
+    });
     section.append(renderer.renderField(field, remove));
   });
   section.append(add);

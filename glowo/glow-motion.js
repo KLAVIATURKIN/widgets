@@ -6,19 +6,27 @@ const BINS = 1024;
 const wrap = v => v - Math.floor(v);
 const smooth = v => v * v * (3 - 2 * v);
 
-export function roundedPerimeter(width, height, { center, radius }) {
-  const halfTop = width / 2 - center, halfSide = height / 2 - center;
+export function roundedPerimeter(width, height, { center, radius, insetAt }) {
   const arc = radius * QUARTER;
-  const length = 4 * (halfTop + halfSide + arc);
-  return (x, y) => {
+  const rollover = radius * 0.65;
+  const blend = rollover * 0.35;
+  return (x, y, inset) => {
     const fx = Math.min(x, width - x), fy = Math.min(y, height - y);
+    const reach = (inset ?? insetAt(fx, fy)) + rollover - center;
+    // A strict nearest-edge projection jumps across the diagonal once an
+    // inset crosses the arc center. Move the projection arc inward smoothly,
+    // keeping its radius and preserving the original contour near the edge.
+    const extra = reach <= -blend ? 0 : reach >= blend ? reach :
+      (reach + blend) ** 2 / (4 * blend);
+    const tangent = Math.min(center + extra, Math.min(width, height) / 2);
+    const halfTop = width / 2 - tangent, halfSide = height / 2 - tangent;
+    const length = 4 * (halfTop + halfSide + arc);
     let distance;
-    if (fx < center && fy < center) {
-      // Project onto the same arc used by the base halo.
-      const theta = Math.atan2(center - fx, center - fy);
+    if (fx < tangent && fy < tangent) {
+      const theta = Math.atan2(tangent - fx, tangent - fy);
       distance = halfTop + radius * theta;
     } else if (fx < fy) {
-      distance = halfTop + arc + fy - center;
+      distance = halfTop + arc + fy - tangent;
     } else {
       distance = width / 2 - fx;
     }
@@ -44,7 +52,7 @@ export function accentAt(effect, position, seconds, still = false) {
     const end = smooth(Math.min(1, (1 - phase) / 0.2));
     return lobe(position * direction, start * direction + phase, width * 0.7, 1.8) * end;
   }
-  if (effect.type === "ripple") {
+  if (effect.type === "wave") {
     const phase = still ? 0.15 : travel;
     if (phase >= 0.5) return 0;
     const end = smooth(Math.min(1, (0.5 - phase) / 0.19));
@@ -78,15 +86,15 @@ export function createMotionRenderer(canvas, style) {
   const along = roundedPerimeter(width, height, geometry);
   const frame = context.createImageData(width, height);
   const layers = style.effects.map(effect => {
-    const value = Number.parseInt((effect["custom-color"] ? effect.color : style.color).slice(1), 16);
+    const value = Number.parseInt((effect["highlight-color"] ?? style.color).slice(1), 16);
     const channel = shift => Math.round(((value >>> shift) & 255) * 0.62 + 255 * 0.38);
     return {
       effect, rgb:[channel(16), channel(8), channel(0)],
       reach:short * (effect.depth ?? style.depth) / 100,
-      edge:new Float32Array(BINS), cross:new Uint8Array(width * height)
+      edge:new Float32Array(BINS + 1), cross:new Uint8Array(width * height)
     };
   });
-  const points = new Uint32Array(width * height), bins = new Uint16Array(width * height);
+  const points = new Uint32Array(width * height), positions = new Float32Array(width * height);
   let length = 0;
   const maxDepth = Math.max(...layers.map(layer => layer.reach));
   for (let y = 0, index = 0; y < height; y++) {
@@ -99,7 +107,7 @@ export function createMotionRenderer(canvas, style) {
         layer.cross[length] = Math.round(smooth(normal) * 255);
       }
       points[length] = index * 4;
-      bins[length++] = Math.round(along(px, py) * BINS) % BINS;
+      positions[length++] = along(px, py, inset) * BINS;
     }
   }
 
@@ -108,13 +116,15 @@ export function createMotionRenderer(canvas, style) {
       for (let bin = 0; bin < BINS; bin++) {
         layer.edge[bin] = accentAt(layer.effect, bin / BINS, seconds, still) * style.brightness * 0.0092;
       }
+      layer.edge[BINS] = layer.edge[0];
     }
     const data = frame.data;
     for (let i = 0; i < length; i++) {
-      const bin = bins[i], index = points[i];
+      const position = positions[i], bin = Math.min(BINS - 1, Math.floor(position));
+      const mix = position - bin, index = points[i];
       let r = 0, g = 0, b = 0, weight = 0, clear = 1;
       for (const { rgb, edge, cross } of layers) {
-        const alpha = edge[bin] * cross[i] / 255;
+        const alpha = (edge[bin] + (edge[bin + 1] - edge[bin]) * mix) * cross[i] / 255;
         if (!alpha) continue;
         r += rgb[0] * alpha;
         g += rgb[1] * alpha;

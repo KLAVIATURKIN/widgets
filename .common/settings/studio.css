@@ -3,6 +3,7 @@
 @import "./components/cards/setting-help.css";
 @import "./components/cards/dependent-settings.css";
 @import "./components/cards/field-list.css";
+@import "./components/cards/remove-button.css";
 @import "./components/inputs/text-input.css";
 @import "./components/inputs/number-input.css";
 @import "./components/inputs/boolean-input.css";

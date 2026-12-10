@@ -19,10 +19,10 @@ Each event has a **Dimming** switch. By default, it adds a black layer at 15% op
 
 ## Add motion
 
-Open an event card, then expand **Glow type**. **Soft glow** is the base look, and **Color** still controls the entire halo. Use **Add effect** to layer up to four highlights without moving the base halo.
+Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to layer up to four highlights without moving the base halo.
 
-- **Drift** keeps several highlights moving. Set their count, width, and speed. They use the base hue unless **Custom color** is enabled.
-- **Ripple** sends two waves from the same start in opposite directions and fades them as they meet. Set start, width, depth, and speed.
+- **Drift** keeps several highlights moving. Set their count, width, and speed. Their color follows the base hue until you pick a different **Highlight color** or bind it to an event. Use **Use glow color** to clear the manual fallback.
+- **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set start, width, depth, and speed.
 - **Sweep** sends one highlight around the perimeter and fades it at the end of one lap. Set start, width, depth, speed, and direction (clockwise by default).
 
 The starting point is measured around the perimeter: 0° is top center, 90° right center, 180° bottom center, and 270° left center. Speed is measured in laps per second; a short event can end before a long pass completes. Use **Dynamic** preview to see timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.

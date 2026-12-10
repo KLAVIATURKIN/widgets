@@ -11,7 +11,8 @@ function bindingText(binding) {
   return key + (typeof binding.equals === "boolean" ? " = " + binding.equals : "");
 }
 
-export function createFieldRenderer({ getValue, getBinding, changeValue, commitConnection, removeBinding, highlight, openPicker, expanded = new Set(), renderExtra }) {
+export function createFieldRenderer({ getValue, getBinding, changeValue, commitConnection, removeBinding, highlight, openPicker, expanded = new Set(), renderExtra, isInherited }) {
+  const inheritedControls = new Map();
 
   function renderField(field, extraControl) {
     const card = el("div", { className:"setting" });
@@ -25,20 +26,31 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
     card.append(row);
 
     const value = () => getValue(field.id);
-    let dependents;
+    let dependents, reset;
+    function refresh() {
+      control.refresh?.();
+      dependents?.refresh();
+      if (reset) reset.hidden = isInherited(field);
+    }
     const control = createInput(field, {
       getValue:value, onCommit:commitConnection,
       onChange(newValue) {
-        changeValue(field, newValue, () => {
-          control.refresh?.();
-          dependents?.refresh();
-        });
+        changeValue(field, newValue, refresh);
       }
     });
     const { input, element = input } = control;
     input.id = "field-" + field.id;
     if (control.grouped) label.removeAttribute("for");
     controls.append(element);
+    if (field.inherit && isInherited) {
+      reset = button("↶", () => changeValue(field, field.default, refresh), {
+        className:"iconBtn", title:"Use glow color", ariaLabel:"Use glow color", hidden:isInherited(field)
+      });
+      controls.append(reset);
+      const callbacks = inheritedControls.get(field.inherit) ?? new Set();
+      callbacks.add(() => { if (isInherited(field)) refresh(); });
+      inheritedControls.set(field.inherit, callbacks);
+    }
     if (!field.children) control.attachCard?.(card);
 
     const open = () => openPicker(field, input, card);
@@ -69,5 +81,5 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
     if (extraControl) controls.append(extraControl);
     return card;
   }
-  return { renderField, clearExpanded: () => expanded.clear() };
+  return { renderField, refreshInherited(key) { for (const refresh of inheritedControls.get(key) ?? []) refresh(); }, clearExpanded: () => expanded.clear() };
 }

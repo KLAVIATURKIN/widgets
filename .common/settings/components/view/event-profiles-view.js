@@ -2,6 +2,7 @@ import { literal } from "../../config.js";
 import { button, el } from "../dom.js";
 import { createBooleanInput } from "../inputs/boolean-input.js";
 import { createFieldRenderer } from "../cards/setting-card.js";
+import { createRemoveButton } from "../cards/remove-button.js";
 import { createFieldList } from "../cards/field-list.js";
 import { createSettingHelp } from "../cards/setting-help.js";
 
@@ -76,6 +77,15 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
       heading.append(name);
     }
     controls.append(toggle, pencil);
+    if (!profile.builtIn) {
+      controls.append(createRemoveButton("Remove event", () => {
+        expanded.delete(profile.id);
+        for (const id of expandedFields) if (id.startsWith("event-" + profile.id + "-")) expandedFields.delete(id);
+        onRemove(profile);
+        onChange();
+        rerender("add-profile");
+      }));
+    }
     row.append(help, heading, controls);
     card.append(row, details);
 
@@ -91,17 +101,21 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
       byId.set(scoped.id, scoped);
       return scoped;
     };
+    const storedValue = field => (field.valueStore ?? profile.values)[field.sourceKey ?? field.valueKey];
     const getValue = id => {
       const field = byId.get(id);
-      return field.currentValue ? field.currentValue() : (field.valueStore ?? profile.values)[field.sourceKey ?? field.valueKey];
+      if (field.currentValue) return field.currentValue();
+      return storedValue(field) ?? (field.inherit ? profile.values[field.inherit] : undefined);
     };
     const renderer = createFieldRenderer({
       getValue,
+      isInherited:field => storedValue(field) == null,
       getBinding:id => model.getBinding(profile, byId.get(id).valueKey),
       changeValue(field, value, refresh) {
         if (field.updateValue) { field.updateValue(value); return; }
         (field.valueStore ?? profile.values)[field.sourceKey ?? field.valueKey] = literal(field, value);
         refresh();
+        renderer.refreshInherited(field.valueKey);
         onChange();
       },
       removeBinding(id) {
@@ -121,19 +135,6 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
     });
     fine.append(...model.fields.map(field => renderer.renderField(scopeField(field))));
     details.append(fine);
-    if (!profile.builtIn) {
-      const remove = button("Remove event", () => {
-        expanded.delete(profile.id);
-        for (const id of expandedFields) if (id.startsWith("event-" + profile.id + "-")) expandedFields.delete(id);
-        onRemove(profile);
-        onChange();
-        render();
-        element.querySelector(".add-profile").focus();
-      });
-      const actions = el("div", { className:"profile-actions" });
-      actions.append(remove);
-      details.append(actions);
-    }
     updateDetails();
     return card;
   }
@@ -146,7 +147,7 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
       onChange();
       render();
       element.querySelector('[data-profile="' + profile.id + '"] .profile-name').select();
-    }, { className:"add-profile", disabled:profiles.filter(profile => !profile.builtIn).length >= model.maxCustom });
+    }, { id:"add-profile", className:"add-profile", disabled:profiles.filter(profile => !profile.builtIn).length >= model.maxCustom });
     highlight();
     element.replaceChildren(...profiles.map(renderProfile), add);
     return element;

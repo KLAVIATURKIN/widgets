@@ -16,7 +16,7 @@ test("sweep crosses the top seam continuously and respects direction and start",
 });
 
 test("ripples split in two and fade when they meet; drift has multiple highlights", () => {
-  const ripple = { ...sweep, type:"ripple" };
+  const ripple = { ...sweep, type:"wave" };
   assert.equal(accentAt(ripple, 0.125, 0.5), 1);
   assert.equal(accentAt(ripple, 0.875, 0.5), 1);
   assert.equal(accentAt(ripple, 0.49, 1.96) < 0.02, true);
@@ -62,4 +62,47 @@ test("motion updates pixels along the edge without covering the center", () => {
   assert.equal(a(80, 0), 0);
   assert.ok(a(159, 45) > 100);
   assert.equal(a(80, 45), 0);
+});
+
+test("deep motion stays continuous across all four corner bisectors", () => {
+  for (const [width, height] of [[640,360],[360,640],[360,360]]) {
+    for (const depth of [1, 10, 20, 35]) {
+      const geometry = glowGeometry(width, height, depth);
+      const along = roundedPerimeter(width, height, geometry);
+      for (let inset = 1; inset <= Math.min(width, height) * 0.35; inset += 1) {
+        for (const right of [false, true]) {
+          for (const bottom of [false, true]) {
+            const x = right ? width - inset : inset;
+            const y = bottom ? height - inset : inset;
+            assert.ok(Math.abs(along(x + 0.001, y) - along(x - 0.001, y)) < 0.00015);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("a narrow, deep highlight has no opacity step across the diagonal", () => {
+  let data;
+  const canvas = {
+    getBoundingClientRect:() => ({ width:640, height:360 }),
+    getContext:() => ({
+      createImageData:(width, height) => ({ data:new Uint8ClampedArray(width * height * 4) }),
+      putImageData:frame => { data = frame.data; }
+    })
+  };
+  const frame = createMotionRenderer(canvas, {
+    color:"#63e6b9", depth:10, brightness:100,
+    effects:[{ ...sweep, depth:35, width:12 }]
+  });
+  const a = (x, y) => data[(y * canvas.width + x) * 4 + 3];
+  for (const seconds of [0.8, 1.2, 1.4, 1.5, 1.6, 1.8, 2.2, 2.4, 2.5, 2.6, 2.8, 3.2, 3.4, 3.5, 3.6, 3.8]) {
+    frame(seconds);
+    for (const [sx, sy] of [[1,1],[-1,1],[-1,-1],[1,-1]]) {
+      for (let d = 38; d <= 110; d++) {
+        const x = sx === 1 ? d : 639 - d, y = sy === 1 ? d : 359 - d;
+        assert.ok(Math.abs(a(x + sx, y) - a(x, y + sy)) <= 12, `Step at ${x},${y} after ${seconds}s`);
+      }
+    }
+  }
 });

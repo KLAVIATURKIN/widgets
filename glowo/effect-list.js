@@ -16,12 +16,16 @@ export function createEffectList({ parentField, maxItems, selector, variants }, 
     const items = [];
     for (let index = 0; index < maxItems; index++) {
       const key = prefix + keyFor(index, "");
-      const type = params.get(key + selector.id);
+      const storedType = params.get(key + selector.id);
+      const type = storedType === "ripple" ? "wave" : storedType;
       if (!selector.options.some(option => option.value === type)) continue;
       const values = {}, bindings = Object.create(null);
       for (const field of fields(type)) {
-        values[field.id] = params.get(key + field.id);
-        const binding = params.get("bind." + key + field.id);
+        const legacyColor = type === "drift" && field.id === "highlight-color" &&
+          params.get(key + "custom-color") === "true";
+        values[field.id] = params.get(key + field.id) ?? (legacyColor ? params.get(key + "color") ?? "#ffffff" : null);
+        const binding = params.get("bind." + key + field.id) ??
+          (legacyColor ? params.get("bind." + key + "color") : null);
         if (canBindColor(field) && validKey(binding)) bindings[field.id] = { key:binding };
       }
       items.push(make(type, values, bindings));
