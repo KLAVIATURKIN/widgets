@@ -41,11 +41,11 @@ export function createWaveEntrance(width, height, geometry, strength, widthPerce
   const { x, y, halfWidth } = geometry;
   const ringHalfWidth = Math.max(1, Math.min(geometry.width, geometry.height) * widthPercent / 200);
   const scaleX = geometry.width / width, scaleY = geometry.height / height;
-  const distance = new Float32Array(width * height);
+  const distance = new Float32Array(width * height), dx = new Float64Array(width);
+  for (let col = 0; col < width; col++) dx[col] = ((col + 0.5) * scaleX - x) ** 2;
   for (let row = 0, i = 0; row < height; row++) {
-    for (let col = 0; col < width; col++, i++) {
-      distance[i] = Math.hypot((col + 0.5) * scaleX - x, (row + 0.5) * scaleY - y);
-    }
+    const dy = ((row + 0.5) * scaleY - y) ** 2;
+    for (let col = 0; col < width; col++, i++) distance[i] = Math.sqrt(dx[col] + dy);
   }
   return progress => {
     const radius = geometry.radius(progress);

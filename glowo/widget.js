@@ -1,6 +1,7 @@
 import { createEventProfiles } from "./events.js";
 import { paintGlow } from "./glow-field.js";
 import { createMotionRenderer, randomizeMotionStarts } from "./glow-motion.js";
+import { createMotionPrep } from "./motion-prep.js";
 import { createWaveGeometry, entranceTiming, waveDimmingMask } from "./entrance.js";
 
 const canvas = document.querySelector("#glow");
@@ -21,6 +22,8 @@ try {
   let stopConnection, previewMode, shownProfile, highlight;
   let motion, animationFrame, startedAt, stillFrame, lastFrame;
   let starts, waveDuration, waveGeometry;
+  const motionPrep = createMotionPrep();
+  let activation = 0;
 
   function stopMotion() {
     cancelAnimationFrame(animationFrame);
@@ -40,35 +43,54 @@ try {
       dimming.style.maskImage = waveDimmingMask(waveGeometry, seconds / waveDuration);
     }
     if (motion && (entering || now - lastFrame >= 1000 / 30 - 2 || stillFrame)) {
-      motion(seconds, stillFrame);
+      const moving = motion(seconds, stillFrame);
       lastFrame = now;
+      // The final halo can stay on the last canvas frame while opacity
+      // animates on the compositor. There is no more pixel work to do.
+      if (!moving) {
+        animationFrame = undefined;
+        return;
+      }
     }
     if (!stillFrame) animationFrame = requestAnimationFrame(drawMotion);
   }
-  function refreshMotion(force = false) {
-    const { width, height } = layer.getBoundingClientRect();
-    waveGeometry = waveDuration && createWaveGeometry(width, height, current["entrance-origin"], current.depth);
-    motionCanvas.hidden = false;
-    motion = createMotionRenderer(motionCanvas, current, { starts, waveDuration, waveGeometry });
+  function refreshMotion(box, force = false, prepared) {
+    waveGeometry = waveDuration && createWaveGeometry(box.width, box.height, current["entrance-origin"], current.depth);
+    motion = createMotionRenderer(motionCanvas, current, { starts, waveDuration, waveGeometry, prepared, box });
     motionCanvas.hidden = !motion;
     if (!force) startedAt = performance.now();
     lastFrame = -Infinity;
     drawMotion(force ? performance.now() : startedAt);
   }
 
-  function draw(style, force = false) {
-    if (!force && previousStyle?.color === style.color && previousStyle.depth === style.depth && previousStyle.brightness === style.brightness) return;
-    paintGlow(canvas, style);
-    previousStyle = style;
+  function draw(style, box, force = false) {
+    const { color, depth, brightness } = style;
+    const { width, height } = box;
+    if (!force && previousStyle?.color === color && previousStyle.depth === depth &&
+        previousStyle.brightness === brightness && previousStyle.width === width && previousStyle.height === height) return;
+    paintGlow(canvas, style, box);
+    previousStyle = { color, depth, brightness, width, height };
   }
   function updateHighlight() {
     layer.dataset.highlight = highlight?.profileId === shownProfile ? highlight?.target ?? "" : "";
   }
   function show(profile, packet, still = false) {
+    const version = ++activation;
+    const style = model.resolve(profile, packet);
+    const prepared = !still && style.brightness > 0 && style.effects.length ?
+      motionPrep.prepare(layer.getBoundingClientRect(), style.depth) : undefined;
+    if (prepared instanceof Promise) {
+      prepared.then(field => {
+        if (version === activation) present(profile, style, still, field);
+      });
+    } else present(profile, style, still, prepared);
+  }
+
+  function present(profile, style, still, prepared) {
     stopMotion();
     const startOpacity = Number(getComputedStyle(layer).opacity);
     effect?.cancel();
-    current = model.resolve(profile, packet);
+    current = style;
     stillFrame = still;
     layer.dataset.glowing = String(current.brightness > 0);
     shownProfile = profile.id;
@@ -76,30 +98,38 @@ try {
     dimming.style.backgroundColor = current["dimming-color"];
     dimming.style.opacity = current["dimming-opacity"] / 100;
     updateHighlight();
-    draw(current);
+    const box = layer.getBoundingClientRect();
+    draw(current, box);
     const duration = current.duration * 1000;
     const wave = !still && current.entrance === "wave";
     const speed = current[wave ? "entrance-wave-speed" : "entrance-fade-speed"];
     const { attack, release } = entranceTiming(duration, speed);
     starts = still ? [] : randomizeMotionStarts(current.effects);
     waveDuration = wave ? attack / 1000 : 0;
-    refreshMotion();
+    refreshMotion(box, false, prepared);
     layer.style.opacity = still ? "1" : "";
     if (still) return;
-    effect = layer.animate([
+    const fade = layer.animate([
       { opacity:wave ? 1 : startOpacity, offset:0, easing:"ease-out" },
       { opacity:1, offset:attack / duration },
       { opacity:1, offset:1 - release / duration, easing:"ease-in" },
       { opacity:0, offset:1 }
     ], { duration });
+    effect = fade;
+    fade.onfinish = () => { if (effect === fade) stopMotion(); };
   }
 
+  addEventListener("pagehide", () => {
+    activation++;
+    motionPrep.close();
+  });
   addEventListener("resize", () => {
     if (!current) return;
-    draw(current, true);
+    const box = layer.getBoundingClientRect();
+    draw(current, box, true);
     if (motionCanvas.hidden && !animationFrame) return;
     cancelAnimationFrame(animationFrame);
-    refreshMotion(true);
+    refreshMotion(box, true);
   });
   if (preview) {
     show(profiles[0], undefined, true);
@@ -113,6 +143,7 @@ try {
       if (event.data.kind !== "configure") return;
       const { mode, trigger, query, profileId, packet } = event.data;
       if (mode !== previewMode) {
+        activation++;
         effect?.cancel();
         stopMotion();
         layer.style.opacity = "";
@@ -141,8 +172,20 @@ try {
       stopConnection?.();
       stopConnection = undefined;
     });
+    const likelyMotion = profiles.find(profile => profile.enabled && profile.values.brightness > 0 && profile.effects.length);
+    if (likelyMotion) motionPrep.prepare(layer.getBoundingClientRect(), likelyMotion.values.depth);
     addEventListener("pageshow", open);
     open();
+    const likelyEvent = profiles.find(profile => profile.enabled);
+    if (likelyEvent) {
+      // Paint the likely base halo while the source is transparent and idle,
+      // not on the first Follow frame. Do not warm if an event already arrived.
+      const warmBase = () => {
+        if (!activation) draw(model.resolve(likelyEvent), layer.getBoundingClientRect());
+      };
+      if (typeof requestIdleCallback === "function") requestIdleCallback(warmBase);
+      else setTimeout(warmBase, 0);
+    }
   }
 } catch (error) {
   console.error(error);

@@ -35,8 +35,7 @@ export function glowAlpha(x, y, width, height, depth, brightness) {
   return glowField(width, height, depth, brightness)(x, y);
 }
 
-export function paintGlow(canvas, { color, depth, brightness }) {
-  const { width, height } = canvas.getBoundingClientRect();
+export function paintGlow(canvas, { color, depth, brightness }, { width, height } = canvas.getBoundingClientRect()) {
   if (!width || !height) return;
   const scale = Math.min(1, 960 / Math.max(width, height), 480 / Math.min(width, height));
   const columns = Math.max(1, Math.round(width * scale)), rows = Math.max(1, Math.round(height * scale));
@@ -47,14 +46,20 @@ export function paintGlow(canvas, { color, depth, brightness }) {
   const frame = ctx.createImageData(columns, rows);
   const alphaAt = glowField(columns, rows, depth, brightness);
   const rgb = Number.parseInt(color.slice(1), 16);
-  for (let y = 0, p = 0; y < rows; y++) {
-    for (let x = 0; x < columns; x++, p += 4) {
+  // The field is symmetric, including the center pixel of odd-sized frames.
+  const pixels = new Uint32Array(frame.data.buffer, frame.data.byteOffset, columns * rows);
+  const rgba = new Uint32Array(1), channels = new Uint8Array(rgba.buffer);
+  channels[0] = rgb >> 16;
+  channels[1] = (rgb >> 8) & 255;
+  channels[2] = rgb & 255;
+  for (let y = 0; y < Math.ceil(rows / 2); y++) {
+    const top = y * columns, bottom = (rows - 1 - y) * columns;
+    for (let x = 0; x < Math.ceil(columns / 2); x++) {
       const alpha = alphaAt(x + 0.5, y + 0.5);
       if (!alpha) continue;
-      frame.data[p] = rgb >> 16;
-      frame.data[p + 1] = (rgb >> 8) & 255;
-      frame.data[p + 2] = rgb & 255;
-      frame.data[p + 3] = Math.round(alpha * 255);
+      channels[3] = Math.round(alpha * 255);
+      pixels[top + x] = pixels[top + columns - 1 - x] =
+        pixels[bottom + x] = pixels[bottom + columns - 1 - x] = rgba[0];
     }
   }
   ctx.putImageData(frame, 0, 0);
