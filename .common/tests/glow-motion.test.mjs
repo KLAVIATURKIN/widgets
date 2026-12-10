@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { glowGeometry } from "../../glowo/glow-field.js";
 import { accentAt, createMotionRenderer } from "../../glowo/glow-motion.js";
 
-import { createContour, createLightTransfer, CONTOUR_SAMPLES } from "../../glowo/contour-light.js";
+import { createContourRibbon } from "../../glowo/contour-ribbon.js";
 
 const sweep = { type:"sweep", direction:"clockwise", start:0, speed:0.25, width:20, depth:16 };
 
@@ -29,33 +29,51 @@ test("ripples split in two and fade when they meet; drift has multiple highlight
   assert.equal(accentAt(drift, 1 / 3, 0) > accentAt({ ...drift, count:1 }, 1 / 3, 0), true);
 });
 
-test("the rounded light path follows the base contour with constant travel speed", () => {
-  for (const [width, height] of [[640,360],[360,640],[360,360]]) {
-    const geometry = glowGeometry(width, height, 10);
-    const contour = createContour(width, height, geometry);
-    const inset = geometry.center - geometry.radius;
-    const points = [0, 0.25, 0.5, 0.75].map(phase => contour.pointAt(phase));
-    const expected = [[width / 2,inset], [width - inset,height / 2], [width / 2,height - inset], [inset,height / 2]];
-    for (const [i, { x, y }] of points.entries()) {
-      assert.ok(Math.hypot(x - expected[i][0], y - expected[i][1]) < 1e-10);
-    }
-    const step = 1 / 4096;
-    for (let phase = 0; phase < 1; phase += step) {
-      const first = contour.pointAt(phase), next = contour.pointAt(phase + step);
-      const distance = Math.hypot(first.x - next.x, first.y - next.y);
-      assert.ok(Math.abs(distance - contour.length * step) < 0.0002);
-      assert.ok(Math.abs(geometry.insetAt(Math.min(first.x, width - first.x), Math.min(first.y, height - first.y)) - inset) < 1e-10);
-    }
+function ringPoint(width, height, inset, radius, phase) {
+  const corner = inset + radius, arc = Math.PI * radius / 2;
+  const halfTop = width / 2 - corner, quarter = halfTop + arc + height / 2 - corner;
+  const quadrant = Math.floor(phase * 4);
+  const fraction = phase * 4 - quadrant;
+  const distance = quarter * (quadrant % 2 ? 1 - fraction : fraction);
+  let x, y;
+  if (distance <= halfTop) {
+    x = width / 2 + distance;
+    y = inset;
+  } else if (distance < halfTop + arc) {
+    const angle = (distance - halfTop) / radius;
+    x = width - corner + radius * Math.sin(angle);
+    y = corner - radius * Math.cos(angle);
+  } else {
+    x = width - inset;
+    y = corner + distance - halfTop - arc;
   }
-});
+  return { x:quadrant >= 2 ? width - x : x, y:quadrant === 1 || quadrant === 2 ? height - y : y };
+}
 
-test("a uniform contour source reproduces uniform illumination across corners", () => {
-  const width = 128, height = 88;
-  const { columns, cells, apply } = createLightTransfer(width, height, glowGeometry(width, height, 10));
-  const result = new Float32Array(cells), emission = new Float32Array(CONTOUR_SAMPLES).fill(1);
-  apply(emission, result);
-  for (let y = 0; y <= 8; y++) {
-    for (let x = 0; x < columns; x++) assert.ok(Math.abs(result[y * columns + x] - 1) < 1e-6);
+test("all inset curves map to the same clockwise phase without a corner seam", () => {
+  for (const [width, height] of [[640,360],[360,640],[360,360]]) {
+    for (const depth of [1, 10, 35]) {
+      const geometry = glowGeometry(width, height, depth);
+      const ribbon = createContourRibbon(width, height, geometry);
+      const reference = geometry.center - geometry.radius;
+      assert.ok(Math.abs(ribbon.radiusAt(reference) - geometry.radius) < 1e-10);
+      let previousCenter = 0;
+      for (let d = 0.1; d <= 35; d += 0.6) {
+        const inset = Math.min(width, height) * d / 100;
+        const radius = ribbon.radiusAt(inset);
+        assert.ok(radius > 0 && inset + radius > previousCenter);
+        previousCenter = inset + radius;
+        const result = {};
+        for (let i = 0; i < 128; i++) {
+          const phase = i / 128;
+          const { x, y } = ringPoint(width, height, inset, radius, phase);
+          ribbon.locate(x, y, result);
+          const error = Math.abs(result.position - phase);
+          assert.ok(Math.min(error, 1 - error) < 0.00005);
+          assert.ok(Math.abs(result.inset - inset) < 0.004);
+        }
+      }
+    }
   }
 });
 
@@ -80,7 +98,7 @@ test("motion updates pixels along the edge without covering the center", () => {
   assert.equal(a(80, 45), 0);
 });
 
-test("a narrow, deep highlight has no opacity step across the diagonal", () => {
+test("a single narrow Sweep stays one connected patch as it crosses every corner", () => {
   let data;
   const canvas = {
     getBoundingClientRect:() => ({ width:640, height:360 }),
@@ -90,30 +108,39 @@ test("a narrow, deep highlight has no opacity step across the diagonal", () => {
     })
   };
   for (const depth of [8, 20, 35]) {
-    for (const width of [2, 12]) {
-      const frame = createMotionRenderer(canvas, {
-        color:"#63e6b9", depth:10, brightness:100,
-        effects:[{ ...sweep, depth, width }]
-      });
-      const w = canvas.width, h = canvas.height;
-      const geometry = glowGeometry(w, h, 10);
-      const path = createContour(w, h, geometry);
-      const upperRight = (w / 2 - geometry.center + Math.PI * geometry.radius / 4) / path.length;
-      const a = (x, y) => data[(y * w + x) * 4 + 3];
-      const corners = [
-        [upperRight, -1, 1], [0.5 - upperRight, -1, -1],
-        [0.5 + upperRight, 1, -1], [1 - upperRight, 1, 1]
-      ];
-      for (const [phase, sx, sy] of corners) {
-        frame(phase / sweep.speed);
-        assert.ok(a(sx === 1 ? 2 : w - 3, sy === 1 ? 2 : h - 3) > 25, "The highlight must light the corner");
-        for (const shift of [-0.04, -0.02, 0, 0.02, 0.04]) {
-          frame((phase + shift) / sweep.speed);
-          for (let d = 8; d <= 100; d++) {
-            const x = sx === 1 ? d : w - 1 - d, y = sy === 1 ? d : h - 1 - d;
-            assert.ok(Math.abs(a(x + sx, y) - a(x, y + sy)) <= 12, `Step at ${x},${y}, depth ${depth}, width ${width}`);
+    const frame = createMotionRenderer(canvas, {
+      color:"#63e6b9", depth:10, brightness:100,
+      effects:[{ ...sweep, depth, width:2 }]
+    });
+    const w = canvas.width, h = canvas.height, ribbon = createContourRibbon(w, h, glowGeometry(w, h, 10));
+    const corner = ribbon.locate(w - 0.5, 0.5, {}).position;
+    for (const phase of [corner, 0.5 - corner, 0.5 + corner, 1 - corner]) {
+      for (const shift of [-0.015, -0.006, 0, 0.006, 0.015]) {
+        frame((phase + shift) / sweep.speed);
+        const live = new Uint8Array(w * h);
+        let count = 0, seed;
+        for (let i = 0; i < live.length; i++) {
+          if (data[i * 4 + 3] < 16) continue;
+          live[i] = 1;
+          seed = i;
+          count++;
+        }
+        assert.ok(count > 30, "The lobe must remain visible");
+        const queue = [seed];
+        live[seed] = 0;
+        for (let j = 0; j < queue.length; j++) {
+          const i = queue[j], x = i % w;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (x + dx < 0 || x + dx >= w) continue;
+              const next = i + dx + dy * w;
+              if (!live[next]) continue;
+              live[next] = 0;
+              queue.push(next);
+            }
           }
         }
+        assert.equal(queue.length, count, `Split lobe at depth ${depth}, phase ${phase + shift}`);
       }
     }
   }

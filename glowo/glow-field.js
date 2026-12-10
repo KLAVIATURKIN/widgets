@@ -15,20 +15,20 @@ export function glowGeometry(width, height, depth) {
   return { center, radius, insetAt };
 }
 
-export function glowField(width, height, depth, brightness) {
-  const reach = Math.min(width, height) * depth / 100;
-  const strength = brightness / 100;
+export function glowFalloff(reach, strength) {
   if (reach <= 0 || strength <= 0) return () => 0;
-
-  const { insetAt } = glowGeometry(width, height, depth);
-  return (x, y) => {
-    const inset = insetAt(Math.min(x, width - x), Math.min(y, height - y));
-
+  return inset => {
     if (inset >= reach) return 0;
     const core = smooth(clamp(1 - inset / (reach * 0.52), 0, 1));
     const bloom = smooth(clamp(1 - inset / reach, 0, 1));
     return (0.32 * core + 0.68 * bloom) * strength;
   };
+}
+
+function glowField(width, height, depth, brightness) {
+  const falloff = glowFalloff(Math.min(width, height) * depth / 100, brightness / 100);
+  const { insetAt } = glowGeometry(width, height, depth);
+  return (x, y) => falloff(insetAt(Math.min(x, width - x), Math.min(y, height - y)));
 }
 
 export function glowAlpha(x, y, width, height, depth, brightness) {

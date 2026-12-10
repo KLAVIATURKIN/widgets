@@ -1,8 +1,9 @@
-import { glowField, glowGeometry } from "./glow-field.js";
-import { CONTOUR_SAMPLES, LIGHT_SPACING, createLightTransfer } from "./contour-light.js";
+import { glowFalloff, glowGeometry } from "./glow-field.js";
+import { createContourRibbon } from "./contour-ribbon.js";
 
 const TAU = Math.PI * 2;
-const transferCache = new WeakMap();
+const BINS = 2048, DEPTH_STEPS = 6, STRIDE = BINS + 1;
+const ribbonCache = new WeakMap();
 const wrap = v => v - Math.floor(v);
 const smooth = v => v * v * (3 - 2 * v);
 
@@ -12,8 +13,9 @@ function lobe(position, head, halfWidth, tailScale = 1) {
   return falloff >= 1 ? 0 : smooth(1 - falloff);
 }
 
-export function accentAt(effect, position, seconds, still = false) {
-  const width = effect.width / 200;
+export function accentAt(effect, position, seconds, still = false, inset = 0) {
+  // Soften the sides farther into the frame without adding a second lobe.
+  const width = (effect.width + 9 * smooth(inset)) / 200;
   const start = (effect.start ?? 0) / 360;
   const travel = seconds * effect.speed;
   if (effect.type === "sweep") {
@@ -54,60 +56,70 @@ export function createMotionRenderer(canvas, style) {
 
   const frame = context.createImageData(width, height);
   const key = width + "x" + height + ":" + style.depth;
-  let cache = transferCache.get(canvas);
+  let cache = ribbonCache.get(canvas);
   if (cache?.key !== key) {
-    cache = { key, transfer:createLightTransfer(width, height, glowGeometry(width, height, style.depth)) };
-    transferCache.set(canvas, cache);
+    const ribbon = createContourRibbon(width, height, glowGeometry(width, height, style.depth));
+    const insets = new Float32Array(width * height), phases = new Float32Array(width * height);
+    const sample = {};
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        ribbon.locate(x + 0.5, y + 0.5, sample);
+        insets[i] = sample.inset;
+        phases[i] = sample.position * BINS;
+      }
+    }
+    cache = { key, insets, phases };
+    ribbonCache.set(canvas, cache);
   }
-  const transfer = cache.transfer;
+  const { insets, phases } = cache;
   const layers = style.effects.map(effect => {
     const value = Number.parseInt((effect["highlight-color"] ?? style.color).slice(1), 16);
     const channel = shift => Math.round(((value >>> shift) & 255) * 0.62 + 255 * 0.38);
+    const reach = Math.min(width, height) * (effect.depth ?? style.depth) / 100;
     return {
       effect, rgb:[channel(16), channel(8), channel(0)],
-      falloff:glowField(width, height, effect.depth ?? style.depth, style.brightness * 0.92),
-      emission:new Float32Array(CONTOUR_SAMPLES), light:new Float32Array(transfer.cells),
-      mask:new Uint8Array(width * height)
+      falloff:glowFalloff(reach, style.brightness * 0.0092),
+      reach, emission:new Float32Array(STRIDE * (DEPTH_STEPS + 1)), mask:new Uint8Array(width * height)
     };
   });
 
-  const pixels = new Uint32Array(width * height), cells = new Uint32Array(width * height);
-  const xMix = new Float32Array(width), yMix = new Float32Array(height);
-  for (let x = 0; x < width; x++) xMix[x] = wrap((x + 0.5) / LIGHT_SPACING);
-  for (let y = 0; y < height; y++) yMix[y] = wrap((y + 0.5) / LIGHT_SPACING);
+  // One phase and one radial falloff per pixel. A lobe is a single interval
+  // around each rounded curve; there are no separate sources to overlap.
+  const pixels = new Uint32Array(width * height);
   let length = 0;
-  for (let y = 0, index = 0; y < height; y++) {
-    const row = Math.floor((y + 0.5) / LIGHT_SPACING) * transfer.columns;
-    for (let x = 0; x < width; x++, index++) {
-      let visible = false;
-      for (const layer of layers) {
-        const alpha = Math.round(layer.falloff(x + 0.5, y + 0.5) * 255);
-        layer.mask[length] = alpha;
-        visible ||= alpha > 0;
-      }
-      if (!visible) continue;
-      pixels[length] = index;
-      cells[length++] = row + Math.floor((x + 0.5) / LIGHT_SPACING);
+  for (let index = 0; index < insets.length; index++) {
+    let visible = false;
+    for (const layer of layers) {
+      const alpha = Math.round(layer.falloff(insets[index]) * 255);
+      layer.mask[length] = alpha;
+      visible ||= alpha > 0;
     }
+    if (visible) pixels[length++] = index;
   }
 
   return (seconds, still = false) => {
     for (const layer of layers) {
-      for (let bin = 0; bin < CONTOUR_SAMPLES; bin++) {
-        layer.emission[bin] = accentAt(layer.effect, bin / CONTOUR_SAMPLES, seconds, still);
+      for (let depth = 0; depth <= DEPTH_STEPS; depth++) {
+        const offset = depth * STRIDE;
+        for (let bin = 0; bin < BINS; bin++) {
+          layer.emission[offset + bin] = accentAt(layer.effect, bin / BINS, seconds, still, depth / DEPTH_STEPS);
+        }
+        layer.emission[offset + BINS] = layer.emission[offset];
       }
-      transfer.apply(layer.emission, layer.light);
     }
-    const data = frame.data, cols = transfer.columns;
+    const data = frame.data;
     for (let i = 0; i < length; i++) {
-      const pixel = pixels[i], cell = cells[i], index = pixel * 4;
-      const x = xMix[pixel % width], y = yMix[Math.floor(pixel / width)];
+      const pixel = pixels[i], index = pixel * 4;
+      const phase = phases[pixel], bin = Math.min(BINS - 1, Math.floor(phase));
+      const mix = phase - bin;
       let r = 0, g = 0, b = 0, weight = 0, clear = 1;
-      for (const { rgb, light, mask } of layers) {
+      for (const { rgb, emission, mask, reach } of layers) {
         if (!mask[i]) continue;
-        const top = light[cell] + (light[cell + 1] - light[cell]) * x;
-        const bottom = light[cell + cols] + (light[cell + cols + 1] - light[cell + cols]) * x;
-        const alpha = (top + (bottom - top) * y) * mask[i] / 255;
+        const depth = insets[pixel] / reach * DEPTH_STEPS;
+        const step = Math.floor(depth), offset = step * STRIDE + bin;
+        const near = emission[offset] + (emission[offset + 1] - emission[offset]) * mix;
+        const far = emission[offset + STRIDE] + (emission[offset + STRIDE + 1] - emission[offset + STRIDE]) * mix;
+        const alpha = (near + (far - near) * (depth - step)) * mask[i] / 255;
         if (!alpha) continue;
         r += rgb[0] * alpha;
         g += rgb[1] * alpha;
