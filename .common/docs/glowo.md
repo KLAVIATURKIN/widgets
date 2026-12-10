@@ -25,6 +25,8 @@ Open an event card, then expand **Type**. **Soft** is the base look, and **Color
 - **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set start, width, depth, and speed.
 - **Sweep** sends one highlight around the perimeter and fades it at the end of one lap. Set start, width, depth, speed, and direction (clockwise by default).
 
+In a corner, the inner tip of each highlight briefly holds while its root travels around the edge.
+
 Each effect inherits the glow color until you set a different **Highlight color** or bind it to an event. Use **Use glow color** to clear the manual override.
 
 The starting point is measured around the perimeter: 0° is top center, 90° right center, 180° bottom center, and 270° left center. Speed is measured in laps per second; a short event can end before a long pass completes. Use **Dynamic** preview to see timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.

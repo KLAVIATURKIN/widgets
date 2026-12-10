@@ -1,76 +1,61 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { glowGeometry } from "../../glowo/glow-field.js";
-import { accentAt, createMotionRenderer } from "../../glowo/glow-motion.js";
-
-import { createContourRibbon } from "../../glowo/contour-ribbon.js";
+import { motionLobes, createMotionRenderer } from "../../glowo/glow-motion.js";
+import { createPivotTrack } from "../../glowo/pivot-track.js";
 
 const sweep = { type:"sweep", direction:"clockwise", start:0, speed:0.25, width:20, depth:16 };
 
 test("sweep crosses the top seam continuously and respects direction and start", () => {
-  assert.ok(Math.abs(accentAt(sweep, 0.99999, 0) - accentAt(sweep, 0.00001, 0)) < 1e-5);
-  assert.equal(accentAt(sweep, 0.25, 1), 1);
-  assert.equal(accentAt(sweep, 0.75, 1), 0);
-  assert.equal(accentAt({ ...sweep, direction:"counterclockwise" }, 0.75, 1), 1);
-  assert.equal(accentAt({ ...sweep, start:180 }, 0.75, 1), 1);
-  assert.equal(accentAt(sweep, 0, 4), 0);
-  assert.equal(accentAt(sweep, 0.16, 0, true), accentAt(sweep, 0.16, 10, true));
+  const phase = (effect, seconds, still) => motionLobes(effect, seconds, still)[0].position;
+  assert.equal(phase(sweep, 1), 0.25);
+  assert.equal(phase({ ...sweep, direction:"counterclockwise" }, 1), 0.75);
+  assert.equal(phase({ ...sweep, start:180 }, 1), 0.75);
+  assert.ok(phase({ ...sweep, start:359 }, 0.02) < 0.01);
+  assert.deepEqual(motionLobes(sweep, 4), []);
+  assert.equal(phase(sweep, 0, true), phase(sweep, 10, true));
 });
 
-test("ripples split in two and fade when they meet; drift has multiple highlights", () => {
-  const ripple = { ...sweep, type:"wave" };
-  assert.equal(accentAt(ripple, 0.125, 0.5), 1);
-  assert.equal(accentAt(ripple, 0.875, 0.5), 1);
-  assert.equal(accentAt(ripple, 0.49, 1.96) < 0.02, true);
-  assert.equal(accentAt(ripple, 0.5, 2), 0);
+test("waves split in two and fade when they meet; drift has the selected count", () => {
+  const wave = { ...sweep, type:"wave" };
+  assert.deepEqual(motionLobes(wave, 0.5).map(lobe => lobe.position), [0.125, 0.875]);
+  assert.ok(motionLobes(wave, 1.96)[0].strength < 0.02);
+  assert.deepEqual(motionLobes(wave, 2), []);
   const drift = { ...sweep, type:"drift", width:12, count:3 };
-  assert.ok(accentAt(drift, 0, 0) > 0.5);
-  assert.ok(accentAt(drift, 1 / 3, 0) > 0.4);
-  assert.equal(accentAt(drift, 1 / 3, 0) > accentAt({ ...drift, count:1 }, 1 / 3, 0), true);
+  assert.equal(motionLobes(drift, 0).length, 3);
+  assert.notDeepEqual(motionLobes(drift, 0), motionLobes(drift, 0.2));
 });
 
-function ringPoint(width, height, inset, radius, phase) {
-  const corner = inset + radius, arc = Math.PI * radius / 2;
-  const halfTop = width / 2 - corner, quarter = halfTop + arc + height / 2 - corner;
-  const quadrant = Math.floor(phase * 4);
-  const fraction = phase * 4 - quadrant;
-  const distance = quarter * (quadrant % 2 ? 1 - fraction : fraction);
-  let x, y;
-  if (distance <= halfTop) {
-    x = width / 2 + distance;
-    y = inset;
-  } else if (distance < halfTop + arc) {
-    const angle = (distance - halfTop) / radius;
-    x = width - corner + radius * Math.sin(angle);
-    y = corner - radius * Math.cos(angle);
-  } else {
-    x = width - inset;
-    y = corner + distance - halfTop - arc;
-  }
-  return { x:quadrant >= 2 ? width - x : x, y:quadrant === 1 || quadrant === 2 ? height - y : y };
-}
-
-test("all inset curves map to the same clockwise phase without a corner seam", () => {
+test("the inner tip holds at each corner while the root follows the arc", () => {
   for (const [width, height] of [[640,360],[360,640],[360,360]]) {
-    for (const depth of [1, 10, 35]) {
-      const geometry = glowGeometry(width, height, depth);
-      const ribbon = createContourRibbon(width, height, geometry);
-      const reference = geometry.center - geometry.radius;
-      assert.ok(Math.abs(ribbon.radiusAt(reference) - geometry.radius) < 1e-10);
-      let previousCenter = 0;
-      for (let d = 0.1; d <= 35; d += 0.6) {
-        const inset = Math.min(width, height) * d / 100;
-        const radius = ribbon.radiusAt(inset);
-        assert.ok(radius > 0 && inset + radius > previousCenter);
-        previousCenter = inset + radius;
-        const result = {};
-        for (let i = 0; i < 128; i++) {
-          const phase = i / 128;
-          const { x, y } = ringPoint(width, height, inset, radius, phase);
-          ribbon.locate(x, y, result);
-          const error = Math.abs(result.position - phase);
-          assert.ok(Math.min(error, 1 - error) < 0.00005);
-          assert.ok(Math.abs(result.inset - inset) < 0.004);
+    for (const baseDepth of [1, 10, 35]) {
+      const geometry = glowGeometry(width, height, baseDepth);
+      for (const depth of [1, 8, 35]) {
+        const reach = Math.min(width, height) * depth / 100;
+        const scale = Math.min(1, reach / (geometry.center * 1.18));
+        const center = geometry.center * scale, radius = geometry.radius * scale;
+        const track = createPivotTrack(width, height, geometry, reach);
+        const firstTangent = (width / 2 - center) / track.perimeter;
+        const arc = radius * Math.PI / (2 * track.perimeter);
+        const phases = [firstTangent, 0.5 - firstTangent - arc, 0.5 + firstTangent, 1 - firstTangent - arc];
+        const expected = [[width - reach, reach], [width - reach, height - reach],
+          [reach, height - reach], [reach, reach]];
+        for (const [i, phase] of phases.entries()) {
+          const points = [0.05, 0.5, 0.95].map(part => track.frameAt(phase + arc * part));
+          for (const point of points) {
+            assert.ok(Math.hypot(point.tipX - expected[i][0], point.tipY - expected[i][1]) < 1e-10);
+            assert.ok(Math.hypot(point.rootX - point.tipX, point.rootY - point.tipY) > 0);
+          }
+          assert.ok(Math.hypot(points[0].rootX - points[2].rootX, points[0].rootY - points[2].rootY) > radius);
+        }
+        const { rootX, rootY, tipX, tipY } = track.frameAt(0);
+        assert.equal(rootX, width / 2);
+        assert.equal(tipX, width / 2);
+        assert.ok(tipY > rootY);
+        for (let phase = 0; phase <= 1; phase += 1 / 512) {
+          const a = track.frameAt(phase), b = track.frameAt(phase + 1e-5);
+          assert.ok(Math.hypot(a.rootX - b.rootX, a.rootY - b.rootY) <= track.perimeter * 0.000011);
+          assert.ok(Math.hypot(a.tipX - b.tipX, a.tipY - b.tipY) <= track.perimeter * 0.000011);
         }
       }
     }
@@ -112,8 +97,11 @@ test("a single narrow Sweep stays one connected patch as it crosses every corner
       color:"#63e6b9", depth:10, brightness:100,
       effects:[{ ...sweep, depth, width:2 }]
     });
-    const w = canvas.width, h = canvas.height, ribbon = createContourRibbon(w, h, glowGeometry(w, h, 10));
-    const corner = ribbon.locate(w - 0.5, 0.5, {}).position;
+    const w = canvas.width, h = canvas.height, geometry = glowGeometry(w, h, 10);
+    const reach = Math.min(w, h) * depth / 100;
+    const track = createPivotTrack(w, h, geometry, reach);
+    const scale = Math.min(1, reach / (geometry.center * 1.18));
+    const corner = (w / 2 - geometry.center * scale + geometry.radius * scale * Math.PI / 4) / track.perimeter;
     for (const phase of [corner, 0.5 - corner, 0.5 + corner, 1 - corner]) {
       for (const shift of [-0.015, -0.006, 0, 0.006, 0.015]) {
         frame((phase + shift) / sweep.speed);
