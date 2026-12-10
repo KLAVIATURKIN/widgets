@@ -1,7 +1,9 @@
 import { glowFalloff, glowGeometry } from "./glow-field.js";
-import { createPivotTrack } from "./pivot-track.js";
+import { createPivotField } from "./pivot-track.js";
 
 const TAU = Math.PI * 2;
+const BINS = 2048, DEPTH_STEPS = 6, STRIDE = BINS + 1;
+const fieldCache = new WeakMap();
 const wrap = phase => phase - Math.floor(phase);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const smooth = v => v * v * (3 - 2 * v);
@@ -36,36 +38,54 @@ export function motionLobes(effect, seconds, still = false) {
   return [];
 }
 
-function paintLobe(layer, lobe, width, height, centerFade) {
-  const { rootX, rootY, tipX, tipY } = layer.track.frameAt(lobe.position);
-  const dx = tipX - rootX, dy = tipY - rootY, length = Math.hypot(dx, dy);
-  const ux = dx / length, uy = dy / length;
-  const nx = uy * lobe.direction, ny = -ux * lobe.direction;
-
-  // Only visit the rectangle that contains the soft beam, including the
-  // part from the inset root to the physical frame edge.
-  const outer = Math.min(0, (ux < 0 ? width - rootX : -rootX) * ux + (uy < 0 ? height - rootY : -rootY) * uy);
-  const outerX = rootX + ux * outer, outerY = rootY + uy * outer;
-  const pad = (layer.width + layer.spread) * Math.max(lobe.head, lobe.tail);
-  const x0 = Math.max(0, Math.floor(Math.min(outerX, tipX) - Math.abs(nx) * pad));
-  const y0 = Math.max(0, Math.floor(Math.min(outerY, tipY) - Math.abs(ny) * pad));
-  const x1 = Math.min(width, Math.ceil(Math.max(outerX, tipX) + Math.abs(nx) * pad));
-  const y1 = Math.min(height, Math.ceil(Math.max(outerY, tipY) + Math.abs(ny) * pad));
-  const power = lobe.strength * 255;
-  for (let y = y0; y < y1; y++) {
-    for (let x = x0, i = y * width + x0; x < x1; x++, i++) {
-      if (!centerFade[i]) continue;
-      const offX = x + 0.5 - rootX, offY = y + 0.5 - rootY;
-      const t = Math.max(0, (offX * ux + offY * uy) / length);
-      if (t >= 1) continue;
-      const along = offX * nx + offY * ny;
-      const spread = (layer.width + layer.spread * smooth(t)) * (along < 0 ? lobe.tail : lobe.head);
-      const edge = Math.abs(along) / spread;
-      if (edge >= 1) continue;
-      const alpha = Math.round(layer.falloff(t) * smooth(1 - edge) * centerFade[i] * power);
-      layer.mask[i] = Math.max(layer.mask[i], alpha);
+function buildField(width, height, geometry, reach) {
+  const field = createPivotField(width, height, geometry, reach);
+  const pixels = width * height;
+  const phase = new Float32Array(pixels), depth = new Float32Array(pixels), mask = new Uint8Array(pixels);
+  const falloff = glowFalloff(1, 1);
+  const sample = {};
+  for (let y = 0, i = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, i++) {
+      field(x + 0.5, y + 0.5, sample);
+      if (sample.depth >= 1) continue;
+      mask[i] = Math.round(falloff(sample.depth) * 255);
+      phase[i] = wrap(sample.phase) * BINS;
+      depth[i] = sample.depth * DEPTH_STEPS;
     }
   }
+  return { phase, depth, mask };
+}
+
+function fillProfile(table, effect, lobes) {
+  // A single intensity profile moves along the field. Its front and tail
+  // cross the turn at different times; no rigid rotation or overlapping
+  // copies of the lobe are needed.
+  table.fill(0);
+  for (const lobe of lobes) {
+    for (let step = 0; step <= DEPTH_STEPS; step++) {
+      const width = effect.width / 200 + 0.012 * smooth(step / DEPTH_STEPS);
+      const offset = step * STRIDE;
+      for (let bin = 0; bin < BINS; bin++) {
+        const along = wrap((bin / BINS - lobe.position) * lobe.direction + 0.5) - 0.5;
+        const edge = Math.abs(along) / (width * (along < 0 ? lobe.tail : lobe.head));
+        if (edge < 1) table[offset + bin] = Math.max(table[offset + bin], smooth(1 - edge) * lobe.strength);
+      }
+      table[offset + BINS] = table[offset];
+    }
+  }
+}
+
+function alphaAt(layer, pixel) {
+  const { phase, depth, mask } = layer.field;
+  if (!mask[pixel]) return 0;
+  const u = phase[pixel], v = depth[pixel];
+  const bin = Math.min(BINS - 1, Math.floor(u)), step = Math.min(DEPTH_STEPS - 1, Math.floor(v));
+  const du = u - bin, dv = v - step;
+  const offset = step * STRIDE + bin, next = offset + STRIDE;
+  const { profile } = layer;
+  const a = profile[offset] + (profile[offset + 1] - profile[offset]) * du;
+  const b = profile[next] + (profile[next + 1] - profile[next]) * du;
+  return (a + (b - a) * dv) * mask[pixel] * layer.brightness;
 }
 
 export function createMotionRenderer(canvas, style) {
@@ -80,50 +100,51 @@ export function createMotionRenderer(canvas, style) {
   const short = Math.min(width, height);
   const geometry = glowGeometry(width, height, style.depth);
   const frame = context.createImageData(width, height);
-  const centerFade = new Float32Array(width * height);
-  for (let y = 0, i = 0; y < height; y++) {
-    const fy = Math.min(y + 0.5, height - y - 0.5);
-    for (let x = 0; x < width; x++, i++) {
-      const distance = Math.min(x + 0.5, width - x - 0.5, fy) / short;
-      centerFade[i] = 1 - smooth(clamp((distance - 0.39) / 0.08, 0, 1));
-    }
-  }
+  const key = width + "x" + height + ":" + style.depth;
+  const previous = fieldCache.get(canvas);
+  const fields = new Map();
   const layers = style.effects.map(effect => {
     const value = Number.parseInt((effect["highlight-color"] ?? style.color).slice(1), 16);
     const channel = shift => ((value >>> shift) & 255) * 0.62 + 255 * 0.38;
-    const track = createPivotTrack(width, height, geometry, short * (effect.depth ?? style.depth) / 100);
+    const depth = effect.depth ?? style.depth;
+    const cached = fields.get(depth) ?? (previous?.key === key ? previous.fields.get(depth) : undefined);
+    const field = cached ?? buildField(width, height, geometry, short * depth / 100);
+    fields.set(depth, field);
     return {
-      effect, rgb:[channel(16), channel(8), channel(0)], track,
-      width:track.perimeter * effect.width / 200, spread:track.perimeter * 0.012,
-      falloff:glowFalloff(1, style.brightness * 0.0092), mask:new Uint8Array(width * height)
+      effect, rgb:[channel(16), channel(8), channel(0)], field,
+      profile:new Float32Array(STRIDE * (DEPTH_STEPS + 1)), brightness:style.brightness * 0.0092 / 255
     };
   });
+  fieldCache.set(canvas, { key, fields });
 
   return (seconds, still = false) => {
-    for (const layer of layers) {
-      layer.mask.fill(0);
-      for (const lobe of motionLobes(layer.effect, seconds, still)) {
-        paintLobe(layer, lobe, width, height, centerFade);
-      }
-    }
+    const active = layers.filter(layer => {
+      const lobes = motionLobes(layer.effect, seconds, still);
+      if (!lobes.length) return false;
+      fillProfile(layer.profile, layer.effect, lobes);
+      return true;
+    });
     const data = frame.data;
-    if (layers.length === 1) {
-      const { rgb, mask } = layers[0];
-      for (let pixel = 0, index = 0; pixel < mask.length; pixel++, index += 4) {
+    if (active.length === 1) {
+      const layer = active[0];
+      const { rgb } = layer;
+      for (let pixel = 0, index = 0; index < data.length; pixel++, index += 4) {
+        const alpha = alphaAt(layer, pixel);
+        data[index + 3] = Math.round(alpha * 255);
+        if (!alpha) continue;
         data[index] = rgb[0];
         data[index + 1] = rgb[1];
         data[index + 2] = rgb[2];
-        data[index + 3] = mask[pixel];
       }
     } else {
-      for (let pixel = 0, index = 0; pixel < centerFade.length; pixel++, index += 4) {
+      for (let pixel = 0, index = 0; index < data.length; pixel++, index += 4) {
         let r = 0, g = 0, b = 0, weight = 0, clear = 1;
-        for (const { rgb, mask } of layers) {
-          const alpha = mask[pixel] / 255;
+        for (const layer of active) {
+          const alpha = alphaAt(layer, pixel);
           if (!alpha) continue;
-          r += rgb[0] * alpha;
-          g += rgb[1] * alpha;
-          b += rgb[2] * alpha;
+          r += layer.rgb[0] * alpha;
+          g += layer.rgb[1] * alpha;
+          b += layer.rgb[2] * alpha;
           weight += alpha;
           clear *= 1 - alpha;
         }

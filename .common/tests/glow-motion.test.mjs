@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { glowGeometry } from "../../glowo/glow-field.js";
 import { motionLobes, createMotionRenderer } from "../../glowo/glow-motion.js";
-import { createPivotTrack } from "../../glowo/pivot-track.js";
+import { createPivotField, createPivotTrack } from "../../glowo/pivot-track.js";
 
 const sweep = { type:"sweep", direction:"clockwise", start:0, speed:0.25, width:20, depth:16 };
 
@@ -131,5 +131,62 @@ test("a single narrow Sweep stays one connected patch as it crosses every corner
         assert.equal(queue.length, count, `Split lobe at depth ${depth}, phase ${phase + shift}`);
       }
     }
+  }
+});
+
+test("the flexible field preserves phase and depth across each corner", () => {
+  for (const [width, height] of [[640,360], [360,640]]) {
+    for (const percent of [1, 10, 35]) {
+      const geometry = glowGeometry(width, height, 10), reach = Math.min(width, height) * percent / 100;
+      const track = createPivotTrack(width, height, geometry, reach);
+      const field = createPivotField(width, height, geometry, reach);
+      const sample = {};
+      for (let i = 0; i < 4096; i += 13) {
+        const phase = i / 4096;
+        const { rootX, rootY, tipX, tipY } = track.frameAt(phase);
+        for (const depth of [0, 0.2, 0.6, 0.95]) {
+          field(rootX + (tipX - rootX) * depth, rootY + (tipY - rootY) * depth, sample);
+          const phaseError = Math.abs(sample.phase - phase);
+          assert.ok(Math.min(phaseError, 1 - phaseError) < 0.00005, 'Phase jumps at ' + phase);
+          assert.ok(Math.abs(sample.depth - depth) < 0.002, 'Depth jumps at ' + phase);
+        }
+      }
+    }
+  }
+});
+
+test("a wide pass bends in phase order in both directions", () => {
+  let data;
+  const canvas = {
+    getBoundingClientRect:() => ({ width:512, height:288 }),
+    getContext:() => ({
+      createImageData:(width, height) => ({ data:new Uint8ClampedArray(width * height * 4) }),
+      putImageData:frame => { data = frame.data; }
+    })
+  };
+  const geometry = glowGeometry(512, 288, 10);
+  const track = createPivotTrack(512, 288, geometry, 288 * 0.35);
+  const corner = 0.5 - (256 - geometry.center + Math.PI * geometry.radius / 4) / track.perimeter;
+  const phases = [corner - 0.025, corner, corner + 0.025];
+  const probes = phases.map(phase => {
+    const { rootX, rootY, tipX, tipY } = track.frameAt(phase);
+    const x = Math.floor(rootX * 0.82 + tipX * 0.18), y = Math.floor(rootY * 0.82 + tipY * 0.18);
+    return (y * 512 + x) * 4 + 3;
+  });
+
+  for (const direction of ["clockwise", "counterclockwise"]) {
+    const forward = direction === "clockwise";
+    const paint = createMotionRenderer(canvas, {
+      color:"#63e6b9", depth:10, brightness:100,
+      effects:[{ ...sweep, depth:35, width:26, start:forward ? 0 : 180, speed:0.25, direction }]
+    });
+    const first = Array(probes.length).fill(Infinity);
+    for (let frame = 0; frame < 64; frame++) {
+      const seconds = frame / 30;
+      paint(seconds);
+      probes.forEach((probe, i) => { if (data[probe] > 45 && first[i] === Infinity) first[i] = seconds; });
+    }
+    const order = forward ? first : first.toReversed();
+    assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2] && Number.isFinite(order[2]), order.join(', '));
   }
 });

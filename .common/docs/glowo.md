@@ -25,7 +25,7 @@ Open an event card, then expand **Type**. **Soft** is the base look, and **Color
 - **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set start, width, depth, and speed.
 - **Sweep** sends one highlight around the perimeter and fades it at the end of one lap. Set start, width, depth, speed, and direction (clockwise by default).
 
-In a corner, the inner tip of each highlight briefly holds while its root travels around the edge.
+In a corner, each part of a highlight turns around its inner tip as it reaches the bend. The leading edge turns first and the tail follows, so a wide highlight can be on both sides of the corner without splitting.
 
 Each effect inherits the glow color until you set a different **Highlight color** or bind it to an event. Use **Use glow color** to clear the manual override.
 

@@ -55,3 +55,46 @@ export function createPivotTrack(width, height, geometry, reach) {
     }
   };
 }
+
+const QUARTER_SAMPLES = 1024;
+
+export function createPivotField(width, height, geometry, reach) {
+  const track = createPivotTrack(width, height, geometry, reach);
+  const x = new Float64Array(QUARTER_SAMPLES + 1), y = new Float64Array(QUARTER_SAMPLES + 1);
+  const dx = new Float64Array(QUARTER_SAMPLES + 1), dy = new Float64Array(QUARTER_SAMPLES + 1);
+  for (let i = 0; i <= QUARTER_SAMPLES; i++) {
+    const { rootX, rootY, tipX, tipY } = track.frameAt(i / (QUARTER_SAMPLES * 4));
+    x[i] = rootX;
+    y[i] = rootY;
+    dx[i] = tipX - rootX;
+    dy[i] = tipY - rootY;
+  }
+
+  return (px, py, sample) => {
+    const east = px >= width / 2, south = py >= height / 2;
+    const fx = east ? px : width - px;
+    const fy = south ? height - py : py;
+
+    // Fold to one quarter, then find the cross-section through this pixel.
+    // Neighbors on the strip each follow their own root and inner tip, rather
+    // than inheriting the orientation of its center.
+    if (width - fx >= reach && fy >= reach) {
+      sample.depth = 1;
+      return;
+    }
+    const side = i => dx[i] * (fy - y[i]) - dy[i] * (fx - x[i]);
+    let low = 0, high = QUARTER_SAMPLES;
+    while (high - low > 1) {
+      const mid = (low + high) >>> 1;
+      if (side(mid) < 0) low = mid;
+      else high = mid;
+    }
+    const start = side(low), end = side(high);
+    const mix = end === start ? 0 : Math.min(1, Math.max(0, -start / (end - start)));
+    const rootX = x[low] + (x[high] - x[low]) * mix, rootY = y[low] + (y[high] - y[low]) * mix;
+    const vx = dx[low] + (dx[high] - dx[low]) * mix, vy = dy[low] + (dy[high] - dy[low]) * mix;
+    const quarter = (low + mix) / (QUARTER_SAMPLES * 4);
+    sample.phase = south ? (east ? 0.5 - quarter : 0.5 + quarter) : (east ? quarter : 1 - quarter);
+    sample.depth = Math.max(0, ((fx - rootX) * vx + (fy - rootY) * vy) / (vx * vx + vy * vy));
+  };
+}
