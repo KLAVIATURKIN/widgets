@@ -8,6 +8,7 @@
   - [Titles](#titles)
   - [Squash and merge](#squash-and-merge)
   - [Attributes](#attributes)
+- [Widget development](#widget-development)
 
 ## Language
 
@@ -52,3 +53,9 @@ Examples:
 * `Pull-Request`: Include the full PR URL in the squash commit body.
 
   Example: `Pull-Request: https://github.com/KLAVIATURKIN/widgets/pull/3`
+
+## Widget development
+
+1. Keep widget and editor scripts separate. Widgets must not load scripts from `.common/settings`, but may load data from their own folder, including `settings/settings.json`.
+2. Keep the full schema of available widget settings in the widget’s `settings/settings.json`. Use pretty-printed JSON, not a reference to another file.
+3. When the user hovers over the left `(i)` region of a setting card, highlight the corresponding element if it is visible in the preview. Clear the highlight when the pointer leaves that region. Hovering over the rest of the card must not highlight the preview.
