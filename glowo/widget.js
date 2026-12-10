@@ -1,7 +1,7 @@
 import { createEventProfiles } from "./events.js";
 import { paintGlow } from "./glow-field.js";
 import { createMotionRenderer, randomizeMotionStarts } from "./glow-motion.js";
-import { entranceTiming } from "./entrance.js";
+import { createWaveGeometry, entranceTiming, waveDimmingMask } from "./entrance.js";
 
 const canvas = document.querySelector("#glow");
 const motionCanvas = document.querySelector("#motion");
@@ -17,40 +17,43 @@ try {
   const schema = await response.json();
   const model = createEventProfiles(schema);
   const params = new URLSearchParams(location.search);
-  let profiles = model.read(params), current, effect, dimmingEffect, previousStyle;
+  let profiles = model.read(params), current, effect, previousStyle;
   let stopConnection, previewMode, shownProfile, highlight;
   let motion, animationFrame, startedAt, stillFrame, lastFrame;
-  let starts, waveDuration;
+  let starts, waveDuration, waveGeometry;
 
   function stopMotion() {
     cancelAnimationFrame(animationFrame);
     animationFrame = undefined;
     motionCanvas.hidden = true;
+    dimming.style.maskImage = "";
   }
   function drawMotion(now) {
-    if (!motion || (!stillFrame && now - startedAt >= current.duration * 1000)) {
-      stopMotion();
-      return;
-    }
     const seconds = Math.max(0, now - startedAt) / 1000;
-    if (!current.effects.length && seconds >= waveDuration) {
+    const entering = seconds < waveDuration;
+    if ((!motion && !entering) || (!stillFrame && seconds >= current.duration) ||
+        (!current.effects.length && !entering)) {
       stopMotion();
       return;
     }
-    if (seconds < waveDuration || now - lastFrame >= 1000 / 30 - 2 || stillFrame) {
+    if (!dimming.hidden && waveGeometry && (entering || dimming.style.maskImage)) {
+      dimming.style.maskImage = waveDimmingMask(waveGeometry, seconds / waveDuration);
+    }
+    if (motion && (entering || now - lastFrame >= 1000 / 30 - 2 || stillFrame)) {
       motion(seconds, stillFrame);
       lastFrame = now;
     }
     if (!stillFrame) animationFrame = requestAnimationFrame(drawMotion);
   }
   function refreshMotion(force = false) {
+    const { width, height } = layer.getBoundingClientRect();
+    waveGeometry = waveDuration && createWaveGeometry(width, height, current["entrance-origin"], current.depth);
     motionCanvas.hidden = false;
-    motion = createMotionRenderer(motionCanvas, current, { starts, waveDuration });
+    motion = createMotionRenderer(motionCanvas, current, { starts, waveDuration, waveGeometry });
+    motionCanvas.hidden = !motion;
     if (!force) startedAt = performance.now();
-    if (motion) {
-      lastFrame = -Infinity;
-      drawMotion(performance.now());
-    } else stopMotion();
+    lastFrame = -Infinity;
+    drawMotion(force ? performance.now() : startedAt);
   }
 
   function draw(style, force = false) {
@@ -65,7 +68,6 @@ try {
     stopMotion();
     const startOpacity = Number(getComputedStyle(layer).opacity);
     effect?.cancel();
-    dimmingEffect?.cancel();
     current = model.resolve(profile, packet);
     stillFrame = still;
     layer.dataset.glowing = String(current.brightness > 0);
@@ -89,17 +91,12 @@ try {
       { opacity:1, offset:1 - release / duration, easing:"ease-in" },
       { opacity:0, offset:1 }
     ], { duration });
-    if (wave && !dimming.hidden) {
-      dimmingEffect = dimming.animate([
-        { opacity:0, easing:"ease-out" }, { opacity:current["dimming-opacity"] / 100 }
-      ], { duration:attack });
-    }
   }
 
   addEventListener("resize", () => {
     if (!current) return;
     draw(current, true);
-    if (motionCanvas.hidden) return;
+    if (motionCanvas.hidden && !animationFrame) return;
     cancelAnimationFrame(animationFrame);
     refreshMotion(true);
   });
@@ -116,7 +113,6 @@ try {
       const { mode, trigger, query, profileId, packet } = event.data;
       if (mode !== previewMode) {
         effect?.cancel();
-        dimmingEffect?.cancel();
         stopMotion();
         layer.style.opacity = "";
         previewMode = mode;

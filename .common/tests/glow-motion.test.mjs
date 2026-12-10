@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { paintGlow } from "../../glowo/glow-field.js";
 import { motionLobes, createMotionRenderer, randomizeMotionStarts } from "../../glowo/glow-motion.js";
-import { entranceTiming, createWaveEntrance } from "../../glowo/entrance.js";
+import { entranceTiming, createWaveEntrance, createWaveGeometry, waveDimmingMask } from "../../glowo/entrance.js";
 import { createLiquidField, PHASES } from "../../glowo/liquid-field.js";
 
 const sweep = { type:"sweep", direction:"clockwise", speed:0.25, width:26, depth:35 };
@@ -147,12 +147,16 @@ test("the wave expands from each configured origin and leaves a fully revealed h
     ["top-left",0,0], ["top-right",63,0], ["bottom-right",63,47], ["bottom-left",0,47]
   ];
   for (const [origin, x, y] of origins) {
-    const wave = createWaveEntrance(width, height, origin, 6, 0.62);
+    const geometry = createWaveGeometry(width, height, origin, 12);
+    const wave = createWaveEntrance(width, height, geometry, 0.62);
     const near = y * width + x;
     const far = (y >= height / 2 ? 0 : height - 1) * width + (x >= width / 2 ? 0 : width - 1);
     assert.equal(wave(0).reveal(near), 0);
-    assert.equal(wave(0.25).reveal(near), 1);
-    assert.equal(wave(0.25).reveal(far), 0);
+    const halfway = ((Math.hypot(x + 0.5 - geometry.x, y + 0.5 - geometry.y) +
+      Math.hypot(far % width + 0.5 - geometry.x, Math.floor(far / width) + 0.5 - geometry.y)) / 2 +
+      geometry.halfWidth) / (geometry.radius(1) + geometry.halfWidth);
+    assert.equal(wave(halfway).reveal(near), 1);
+    assert.equal(wave(halfway).reveal(far), 0);
     assert.equal(wave(1).reveal(far), 1);
     assert.equal(wave(1).crest(far), 0);
   }
@@ -173,4 +177,24 @@ test("the softer ring merges with the halo and disappears without leaving a tint
     assert.equal(canvas.data[i], old.data[i]);
     if (canvas.data[i]) assert.deepEqual(canvas.data.slice(i-3,i), old.data.slice(i-3,i));
   }
+});
+
+test("side and corner origins extend by 100 CSS pixels at any raster size", () => {
+  const top = createWaveGeometry(1920, 1080, "top", 10);
+  assert.deepEqual([top.x, top.y], [960, -100]);
+  const corner = createWaveGeometry(1920, 1080, "bottom-right", 10);
+  assert.ok(Math.abs(Math.hypot(corner.x - 1920, corner.y - 1080) - 100) < 1e-8);
+  assert.equal(top.halfWidth, 108 * 0.66);
+  const center = createWaveGeometry(1920, 1080, "center", 10);
+  assert.deepEqual([center.x, center.y], [960, 540]);
+});
+
+test("dimming uses the same circle and clears the mask after the wave", () => {
+  const geometry = createWaveGeometry(800, 450, "top", 10);
+  const mask = waveDimmingMask(geometry, 0.5);
+  assert.match(waveDimmingMask(geometry, 0), /^linear-gradient\(transparent/);
+  assert.ok(mask.startsWith("radial-gradient(circle at 400px -100px, "));
+  assert.ok(mask.includes(`rgb(0 0 0 / 0.5) ${geometry.radius(0.5)}px`));
+  assert.ok(mask.endsWith(`rgb(0 0 0 / 0) ${geometry.radius(0.5) + geometry.halfWidth}px)`));
+  assert.equal(waveDimmingMask(geometry, 1), "");
 });

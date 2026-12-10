@@ -78,7 +78,7 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
     }
 
     dependents = createDependentSettings(field, { card, row, controls, expanded, getValue:value, renderField, renderExtra });
-    if (extraControl) controls.append(extraControl);
+    if (extraControl instanceof HTMLElement) controls.append(extraControl);
     return card;
   }
   return { renderField, refreshInherited(key) { for (const refresh of inheritedControls.get(key) ?? []) refresh(); }, clearExpanded: () => expanded.clear() };

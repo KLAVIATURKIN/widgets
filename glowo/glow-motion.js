@@ -1,4 +1,4 @@
-import { createWaveEntrance } from "./entrance.js";
+import { createWaveEntrance, createWaveGeometry } from "./entrance.js";
 import { glowFalloff } from "./glow-field.js";
 import { createLiquidField, PHASES } from "./liquid-field.js";
 
@@ -60,7 +60,7 @@ function fillSwell(signal, lobes, width, time) {
   }
 }
 
-export function createMotionRenderer(canvas, style, { starts = [], waveDuration = 0 } = {}) {
+export function createMotionRenderer(canvas, style, { starts = [], waveDuration = 0, waveGeometry } = {}) {
   const box = canvas.getBoundingClientRect();
   if (!box.width || !box.height || (!style.effects.length && !waveDuration) || style.brightness <= 0) return;
   const scale = Math.min(1, 512 / Math.max(box.width, box.height), 288 / Math.min(box.width, box.height));
@@ -82,7 +82,8 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
   const extraReach = peakReach - baseReach;
   const baseStrength = style.brightness / 100, baseColor = rgb(style.color);
   const falloff = glowFalloff(1, 1);
-  const waveEntrance = waveDuration && createWaveEntrance(width, height, style["entrance-origin"], baseReach, baseStrength);
+  const waveEntrance = waveDuration && createWaveEntrance(width, height,
+    waveGeometry ?? createWaveGeometry(box.width, box.height, style["entrance-origin"], style.depth), baseStrength);
   const layers = style.effects.map((effect, index) => {
     const custom = Boolean(effect["highlight-color"] && effect["highlight-color"] !== style.color);
     const reach = short * (effect.depth ?? style.depth) / 100;

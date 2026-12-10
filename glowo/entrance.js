@@ -13,18 +13,42 @@ export function entranceTiming(duration, speed = 1) {
   return { attack, release };
 }
 
-export function createWaveEntrance(width, height, origin, baseReach, strength) {
+export function createWaveGeometry(width, height, origin, depth) {
   const [u, v] = ORIGINS.get(origin) ?? ORIGINS.get("center");
-  const x = u * width, y = v * height;
+  const dx = Math.sign(u - 0.5), dy = Math.sign(v - 0.5);
+  const offset = 100 / (Math.hypot(dx, dy) || 1);
+  const x = u * width + dx * offset, y = v * height + dy * offset;
   const reach = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
-  const halfWidth = Math.max(1.5, baseReach * 0.42);
+  const halfWidth = Math.max(2, Math.min(width, height) * depth / 100 * 0.66);
+  return {
+    x, y, width, height, halfWidth,
+    radius:progress => (reach + 2 * halfWidth) * clamp(progress) - halfWidth
+  };
+}
+
+export function waveDimmingMask(geometry, progress) {
+  if (progress >= 1) return "";
+  if (progress <= 0) return "linear-gradient(transparent, transparent)";
+  const { x, y, halfWidth } = geometry;
+  const radius = geometry.radius(progress);
+  const stops = [0, 0.25, 0.5, 0.75, 1].map(t =>
+    `rgb(0 0 0 / ${1 - smooth(t)}) ${radius + (2 * t - 1) * halfWidth}px`
+  );
+  return `radial-gradient(circle at ${x}px ${y}px, ${stops.join(", ")})`;
+}
+
+export function createWaveEntrance(width, height, geometry, strength) {
+  const { x, y, halfWidth } = geometry;
+  const scaleX = geometry.width / width, scaleY = geometry.height / height;
   const distance = new Float32Array(width * height);
   for (let row = 0, i = 0; row < height; row++) {
-    for (let col = 0; col < width; col++, i++) distance[i] = Math.hypot(col + 0.5 - x, row + 0.5 - y);
+    for (let col = 0; col < width; col++, i++) {
+      distance[i] = Math.hypot((col + 0.5) * scaleX - x, (row + 0.5) * scaleY - y);
+    }
   }
   return progress => {
-    const radius = (reach + 2 * halfWidth) * progress - halfWidth;
-    const ringStrength = strength * 0.45 * smooth(clamp(progress * 7));
+    const radius = geometry.radius(progress);
+    const ringStrength = strength * 0.225 * smooth(clamp(progress * 7));
     return {
       reveal(i) {
         return smooth(clamp((radius + halfWidth - distance[i]) / (2 * halfWidth)));

@@ -15,11 +15,11 @@ Open **Streamer.bot → Preview mode** to control how the settings preview behav
 
 An enabled event received from Streamer.bot applies to the preview and updates the **Event inspector**. A disabled event can still be inspected but does not play. Click an enabled event by name in the inspector to preview it with sample JSON. This sends nothing to Twitch, OBS or Streamer.bot. Preview mode is not included in the OBS URL.
 
-Each event has a **Dimming** switch. By default, it adds a black layer at 15% opacity behind the glow. Use the pencil on **Dimming** to set its opacity and color. The layer fades in and out with the glow in Dynamic preview and in OBS. Only changed values are stored in the URL (for example, `raid.dimming=false&raid.dimming-opacity=25`).
+Each event has a **Dimming** switch. By default, it adds a black layer at 15% opacity behind the glow. Use the pencil on **Dimming** to set its opacity and color. The layer follows the entrance in Dynamic preview and OBS: **Fade** fades it in, while **Wave** reveals it inside the expanding circle. It fades out with the glow. Only changed values are stored in the URL (for example, `raid.dimming=false&raid.dimming-opacity=25`).
 
 ## Choose an entrance
 
-Open an event card, then expand **Type → Soft → Entrance**. **Fade** is the original entrance and remains the default. **Wave** expands a softer ring in the glow color and reveals the edge halo as the two meet. Under **Wave**, choose **Origin**: the center, one of the four side midpoints, or one of the four corners. This entrance is separate from the moving **Wave** effect.
+Open an event card, then expand **Type → Soft → Entrance**. **Fade** is the original entrance and remains the default. **Wave** expands a softer ring in the glow color and reveals the edge halo as the two meet. Under **Wave**, choose **Origin**: the center, one of the four side midpoints, or one of the four corners. Side and corner waves start just offscreen. This entrance is separate from the moving **Wave** effect.
 
 Both entrances use the same default timing, and **Speed** adjusts it relative to the default (1×). The event's total duration and exit fade are unchanged. Example: `raid.entrance=wave&raid.entrance-origin=top-left&raid.entrance-speed=0.5`.
 
