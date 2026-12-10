@@ -78,8 +78,9 @@ try {
     updateHighlight();
     draw(current);
     const duration = current.duration * 1000;
-    const { attack, release } = entranceTiming(duration, current["entrance-speed"]);
     const wave = !still && current.entrance === "wave";
+    const speed = current[wave ? "entrance-wave-speed" : "entrance-fade-speed"];
+    const { attack, release } = entranceTiming(duration, speed);
     starts = still ? [] : randomizeMotionStarts(current.effects);
     waveDuration = wave ? attack / 1000 : 0;
     refreshMotion();

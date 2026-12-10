@@ -67,6 +67,11 @@ export function createEventProfiles(schema) {
         const value = params.get(id + "." + field.id);
         if (value !== null) values[field.id] = value;
       }
+      const legacySpeed = params.get(id + ".entrance-speed") ?? saved?.values?.["entrance-speed"];
+      if (legacySpeed != null) {
+        const speedKey = values.entrance === "wave" ? "entrance-wave-speed" : "entrance-fade-speed";
+        values[speedKey] ??= legacySpeed;
+      }
       const enabled = params.get(id + ".enabled"), bindings = Object.create(null);
       for (const field of colorKeys) {
         const key = params.get("bind." + id + "." + field) ?? (field === "color" ? saved?.bindColor : undefined);
@@ -97,7 +102,7 @@ export function createEventProfiles(schema) {
       if (!match) return false;
       const [, binding, id, prop] = match;
       if (!byId.has(id) && !CUSTOM_ID.test(id)) return false;
-      return binding ? colorKeys.has(prop) : prop === "name" || prop === "enabled" || valueFields.some(field => field.id === prop);
+      return binding ? colorKeys.has(prop) : prop === "name" || prop === "enabled" || prop === "entrance-speed" || valueFields.some(field => field.id === prop);
     };
     for (const key of new Set(params.keys())) {
       if (key === PARAM || owned(key)) params.delete(key);

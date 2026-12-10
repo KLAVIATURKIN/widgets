@@ -82,19 +82,36 @@
               "children": {
                 "fields": [
                   {
-                    "id": "entrance-speed",
+                    "id": "entrance-fade-speed",
                     "label": "Speed",
                     "type": "input-field",
                     "format": "number",
                     "default": 1,
-                    "min": 0.1,
+                    "min": 0.01,
                     "max": 3,
-                    "step": 0.05,
+                    "step": 0.01,
                     "slider": true,
                     "unit": "×",
                     "variable": false,
                     "previewTarget": "glow",
-                    "help": "Entrance speed relative to the default. Lower values take longer."
+                    "help": "Speed relative to a 1× entrance. Slow settings are capped by the event duration.",
+                    "showWhenParentValue": "fade"
+                  },
+                  {
+                    "id": "entrance-wave-speed",
+                    "label": "Speed",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 0.27,
+                    "min": 0.01,
+                    "max": 3,
+                    "step": 0.01,
+                    "slider": true,
+                    "unit": "×",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Speed relative to a 1× entrance. Slow settings are capped by the event duration.",
+                    "showWhenParentValue": "wave"
                   },
                   {
                     "id": "entrance-origin",
@@ -142,6 +159,38 @@
                     "variable": false,
                     "previewTarget": "glow",
                     "help": "Choose where the entrance wave starts.",
+                    "showWhenParentValue": "wave"
+                  },
+                  {
+                    "id": "entrance-wave-width",
+                    "label": "Width",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 22,
+                    "min": 1,
+                    "max": 100,
+                    "step": 1,
+                    "slider": true,
+                    "unit": "%",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Width of the soft ring as a percentage of the shorter side. Does not change the dimming boundary.",
+                    "showWhenParentValue": "wave"
+                  },
+                  {
+                    "id": "entrance-wave-brightness",
+                    "label": "Brightness",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 10,
+                    "min": 0,
+                    "max": 100,
+                    "step": 1,
+                    "slider": true,
+                    "unit": "%",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Peak brightness of the ring relative to the main glow. Use 0% to reveal the glow without a visible ring.",
                     "showWhenParentValue": "wave"
                   }
                 ]

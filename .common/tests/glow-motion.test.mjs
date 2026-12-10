@@ -148,7 +148,7 @@ test("the wave expands from each configured origin and leaves a fully revealed h
   ];
   for (const [origin, x, y] of origins) {
     const geometry = createWaveGeometry(width, height, origin, 12);
-    const wave = createWaveEntrance(width, height, geometry, 0.62);
+    const wave = createWaveEntrance(width, height, geometry, 0.062, 22);
     const near = y * width + x;
     const far = (y >= height / 2 ? 0 : height - 1) * width + (x >= width / 2 ? 0 : width - 1);
     assert.equal(wave(0).reveal(near), 0);
@@ -165,7 +165,9 @@ test("the wave expands from each configured origin and leaves a fully revealed h
 test("the softer ring merges with the halo and disappears without leaving a tint", () => {
   const old = fakeCanvas(), canvas = fakeCanvas();
   paintGlow(old, base);
-  const draw = createMotionRenderer(canvas, { ...base, effects:[], "entrance-origin":"center" }, { waveDuration:0.22 });
+  const draw = createMotionRenderer(canvas, {
+    ...base, effects:[], "entrance-origin":"center", "entrance-wave-brightness":10, "entrance-wave-width":22
+  }, { waveDuration:0.22 });
   draw(0);
   assert.equal(canvas.data.some((value, i) => i % 4 === 3 && value > 0), false);
   assert.equal(canvas.pixel(80,0)[3], 0);
@@ -197,4 +199,23 @@ test("dimming uses the same circle and clears the mask after the wave", () => {
   assert.ok(mask.includes(`rgb(0 0 0 / 0.5) ${geometry.radius(0.5)}px`));
   assert.ok(mask.endsWith(`rgb(0 0 0 / 0) ${geometry.radius(0.5) + geometry.halfWidth}px)`));
   assert.equal(waveDimmingMask(geometry, 1), "");
+});
+
+test("ring width and brightness affect only the crest, not the circular reveal", () => {
+  const geometry = createWaveGeometry(200, 120, "top", 10);
+  const narrow = createWaveEntrance(200, 120, geometry, 0.06, 8)(0.5);
+  const wide = createWaveEntrance(200, 120, geometry, 0.06, 22)(0.5);
+  const brighter = createWaveEntrance(200, 120, geometry, 0.12, 22)(0.5);
+  const invisible = createWaveEntrance(200, 120, geometry, 0, 22)(0.5);
+  let widened = false;
+  for (let i = 0; i < 200 * 120; i++) {
+    assert.equal(wide.reveal(i), narrow.reveal(i));
+    assert.equal(wide.reveal(i), invisible.reveal(i));
+    assert.equal(invisible.crest(i), 0);
+    assert.ok(wide.crest(i) <= 0.06);
+    assert.equal(brighter.crest(i), 2 * wide.crest(i));
+    widened ||= wide.crest(i) > 0.01 && narrow.crest(i) === 0;
+  }
+  assert.ok(widened);
+  assert.ok(Math.abs(entranceTiming(3000, 0.27).attack - 815) < 1);
 });

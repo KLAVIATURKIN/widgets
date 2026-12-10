@@ -378,16 +378,38 @@ test("entrance choices round-trip per event and old motion starts are dropped", 
   const profiles = model.read(params);
   const follow = model.resolve(profiles[0]);
   assert.equal(follow.entrance, "wave");
-  assert.equal(follow["entrance-speed"], 0.5);
+  assert.equal(follow["entrance-wave-speed"], 0.5);
   assert.equal(follow["entrance-origin"], "bottom-right");
   assert.ok(follow.effects.every(effect => !Object.hasOwn(effect, "start")));
   const raid = model.resolve(profiles.find(profile => profile.id === "raid"));
   assert.equal(raid.entrance, "fade");
   assert.equal(raid["entrance-origin"], "center");
-  assert.equal(raid["entrance-speed"], 1);
+  assert.equal(raid["entrance-fade-speed"], 1);
+  assert.equal(raid["entrance-wave-speed"], 0.27);
+  assert.equal(raid["entrance-wave-width"], 22);
+  assert.equal(raid["entrance-wave-brightness"], 10);
   model.write(params, profiles);
   assert.equal(params.get("follow.entrance-origin"), "bottom-right");
-  assert.equal(params.get("follow.entrance-speed"), "0.5");
+  assert.equal(params.get("follow.entrance-wave-speed"), "0.5");
   assert.equal(params.has("raid.entrance-origin"), false);
+  assert.equal(params.has("follow.entrance-speed"), false);
   assert.equal([...params.keys()].some(key => key.endsWith(".start")), false);
+});
+
+test("entrance controls round-trip independently and legacy Fade speed migrates", () => {
+  const params = new URLSearchParams({
+    "follow.entrance":"wave", "follow.entrance-speed":"0.4", "follow.entrance-wave-speed":"0.0001",
+    "follow.entrance-fade-speed":"1.33", "follow.entrance-wave-width":"31", "follow.entrance-wave-brightness":"0",
+    "raid.entrance-speed":"1.5"
+  });
+  const profiles = model.read(params), follow = model.resolve(profiles[0]);
+  assert.equal(follow["entrance-wave-speed"], 0.01);
+  assert.equal(follow["entrance-fade-speed"], 1.33);
+  assert.equal(follow["entrance-wave-width"], 31);
+  assert.equal(follow["entrance-wave-brightness"], 0);
+  assert.equal(model.resolve(profiles.find(profile => profile.id === "raid"))["entrance-fade-speed"], 1.5);
+  model.write(params, profiles);
+  assert.equal(params.has("raid.entrance-speed"), false);
+  assert.equal(params.get("raid.entrance-fade-speed"), "1.5");
+  assert.deepEqual(model.resolve(model.read(params)[0]), follow);
 });

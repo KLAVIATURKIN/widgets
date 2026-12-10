@@ -21,7 +21,9 @@ Each event has a **Dimming** switch. By default, it adds a black layer at 15% op
 
 Open an event card, then expand **Type → Soft → Entrance**. **Fade** is the original entrance and remains the default. **Wave** expands a softer ring in the glow color and reveals the edge halo as the two meet. Under **Wave**, choose **Origin**: the center, one of the four side midpoints, or one of the four corners. Side and corner waves start just offscreen. This entrance is separate from the moving **Wave** effect.
 
-Both entrances use the same default timing, and **Speed** adjusts it relative to the default (1×). The event's total duration and exit fade are unchanged. Example: `raid.entrance=wave&raid.entrance-origin=top-left&raid.entrance-speed=0.5`.
+**Speed** is independent for each entrance. Fade keeps its original 1× speed, and Wave defaults to 0.27× (about 0.8 seconds with the default event duration). Speed starts at 0.01× in 0.01 increments; the entrance cannot extend past the event's hold and exit time.
+
+For Wave, **Width** defaults to 22% of the shorter side and **Brightness** to 10% of the main glow. These settings affect the ring only, not the dimming boundary or the final glow. Set Brightness to 0% to keep the circular reveal without the ring. Example: `raid.entrance=wave&raid.entrance-origin=top-left&raid.entrance-wave-speed=0.5`.
 
 ## Add motion
 

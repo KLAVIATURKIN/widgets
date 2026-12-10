@@ -83,7 +83,8 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
   const baseStrength = style.brightness / 100, baseColor = rgb(style.color);
   const falloff = glowFalloff(1, 1);
   const waveEntrance = waveDuration && createWaveEntrance(width, height,
-    waveGeometry ?? createWaveGeometry(box.width, box.height, style["entrance-origin"], style.depth), baseStrength);
+    waveGeometry ?? createWaveGeometry(box.width, box.height, style["entrance-origin"], style.depth),
+    baseStrength * style["entrance-wave-brightness"] / 100, style["entrance-wave-width"]);
   const layers = style.effects.map((effect, index) => {
     const custom = Boolean(effect["highlight-color"] && effect["highlight-color"] !== style.color);
     const reach = short * (effect.depth ?? style.depth) / 100;

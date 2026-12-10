@@ -37,8 +37,9 @@ export function waveDimmingMask(geometry, progress) {
   return `radial-gradient(circle at ${x}px ${y}px, ${stops.join(", ")})`;
 }
 
-export function createWaveEntrance(width, height, geometry, strength) {
+export function createWaveEntrance(width, height, geometry, strength, widthPercent) {
   const { x, y, halfWidth } = geometry;
+  const ringHalfWidth = Math.max(1, Math.min(geometry.width, geometry.height) * widthPercent / 200);
   const scaleX = geometry.width / width, scaleY = geometry.height / height;
   const distance = new Float32Array(width * height);
   for (let row = 0, i = 0; row < height; row++) {
@@ -48,14 +49,14 @@ export function createWaveEntrance(width, height, geometry, strength) {
   }
   return progress => {
     const radius = geometry.radius(progress);
-    const ringStrength = strength * 0.225 * smooth(clamp(progress * 7));
+    const ringStrength = strength * smooth(clamp(progress * 7)) * smooth(clamp((1 - progress) * 8));
     return {
       reveal(i) {
         return smooth(clamp((radius + halfWidth - distance[i]) / (2 * halfWidth)));
       },
       crest(i) {
-        const profile = 1 - smooth(clamp(Math.abs(radius - distance[i]) / halfWidth));
-        return ringStrength * profile * profile;
+        const profile = 1 - smooth(clamp(Math.abs(radius - distance[i]) / ringHalfWidth));
+        return ringStrength * profile;
       }
     };
   };
