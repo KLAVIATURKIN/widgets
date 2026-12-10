@@ -289,6 +289,15 @@
             "variable": false,
             "previewTarget": "motion",
             "help": "Travel speed along the perimeter in laps per second."
+          },
+          {
+            "id": "highlight-color",
+            "label": "Highlight color",
+            "type": "color",
+            "default": null,
+            "previewTarget": "motion",
+            "help": "Uses the glow color until you pick a different color or bind a #RRGGBB event value.",
+            "inherit": "color"
           }
         ],
         "sweep": [
@@ -370,6 +379,15 @@
             "variable": false,
             "previewTarget": "motion",
             "help": "Choose which way the highlight travels from the starting point."
+          },
+          {
+            "id": "highlight-color",
+            "label": "Highlight color",
+            "type": "color",
+            "default": null,
+            "previewTarget": "motion",
+            "help": "Uses the glow color until you pick a different color or bind a #RRGGBB event value.",
+            "inherit": "color"
           }
         ]
       }

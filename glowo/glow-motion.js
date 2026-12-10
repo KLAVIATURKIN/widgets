@@ -1,39 +1,10 @@
-import { glowGeometry } from "./glow-field.js";
+import { glowField, glowGeometry } from "./glow-field.js";
+import { CONTOUR_SAMPLES, LIGHT_SPACING, createLightTransfer } from "./contour-light.js";
 
 const TAU = Math.PI * 2;
-const QUARTER = TAU / 4;
-const BINS = 1024;
+const transferCache = new WeakMap();
 const wrap = v => v - Math.floor(v);
 const smooth = v => v * v * (3 - 2 * v);
-
-export function roundedPerimeter(width, height, { center, radius, insetAt }) {
-  const arc = radius * QUARTER;
-  const rollover = radius * 0.65;
-  const blend = rollover * 0.35;
-  return (x, y, inset) => {
-    const fx = Math.min(x, width - x), fy = Math.min(y, height - y);
-    const reach = (inset ?? insetAt(fx, fy)) + rollover - center;
-    // A strict nearest-edge projection jumps across the diagonal once an
-    // inset crosses the arc center. Move the projection arc inward smoothly,
-    // keeping its radius and preserving the original contour near the edge.
-    const extra = reach <= -blend ? 0 : reach >= blend ? reach :
-      (reach + blend) ** 2 / (4 * blend);
-    const tangent = Math.min(center + extra, Math.min(width, height) / 2);
-    const halfTop = width / 2 - tangent, halfSide = height / 2 - tangent;
-    const length = 4 * (halfTop + halfSide + arc);
-    let distance;
-    if (fx < tangent && fy < tangent) {
-      const theta = Math.atan2(tangent - fx, tangent - fy);
-      distance = halfTop + radius * theta;
-    } else if (fx < fy) {
-      distance = halfTop + arc + fy - tangent;
-    } else {
-      distance = width / 2 - fx;
-    }
-    const sign = (x < width / 2) === (y < height / 2) ? -1 : 1;
-    return wrap((y < height / 2 ? 0 : 0.5) + sign * distance / length);
-  };
-}
 
 function lobe(position, head, halfWidth, tailScale = 1) {
   const delta = wrap(position - head + 0.5) - 0.5;
@@ -75,56 +46,68 @@ export function accentAt(effect, position, seconds, still = false) {
 export function createMotionRenderer(canvas, style) {
   const box = canvas.getBoundingClientRect();
   if (!box.width || !box.height || !style.effects.length || style.brightness <= 0) return;
-  const scale = Math.min(1, 640 / Math.max(box.width, box.height), 360 / Math.min(box.width, box.height));
+  const scale = Math.min(1, 512 / Math.max(box.width, box.height), 288 / Math.min(box.width, box.height));
   const width = canvas.width = Math.max(1, Math.round(box.width * scale));
   const height = canvas.height = Math.max(1, Math.round(box.height * scale));
   const context = canvas.getContext("2d", { alpha:true });
   if (!context) return;
 
-  const short = Math.min(width, height);
-  const geometry = glowGeometry(width, height, style.depth);
-  const along = roundedPerimeter(width, height, geometry);
   const frame = context.createImageData(width, height);
+  const key = width + "x" + height + ":" + style.depth;
+  let cache = transferCache.get(canvas);
+  if (cache?.key !== key) {
+    cache = { key, transfer:createLightTransfer(width, height, glowGeometry(width, height, style.depth)) };
+    transferCache.set(canvas, cache);
+  }
+  const transfer = cache.transfer;
   const layers = style.effects.map(effect => {
     const value = Number.parseInt((effect["highlight-color"] ?? style.color).slice(1), 16);
     const channel = shift => Math.round(((value >>> shift) & 255) * 0.62 + 255 * 0.38);
     return {
       effect, rgb:[channel(16), channel(8), channel(0)],
-      reach:short * (effect.depth ?? style.depth) / 100,
-      edge:new Float32Array(BINS + 1), cross:new Uint8Array(width * height)
+      falloff:glowField(width, height, effect.depth ?? style.depth, style.brightness * 0.92),
+      emission:new Float32Array(CONTOUR_SAMPLES), light:new Float32Array(transfer.cells),
+      mask:new Uint8Array(width * height)
     };
   });
-  const points = new Uint32Array(width * height), positions = new Float32Array(width * height);
+
+  const pixels = new Uint32Array(width * height), cells = new Uint32Array(width * height);
+  const xMix = new Float32Array(width), yMix = new Float32Array(height);
+  for (let x = 0; x < width; x++) xMix[x] = wrap((x + 0.5) / LIGHT_SPACING);
+  for (let y = 0; y < height; y++) yMix[y] = wrap((y + 0.5) / LIGHT_SPACING);
   let length = 0;
-  const maxDepth = Math.max(...layers.map(layer => layer.reach));
   for (let y = 0, index = 0; y < height; y++) {
+    const row = Math.floor((y + 0.5) / LIGHT_SPACING) * transfer.columns;
     for (let x = 0; x < width; x++, index++) {
-      const px = x + 0.5, py = y + 0.5;
-      const inset = geometry.insetAt(Math.min(px, width - px), Math.min(py, height - py));
-      if (inset >= maxDepth) continue;
+      let visible = false;
       for (const layer of layers) {
-        const normal = Math.max(0, 1 - inset / layer.reach);
-        layer.cross[length] = Math.round(smooth(normal) * 255);
+        const alpha = Math.round(layer.falloff(x + 0.5, y + 0.5) * 255);
+        layer.mask[length] = alpha;
+        visible ||= alpha > 0;
       }
-      points[length] = index * 4;
-      positions[length++] = along(px, py, inset) * BINS;
+      if (!visible) continue;
+      pixels[length] = index;
+      cells[length++] = row + Math.floor((x + 0.5) / LIGHT_SPACING);
     }
   }
 
   return (seconds, still = false) => {
     for (const layer of layers) {
-      for (let bin = 0; bin < BINS; bin++) {
-        layer.edge[bin] = accentAt(layer.effect, bin / BINS, seconds, still) * style.brightness * 0.0092;
+      for (let bin = 0; bin < CONTOUR_SAMPLES; bin++) {
+        layer.emission[bin] = accentAt(layer.effect, bin / CONTOUR_SAMPLES, seconds, still);
       }
-      layer.edge[BINS] = layer.edge[0];
+      transfer.apply(layer.emission, layer.light);
     }
-    const data = frame.data;
+    const data = frame.data, cols = transfer.columns;
     for (let i = 0; i < length; i++) {
-      const position = positions[i], bin = Math.min(BINS - 1, Math.floor(position));
-      const mix = position - bin, index = points[i];
+      const pixel = pixels[i], cell = cells[i], index = pixel * 4;
+      const x = xMix[pixel % width], y = yMix[Math.floor(pixel / width)];
       let r = 0, g = 0, b = 0, weight = 0, clear = 1;
-      for (const { rgb, edge, cross } of layers) {
-        const alpha = (edge[bin] + (edge[bin + 1] - edge[bin]) * mix) * cross[i] / 255;
+      for (const { rgb, light, mask } of layers) {
+        if (!mask[i]) continue;
+        const top = light[cell] + (light[cell + 1] - light[cell]) * x;
+        const bottom = light[cell + cols] + (light[cell + cols + 1] - light[cell + cols]) * x;
+        const alpha = (top + (bottom - top) * y) * mask[i] / 255;
         if (!alpha) continue;
         r += rgb[0] * alpha;
         g += rgb[1] * alpha;

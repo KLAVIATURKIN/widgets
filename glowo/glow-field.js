@@ -15,7 +15,7 @@ export function glowGeometry(width, height, depth) {
   return { center, radius, insetAt };
 }
 
-function glowField(width, height, depth, brightness) {
+export function glowField(width, height, depth, brightness) {
   const reach = Math.min(width, height) * depth / 100;
   const strength = brightness / 100;
   if (reach <= 0 || strength <= 0) return () => 0;

@@ -311,14 +311,14 @@ test("effect imports clamp numbers, ignore inapplicable settings, and default to
     "follow.glow-type":"unknown", "follow.effect.1.type":"pixel",
     "follow.effect.2.type":"sweep", "follow.effect.2.direction":"invalid",
     "follow.effect.2.depth":"-2", "follow.effect.2.start":"800",
-    "bind.follow.effect.2.highlight-color":"event.args.color",
+    "bind.follow.effect.2.highlight-color":"event.constructor",
     "follow.effect.4.type":"wave", "follow.effect.4.width":"100",
     "follow.effect.4.speed":"not-a-number", "follow.effect.5.type":"sweep"
   }));
   assert.equal(follow.values["glow-type"], "soft");
   assert.deepEqual(follow.effects.map(item => item.type), ["sweep", "wave"]);
-  assert.deepEqual(follow.effects[0].values, { start:359, width:22, depth:1, speed:0.35, direction:"clockwise" });
-  assert.deepEqual(follow.effects[1].values, { start:0, width:45, depth:14, speed:0.4 });
+  assert.deepEqual(follow.effects[0].values, { start:359, width:22, depth:1, speed:0.35, direction:"clockwise", "highlight-color":null });
+  assert.deepEqual(follow.effects[1].values, { start:0, width:45, depth:14, speed:0.4, "highlight-color":null });
   assert.equal(model.getBinding(follow, "effect.1.highlight-color"), undefined);
   while (model.effectList.add(follow.effects)) {}
   assert.equal(follow.effects.length, model.effectList.maxItems);
@@ -348,4 +348,23 @@ test("old effect URLs migrate and only active legacy custom colors are imported"
   assert.equal(params.has("follow.effect.2.custom-color"), false);
   assert.equal(params.has("follow.effect.3.highlight-color"), false);
   assert.equal(params.has("bind.follow.effect.3.color"), false);
+});
+
+test("every motion layer can inherit, override, or bind its highlight color", () => {
+  const params = new URLSearchParams({
+    "follow.color":"#112233", "follow.effect.1.type":"wave", "follow.effect.2.type":"sweep",
+    "follow.effect.3.type":"drift", "follow.effect.3.highlight-color":"#ff6633"
+  });
+  const profiles = model.read(params), follow = profiles[0];
+  const colors = packet => model.resolve(follow, packet).effects.map(layer => layer["highlight-color"]);
+  assert.deepEqual(colors(), [null, null, "#ff6633"]);
+  model.setBinding(follow, "effect.1.highlight-color", { key:"event.args.color" });
+  follow.effects[1].values["highlight-color"] = "#00ff44";
+  assert.deepEqual(colors(model.sample(follow)), ["#7fc8ff", "#00ff44", "#ff6633"]);
+  const invalid = model.protocol.normalize({ type:"widgets.glowo", eventName:"Follow", args:{ color:"blue" } });
+  assert.deepEqual(colors(invalid), [null, "#00ff44", "#ff6633"]);
+  model.write(params, profiles);
+  assert.deepEqual(model.read(params), profiles);
+  model.effectList.changeType(follow.effects, 0, "sweep");
+  assert.deepEqual(colors(model.sample(follow)), ["#7fc8ff", "#00ff44", "#ff6633"]);
 });
