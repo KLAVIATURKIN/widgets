@@ -19,15 +19,15 @@ Each event has a **Dimming** switch. By default, it adds a black layer at 15% op
 
 ## Add motion
 
-Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to layer up to four highlights without moving the base halo.
+Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to send up to four moving swells through the same halo. The underlying contour stays in place.
 
 - **Drift** keeps several highlights moving. Set their count, width, and speed.
 - **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set start, width, depth, and speed.
 - **Sweep** sends one highlight around the perimeter and fades it at the end of one lap. Set start, width, depth, speed, and direction (clockwise by default).
 
-In a corner, each part of a highlight turns around its inner tip as it reaches the bend. The leading edge turns first and the tail follows, so a wide highlight can be on both sides of the corner without splitting.
+Each swell changes the halo’s brightness and depth as it passes. The leading edge rounds a corner first and the tail follows, without a separate spotlight drawn on top.
 
-Each effect inherits the glow color until you set a different **Highlight color** or bind it to an event. Use **Use glow color** to clear the manual override.
+Each effect inherits the glow color until you set or bind a different **Highlight color**. That color blends with the base glow and with other effects where they overlap. Use **Use glow color** to clear the manual override.
 
 The starting point is measured around the perimeter: 0° is top center, 90° right center, 180° bottom center, and 270° left center. Speed is measured in laps per second; a short event can end before a long pass completes. Use **Dynamic** preview to see timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.
 
