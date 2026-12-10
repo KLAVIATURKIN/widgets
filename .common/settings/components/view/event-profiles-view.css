@@ -4,3 +4,4 @@
 .event-profile .profile-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:8px}
 .event-profiles .add-profile{width:100%;margin-top:3px}
 .event-profile .row:has(>.setting-controls>input[type=number]){grid-template-columns:36px minmax(0,1fr) max(40%,110px)}
+.event-profile .setting-controls select{max-width:100%;width:auto}

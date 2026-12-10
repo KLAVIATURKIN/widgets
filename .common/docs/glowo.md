@@ -1,6 +1,6 @@
 # glowo
 
-A transparent OBS Browser Source that fades a stationary, rounded glow in and out along the screen edges. The center stays transparent. Effects are configured per event and there is no build step.
+A transparent OBS Browser Source with a soft, rounded glow and optional moving highlights along the screen edges. The center stays transparent. Effects are configured per event and there is no build step.
 
 ## Set up
 
@@ -10,12 +10,22 @@ A transparent OBS Browser Source that fades a stationary, rounded glow in and ou
 
 Open **Streamer.bot → Preview mode** to control how the settings preview behaves:
 
-- **Static** (default) starts with Follow and keeps the selected glow visible while you edit. Duration and fades are ignored.
+- **Static** (default) starts with Follow and keeps the selected glow visible while you edit. Motion is shown at a fixed point. Duration and fades are ignored.
 - **Dynamic** waits for an enabled event, then uses the OBS fade in, duration, and fade out. Editing a setting does not replay the event.
 
 An enabled event received from Streamer.bot applies to the preview and updates the **Event inspector**. A disabled event can still be inspected but does not play. Click an enabled event by name in the inspector to preview it with sample JSON. This sends nothing to Twitch, OBS or Streamer.bot. Preview mode is not included in the OBS URL.
 
 Each event has a **Dimming** switch. By default, it adds a black layer at 15% opacity behind the glow. Use the pencil on **Dimming** to set its opacity and color. The layer fades in and out with the glow in Dynamic preview and in OBS. Only changed values are stored in the URL (for example, `raid.dimming=false&raid.dimming-opacity=25`).
+
+## Add motion
+
+Open an event card, then expand **Glow type**. **Soft glow** is the base look, and **Color** still controls the entire halo. Use **Add effect** to layer up to four highlights without moving the base halo.
+
+- **Drift** keeps several highlights moving. Set their count, width, and speed. They use the base hue unless **Custom color** is enabled.
+- **Ripple** sends two waves from the same start in opposite directions and fades them as they meet. Set start, width, depth, and speed.
+- **Sweep** sends one highlight around the perimeter and fades it at the end of one lap. Set start, width, depth, speed, and direction (clockwise by default).
+
+The starting point is measured around the perimeter: 0° is top center, 90° right center, 180° bottom center, and 270° left center. Speed is measured in laps per second; a short event can end before a long pass completes. Use **Dynamic** preview to see timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.
 
 ## Use events
 
@@ -40,6 +50,6 @@ public class CPHInline
 }
 ```
 
-Open an event card, then right-click **Color** or **Dimming color** and select a hexadecimal value in the packet (for the example above, `args.color`). The two fields can bind to different values. The binding menu shows the same packet as the Event inspector. Use a matching event or test button to inspect the fields that event provides. The binding only accepts `#RRGGBB`; the color you set in the card is the fallback for missing or invalid values. Custom cards, their settings, and bindings are saved as separate URL parameters, for example `raid.color=%23ffd28c&raid.depth=18&bind.raid.color=event.args.color&custom-1.name=Golden+Reward`. The widget reads these parameters and resolves bindings itself. Unchanged values and captured payloads are not included. Older URLs with an `eventProfiles` parameter still work and are rewritten in the readable format when copied from settings.
+Open an event card, then right-click **Color**, **Dimming color**, or the **Highlight color** inside a Drift effect and select a hexadecimal value in the packet (for the example above, `args.color`). Each color can bind to a different value. The binding menu shows the same packet as the Event inspector. Use a matching event or test button to inspect the fields that event provides. The binding only accepts `#RRGGBB`; the color you set in the card is the fallback for missing or invalid values. Custom cards, their settings, and bindings are saved as separate URL parameters, for example `raid.color=%23ffd28c&raid.depth=18&bind.raid.color=event.args.color&custom-1.name=Golden+Reward`. The widget reads these parameters and resolves bindings itself. Unchanged values and captured payloads are not included. Older URLs with an `eventProfiles` parameter still work and are rewritten in the readable format when copied from settings.
 
 For an offline check, run `python -m http.server 7474 --bind 127.0.0.1` from the repository root and open `http://127.0.0.1:7474/glowo/settings/index.html`.

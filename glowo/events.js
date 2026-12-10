@@ -1,3 +1,5 @@
+import { createEffectList } from "./effect-list.js";
+
 const { canBindColor, flatten, literal, resolve, validKey } =
   await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
 
@@ -11,7 +13,8 @@ const validName = name => typeof name === "string" && name.length <= MAX_NAME &&
   name.trim().length > 0 && !/[\u0000-\u001f\u007f]/.test(name);
 
 export function createEventProfiles(schema) {
-  const { actionType, builtIn, fields, sampleArgs } = schema.eventProfiles;
+  const { actionType, builtIn, fields, sampleArgs, effectList:effectSchema } = schema.eventProfiles;
+  const effectList = createEffectList(effectSchema, { flatten, literal, resolve, validKey, canBindColor }, schema);
   const byId = new Map(builtIn.map(profile => [profile.id, profile]));
   const byNative = new Map(builtIn.map(profile => [profile.native, profile.id]));
   const valueFields = flatten([{ fields }]);
@@ -23,14 +26,15 @@ export function createEventProfiles(schema) {
   }));
   const builtInValues = spec => ({ ...defaults, color:spec.color ?? defaults.color });
 
-  function make(spec, { id, name, enabled, values, bindings } = {}) {
+  function make(spec, { id, name, enabled, values, bindings, effects = [] } = {}) {
     return {
       id:spec?.id ?? id,
       name:spec?.label ?? name,
       builtIn:Boolean(spec),
       enabled:typeof enabled === "boolean" ? enabled : true,
       values:fromValues(spec && builtInValues(spec), values),
-      bindings:bindings ?? Object.create(null)
+      bindings:bindings ?? Object.create(null),
+      effects
     };
   }
   function nameAvailable(name, profiles, except) {
@@ -72,7 +76,7 @@ export function createEventProfiles(schema) {
         id,
         name:params.get(id + ".name") ?? saved?.name,
         enabled:enabled === "false" ? false : enabled === "true" ? true : saved?.enabled,
-        values, bindings
+        values, bindings, effects:effectList.read(params, id + ".")
       };
     }
 
@@ -87,6 +91,8 @@ export function createEventProfiles(schema) {
 
   function write(params, profiles) {
     const owned = key => {
+      const effect = /^(?:bind\.)?([a-z0-9-]+)\.effect\.[1-9]\d*\.[a-z-]+$/.exec(key);
+      if (effect) return byId.has(effect[1]) || CUSTOM_ID.test(effect[1]);
       const match = /^(bind\.)?([a-z0-9-]+)\.([a-z0-9-]+)$/.exec(key);
       if (!match) return false;
       const [, binding, id, prop] = match;
@@ -106,6 +112,7 @@ export function createEventProfiles(schema) {
         const value = profile.values[field.id];
         if (value !== baseline[field.id]) params.set(prefix + field.id, String(value));
       }
+      effectList.write(params, prefix, profile.effects);
       for (const field of colorKeys) {
         const binding = profile.bindings[field];
         if (binding) params.set("bind." + prefix + field, binding.key);
@@ -131,7 +138,9 @@ export function createEventProfiles(schema) {
       (profile.builtIn && normalized(profile.id) === name));
   }
   function resolveProfile(profile, packet) {
-    return resolve(valueFields, schema, profile, packet);
+    const style = resolve(valueFields, schema, profile, packet);
+    style.effects = effectList.resolve(profile.effects, packet);
+    return style;
   }
   const actionPacket = (eventName, args, source) => ({
     type:actionType, source, eventName, data:{ type:actionType, eventName, args }
@@ -155,13 +164,13 @@ export function createEventProfiles(schema) {
     return actionPacket(profile.name, { ...sampleArgs }, "Sample · Action");
   }
   function getBinding(profile, field) {
-    return profile.bindings[field];
+    return colorKeys.has(field) ? profile.bindings[field] : effectList.getBinding(profile, field);
   }
   function setBinding(profile, field, binding) {
-    if (!colorKeys.has(field)) return;
+    if (!colorKeys.has(field)) return effectList.setBinding(profile, field, binding);
     if (validKey(binding?.key)) profile.bindings[field] = { key:binding.key };
     else delete profile.bindings[field];
   }
-  return { fields, read, write, add, match, resolve:resolveProfile, sample, protocol, nameAvailable, getBinding, setBinding,
+  return { fields, effectList, read, write, add, match, resolve:resolveProfile, sample, protocol, nameAvailable, getBinding, setBinding,
     maxCustom:MAX_CUSTOM, maxName:MAX_NAME };
 }

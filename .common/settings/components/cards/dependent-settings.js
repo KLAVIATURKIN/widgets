@@ -1,6 +1,6 @@
 import { button, el } from "../dom.js";
 
-export function createDependentSettings(field, { card, row, controls, expanded, getValue, renderField }) {
+export function createDependentSettings(field, { card, row, controls, expanded, getValue, renderField, renderExtra }) {
   if (!field.children) return;
   const body = el("div", { className:"fine-tune", id:"children-" + field.id });
   const pencil = button("✎", toggle, { className:"iconBtn", title:"Fine-tune " + field.label, ariaLabel:"Fine-tune " + field.label });
@@ -28,6 +28,8 @@ export function createDependentSettings(field, { card, row, controls, expanded, 
   const group = el("div", { className:"fine-tune-body" });
   group.append(...field.children.fields.map(renderField));
   body.append(group);
+  const extra = renderExtra?.(field);
+  if (extra) body.append(extra);
   card.append(body);
   refresh();
   return { refresh };

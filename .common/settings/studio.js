@@ -145,7 +145,7 @@ try {
         inspectPacket(displayedPacket);
       }
     },
-    highlight, openPicker:eventView.open, tell:sidebar.tell
+    highlight, openPicker:eventView.open, closePicker:eventView.close, tell:sidebar.tell
   });
   const render = sidebar.configure({
     groups, renderField:cards.renderField, beforeRender:eventView.close, highlight, renderExtra:profilesView?.render,

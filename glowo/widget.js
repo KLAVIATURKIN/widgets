@@ -1,7 +1,9 @@
 import { createEventProfiles } from "./events.js";
 import { paintGlow } from "./glow-field.js";
+import { createMotionRenderer } from "./glow-motion.js";
 
 const canvas = document.querySelector("#glow");
+const motionCanvas = document.querySelector("#motion");
 const layer = document.querySelector("#effect");
 const dimming = document.querySelector("#dimming");
 const preview = new URLSearchParams(location.search).get("preview") === "1" && parent !== window;
@@ -16,6 +18,38 @@ try {
   const params = new URLSearchParams(location.search);
   let profiles = model.read(params), current, effect, previousStyle;
   let stopConnection, previewMode, shownProfile, highlight;
+  let motion, motionStyle, animationFrame, startedAt, stillFrame, lastFrame;
+
+  function stopMotion() {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = undefined;
+    motionCanvas.hidden = true;
+  }
+  function drawMotion(now) {
+    if (!motion || (!stillFrame && now - startedAt >= current.duration * 1000)) {
+      stopMotion();
+      return;
+    }
+    if (now - lastFrame >= 1000 / 30 - 2 || stillFrame) {
+      motion(Math.max(0, now - startedAt) / 1000, stillFrame);
+      lastFrame = now;
+    }
+    if (!stillFrame) animationFrame = requestAnimationFrame(drawMotion);
+  }
+  function refreshMotion(force = false) {
+    const key = JSON.stringify([current.color, current.depth, current.brightness, current.effects]);
+    if (key !== motionStyle || force) {
+      motionCanvas.hidden = false;
+      motion = createMotionRenderer(motionCanvas, current);
+      motionStyle = key;
+    }
+    if (!force) startedAt = performance.now();
+    if (motion) {
+      motionCanvas.hidden = false;
+      lastFrame = -Infinity;
+      drawMotion(performance.now());
+    } else stopMotion();
+  }
 
   function draw(style, force = false) {
     if (!force && previousStyle?.color === style.color && previousStyle.depth === style.depth && previousStyle.brightness === style.brightness) return;
@@ -26,13 +60,17 @@ try {
     layer.dataset.highlight = highlight?.profileId === shownProfile ? highlight?.target ?? "" : "";
   }
   function show(profile, packet, still = false) {
+    stopMotion();
     current = model.resolve(profile, packet);
+    stillFrame = still;
+    layer.dataset.glowing = String(current.brightness > 0);
     shownProfile = profile.id;
     dimming.hidden = !current.dimming || current["dimming-opacity"] === 0;
     dimming.style.backgroundColor = current["dimming-color"];
     dimming.style.opacity = current["dimming-opacity"] / 100;
     updateHighlight();
     draw(current);
+    refreshMotion();
     if (still) { layer.style.opacity = "1"; return; }
     const startOpacity = Number(getComputedStyle(layer).opacity);
     effect?.cancel();
@@ -46,7 +84,13 @@ try {
     ], { duration });
   }
 
-  addEventListener("resize", () => { if (current) draw(current, true); });
+  addEventListener("resize", () => {
+    if (!current) return;
+    draw(current, true);
+    if (motionCanvas.hidden) { motionStyle = undefined; return; }
+    cancelAnimationFrame(animationFrame);
+    refreshMotion(true);
+  });
   if (preview) {
     show(profiles[0], undefined, true);
     addEventListener("message", event => {
@@ -60,6 +104,7 @@ try {
       const { mode, trigger, query, profileId, packet } = event.data;
       if (mode !== previewMode) {
         effect?.cancel();
+        stopMotion();
         layer.style.opacity = "";
         previewMode = mode;
       }
@@ -82,6 +127,7 @@ try {
       });
     }
     addEventListener("pagehide", () => {
+      stopMotion();
       stopConnection?.();
       stopConnection = undefined;
     });

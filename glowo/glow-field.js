@@ -1,25 +1,28 @@
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const smooth = value => value * value * (3 - 2 * value);
 
+export function glowGeometry(width, height, depth) {
+  const reach = Math.min(width, height) * depth / 100;
+  // Offset the same rounded contour inward to cover the four frame corners.
+  const contourInset = reach * 0.55, radius = reach * 0.48;
+  const center = contourInset + radius;
+  function insetAt(x, y) {
+    const qx = center - x, qy = center - y;
+    const distance = Math.min(Math.max(qx, qy), 0)
+      + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - radius;
+    return Math.max(0, contourInset - distance);
+  }
+  return { center, radius, insetAt };
+}
+
 function glowField(width, height, depth, brightness) {
-  const short = Math.min(width, height);
-  const reach = short * depth / 100;
+  const reach = Math.min(width, height) * depth / 100;
   const strength = brightness / 100;
   if (reach <= 0 || strength <= 0) return () => 0;
 
-  // Measure every part of the falloff normal to the same rounded contour.
-  // Offset it inward so the brightest part reaches all four frame corners.
-  const contourInset = reach * 0.55;
-  const radius = reach * 0.48;
-  const center = contourInset + radius;
-
+  const { insetAt } = glowGeometry(width, height, depth);
   return (x, y) => {
-    const dx = Math.min(x, width - x);
-    const dy = Math.min(y, height - y);
-    const qx = center - dx, qy = center - dy;
-    const distance = Math.min(Math.max(qx, qy), 0)
-      + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - radius;
-    const inset = Math.max(0, contourInset - distance);
+    const inset = insetAt(Math.min(x, width - x), Math.min(y, height - y));
 
     if (inset >= reach) return 0;
     const core = smooth(clamp(1 - inset / (reach * 0.52), 0, 1));

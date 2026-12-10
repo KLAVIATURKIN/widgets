@@ -1,13 +1,20 @@
-import { flatten, literal } from "../../config.js";
+import { literal } from "../../config.js";
 import { button, el } from "../dom.js";
 import { createBooleanInput } from "../inputs/boolean-input.js";
 import { createFieldRenderer } from "../cards/setting-card.js";
+import { createFieldList } from "../cards/field-list.js";
 import { createSettingHelp } from "../cards/setting-help.js";
 
-export function createEventProfilesView({ model, getProfiles, onChange, onRemove, onRename, highlight, openPicker, tell }) {
+export function createEventProfilesView({ model, getProfiles, onChange, onRemove, onRename, highlight, openPicker, closePicker, tell }) {
   const element = el("section", { className:"event-profiles" });
   element.setAttribute("aria-label", "Event effects");
-  const expanded = new Set();
+  const expanded = new Set(), expandedFields = new Set();
+
+  function rerender(focus) {
+    closePicker();
+    render();
+    (document.getElementById("field-" + focus) ?? document.getElementById(focus))?.focus();
+  }
 
   function renderProfile(profile) {
     const card = el("div", { className:"setting event-profile" });
@@ -73,33 +80,51 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
     card.append(row, details);
 
     const fine = el("div", { className:"fine-tune-body" });
-    const forProfile = field => ({
-      ...field, id:"event-" + profile.id + "-" + field.id, valueKey:field.id, profileId:profile.id,
-      ...(field.children && { children:{ ...field.children, fields:field.children.fields.map(forProfile) } })
-    });
-    const fields = model.fields.map(forProfile);
-    const byId = new Map(flatten([{ fields }]).map(field => [field.id, field.valueKey]));
+    const list = model.effectList, byId = new Map();
+    const scopeField = (field, keyFor = key => key, item) => {
+      const key = keyFor(field.id);
+      const scoped = {
+        ...field, id:"event-" + profile.id + "-" + key.replaceAll(".", "-"), valueKey:key, profileId:profile.id,
+        ...(item && { valueStore:item.values, sourceKey:field.id }),
+        ...(field.children && { children:{ ...field.children, fields:field.children.fields.map(child => scopeField(child, keyFor, item)) } })
+      };
+      byId.set(scoped.id, scoped);
+      return scoped;
+    };
+    const getValue = id => {
+      const field = byId.get(id);
+      return field.currentValue ? field.currentValue() : (field.valueStore ?? profile.values)[field.sourceKey ?? field.valueKey];
+    };
     const renderer = createFieldRenderer({
-      getValue:id => profile.values[byId.get(id)],
-      getBinding:id => model.getBinding(profile, byId.get(id)),
+      getValue,
+      getBinding:id => model.getBinding(profile, byId.get(id).valueKey),
       changeValue(field, value, refresh) {
-        profile.values[field.valueKey] = literal(field, value);
+        if (field.updateValue) { field.updateValue(value); return; }
+        (field.valueStore ?? profile.values)[field.sourceKey ?? field.valueKey] = literal(field, value);
         refresh();
         onChange();
       },
       removeBinding(id) {
-        model.setBinding(profile, byId.get(id), undefined);
+        model.setBinding(profile, byId.get(id).valueKey, undefined);
         onChange();
-        render();
+        rerender(id);
       },
       highlight(target) { highlight(target, profile.id); },
+      renderExtra(field) {
+        if (!list || field.valueKey !== list.parentField) return;
+        return createFieldList({ list, profile, expanded:expandedFields, renderer, rerender, onChange,
+          scopeField
+        });
+      },
+      expanded:expandedFields,
       openPicker
     });
-    fine.append(...fields.map(renderer.renderField));
+    fine.append(...model.fields.map(field => renderer.renderField(scopeField(field))));
     details.append(fine);
     if (!profile.builtIn) {
       const remove = button("Remove event", () => {
         expanded.delete(profile.id);
+        for (const id of expandedFields) if (id.startsWith("event-" + profile.id + "-")) expandedFields.delete(id);
         onRemove(profile);
         onChange();
         render();
@@ -127,5 +152,5 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
     return element;
   }
 
-  return { render, clearExpanded:() => expanded.clear() };
+  return { render, clearExpanded() { expanded.clear(); expandedFields.clear(); } };
 }

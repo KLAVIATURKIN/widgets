@@ -38,11 +38,31 @@
     ],
     "fields": [
       {
-        "id": "color",
-        "label": "Color",
-        "type": "color",
-        "default": "#78d7ff",
-        "help": "Set a fallback color or bind a #RRGGBB value from the event."
+        "id": "glow-type",
+        "label": "Glow type",
+        "type": "select",
+        "default": "soft-glow",
+        "options": [
+          {
+            "value": "soft-glow",
+            "label": "Soft glow"
+          }
+        ],
+        "variable": false,
+        "previewTarget": "glow",
+        "help": "Choose the base glow and fine-tune its color and motion.",
+        "children": {
+          "fields": [
+            {
+              "id": "color",
+              "label": "Color",
+              "type": "color",
+              "default": "#78d7ff",
+              "help": "Set a fallback color or bind a #RRGGBB value from the event.",
+              "previewTarget": "glow"
+            }
+          ]
+        }
       },
       {
         "id": "duration",
@@ -125,6 +145,246 @@
     ],
     "sampleArgs": {
       "color": "#7fc8ff"
+    },
+    "effectList": {
+      "parentField": "glow-type",
+      "maxItems": 4,
+      "selector": {
+        "id": "type",
+        "label": "Effect",
+        "type": "select",
+        "default": "sweep",
+        "options": [
+          {
+            "value": "drift",
+            "label": "Drift"
+          },
+          {
+            "value": "ripple",
+            "label": "Ripple"
+          },
+          {
+            "value": "sweep",
+            "label": "Sweep"
+          }
+        ],
+        "variable": false,
+        "previewTarget": "motion",
+        "help": "Choose how this highlight moves along the edge."
+      },
+      "variants": {
+        "drift": [
+          {
+            "id": "count",
+            "label": "Highlights",
+            "type": "input-field",
+            "format": "number",
+            "default": 3,
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "slider": true,
+            "unit": "",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Number of highlights drifting along the edge."
+          },
+          {
+            "id": "width",
+            "label": "Width",
+            "type": "input-field",
+            "format": "number",
+            "default": 16,
+            "min": 2,
+            "max": 45,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Width of each highlight as a percentage of the perimeter."
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "type": "input-field",
+            "format": "number",
+            "default": 0.15,
+            "min": 0.1,
+            "max": 2,
+            "step": 0.05,
+            "slider": true,
+            "unit": "laps/s",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Travel speed along the perimeter in laps per second."
+          },
+          {
+            "id": "custom-color",
+            "label": "Custom color",
+            "type": "checkbox",
+            "default": false,
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Use a separate color instead of the base glow color.",
+            "children": {
+              "fields": [
+                {
+                  "id": "color",
+                  "label": "Highlight color",
+                  "type": "color",
+                  "default": "#ffffff",
+                  "previewTarget": "motion",
+                  "help": "Pick a highlight color or bind a #RRGGBB value from the event."
+                }
+              ]
+            }
+          }
+        ],
+        "ripple": [
+          {
+            "id": "start",
+            "label": "Start",
+            "type": "input-field",
+            "format": "number",
+            "default": 0,
+            "min": 0,
+            "max": 359,
+            "step": 1,
+            "slider": true,
+            "unit": "°",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Position around the perimeter: 0° at the top center, increasing clockwise."
+          },
+          {
+            "id": "width",
+            "label": "Width",
+            "type": "input-field",
+            "format": "number",
+            "default": 12,
+            "min": 2,
+            "max": 45,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Width of each highlight as a percentage of the perimeter."
+          },
+          {
+            "id": "depth",
+            "label": "Depth",
+            "type": "input-field",
+            "format": "number",
+            "default": 14,
+            "min": 1,
+            "max": 35,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Distance the highlight reaches inward, as a percentage of the shorter side."
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "type": "input-field",
+            "format": "number",
+            "default": 0.4,
+            "min": 0.1,
+            "max": 2,
+            "step": 0.05,
+            "slider": true,
+            "unit": "laps/s",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Travel speed along the perimeter in laps per second."
+          }
+        ],
+        "sweep": [
+          {
+            "id": "start",
+            "label": "Start",
+            "type": "input-field",
+            "format": "number",
+            "default": 0,
+            "min": 0,
+            "max": 359,
+            "step": 1,
+            "slider": true,
+            "unit": "°",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Position around the perimeter: 0° at the top center, increasing clockwise."
+          },
+          {
+            "id": "width",
+            "label": "Width",
+            "type": "input-field",
+            "format": "number",
+            "default": 22,
+            "min": 2,
+            "max": 45,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Width of each highlight as a percentage of the perimeter."
+          },
+          {
+            "id": "depth",
+            "label": "Depth",
+            "type": "input-field",
+            "format": "number",
+            "default": 16,
+            "min": 1,
+            "max": 35,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Distance the highlight reaches inward, as a percentage of the shorter side."
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "type": "input-field",
+            "format": "number",
+            "default": 0.35,
+            "min": 0.1,
+            "max": 2,
+            "step": 0.05,
+            "slider": true,
+            "unit": "laps/s",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Travel speed along the perimeter in laps per second."
+          },
+          {
+            "id": "direction",
+            "label": "Direction",
+            "type": "select",
+            "default": "clockwise",
+            "options": [
+              {
+                "value": "clockwise",
+                "label": "Clockwise"
+              },
+              {
+                "value": "counterclockwise",
+                "label": "Counterclockwise"
+              }
+            ],
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Choose which way the highlight travels from the starting point."
+          }
+        ]
+      }
     }
   }
 }

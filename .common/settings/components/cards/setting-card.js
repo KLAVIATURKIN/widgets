@@ -11,10 +11,9 @@ function bindingText(binding) {
   return key + (typeof binding.equals === "boolean" ? " = " + binding.equals : "");
 }
 
-export function createFieldRenderer({ getValue, getBinding, changeValue, commitConnection, removeBinding, highlight, openPicker }) {
-  const expanded = new Set();
+export function createFieldRenderer({ getValue, getBinding, changeValue, commitConnection, removeBinding, highlight, openPicker, expanded = new Set(), renderExtra }) {
 
-  function renderField(field) {
+  function renderField(field, extraControl) {
     const card = el("div", { className:"setting" });
     card.dataset.field = field.id;
     const row = el("div", { className:"row" });
@@ -66,7 +65,8 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
       }
     }
 
-    dependents = createDependentSettings(field, { card, row, controls, expanded, getValue:value, renderField });
+    dependents = createDependentSettings(field, { card, row, controls, expanded, getValue:value, renderField, renderExtra });
+    if (extraControl) controls.append(extraControl);
     return card;
   }
   return { renderField, clearExpanded: () => expanded.clear() };
