@@ -76,7 +76,7 @@ test("profile names, active switches, values and bindings survive URL round trip
   assert.equal(model.nameAvailable("  ", profiles, custom.id), false);
   custom.name = "Golden Reward";
   custom.values.color = "#aa7744";
-  custom.bindColor = "event.args.color";
+  model.setBinding(custom, "color", { key:"event.args.color" });
   const params = new URLSearchParams("host=127.0.0.2");
   model.write(params, profiles);
   assert.equal(params.get("host"), "127.0.0.2");
@@ -121,7 +121,7 @@ test("flat imports respect explicit precedence, limits, and safe paths", () => {
   assert.equal(result[3].enabled, true);
   assert.equal(result[3].values.depth, 35);
   assert.equal(result[3].values.color, "#69a3ff");
-  assert.equal(result[3].bindColor, undefined);
+  assert.equal(model.getBinding(result[3], "color"), undefined);
   assert.equal(result[4].values.duration, 0.5);
   assert.equal(result[4].name, "Golden Reward");
 });
@@ -140,7 +140,7 @@ test("invalid imported profiles are skipped and unsafe bindings and settings fal
   assert.equal(profiles[0].values.brightness, 100);
   assert.equal(profiles[0].values.duration, 3);
   assert.equal(profiles[0].values.color, "#63e6b9");
-  assert.equal(profiles[0].bindColor, undefined);
+  assert.equal(model.getBinding(profiles[0], "color"), undefined);
   assert.equal(profiles.at(-1).name, "My Event");
   assert.equal(profiles.at(-1).enabled, false);
   assert.equal(model.read(new URLSearchParams("eventProfiles=bad")).length, 4);
@@ -163,17 +163,47 @@ test("native and Action formats route to their profiles and honor source mode", 
   assert.equal(model.protocol.normalize({ ...action, type:"widgets.demo" }, "both"), null);
 });
 
-test("color bindings accept only opt-in hex values and retain fallback", () => {
-  assert.equal(bindingAllowed({ type:"color" }, "#aaccee"), false);
+test("color bindings accept hex by default and retain fallback", () => {
+  assert.equal(bindingAllowed({ type:"color" }, "#aaccee"), true);
+  assert.equal(bindingAllowed({ type:"color", variable:false }, "#aaccee"), false);
   assert.equal(bindingAllowed({ type:"color", variable:true }, "#aaccee"), true);
   assert.equal(bindingAllowed({ type:"color", variable:true }, "pink"), false);
   const profiles = model.read(new URLSearchParams());
   const profile = profiles[0];
-  profile.bindColor = "event.args.color";
+  model.setBinding(profile, "color", { key:"event.args.color" });
   const packet = color => model.protocol.normalize({ type:"widgets.glowo", eventName:"Follow", args:{ color } });
   assert.equal(model.resolve(profile, packet("#A1B2C3")).color, "#a1b2c3");
   assert.equal(model.resolve(profile, packet("red")).color, profile.values.color);
   assert.equal(model.resolve(profile, undefined).color, profile.values.color);
+});
+
+test("glow and dimming bindings round-trip and fall back independently", () => {
+  const params = new URLSearchParams("raid.color=%23aabbcc&raid.dimming-color=%23112233");
+  const profiles = model.read(params), raid = profiles.find(profile => profile.id === "raid");
+  model.setBinding(raid, "color", { key:"event.args.glowColor" });
+  model.setBinding(raid, "dimming-color", { key:"event.args.shade" });
+  model.setBinding(raid, "depth", { key:"event.args.depth" });
+  model.write(params, profiles);
+  assert.equal(params.get("bind.raid.color"), "event.args.glowColor");
+  assert.equal(params.get("bind.raid.dimming-color"), "event.args.shade");
+  assert.equal(params.has("bind.raid.depth"), false);
+  assert.deepEqual(model.read(params), profiles);
+
+  const first = model.protocol.normalize({
+    type:"widgets.glowo", eventName:"Raid", args:{ glowColor:"#FFEEDD", shade:"red" }
+  });
+  const second = model.protocol.normalize({
+    type:"widgets.glowo", eventName:"Raid", args:{ shade:"#33DD77" }
+  });
+  assert.equal(model.resolve(raid, first).color, "#ffeedd");
+  assert.equal(model.resolve(raid, first)["dimming-color"], "#112233");
+  assert.equal(model.resolve(raid, second).color, "#aabbcc");
+  assert.equal(model.resolve(raid, second)["dimming-color"], "#33dd77");
+
+  model.setBinding(raid, "dimming-color", undefined);
+  model.write(params, profiles);
+  assert.equal(params.has("bind.raid.dimming-color"), false);
+  assert.equal(params.get("bind.raid.color"), "event.args.glowColor");
 });
 
 test("glowo WebSocket subscribes to its four events and not the demo protocol", () => {

@@ -1,3 +1,4 @@
+import { canBindColor } from "../../config.js";
 import { byId, button, el } from "../dom.js";
 import { createInput } from "../inputs/index.js";
 import { createDependentSettings } from "./dependent-settings.js";
@@ -47,7 +48,7 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
       event.preventDefault();
       open();
     });
-    const colorBinding = field.type === "color" && field.variable === true;
+    const colorBinding = canBindColor(field);
     const supported = field.variable !== false && (field.type === "checkbox" || field.type === "input-field" || colorBinding);
     if (supported) {
       controls.append(button("{}", open, { className:"iconBtn", title:"Event parameters", ariaLabel:"Event parameters for " + field.label }));
@@ -65,7 +66,7 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
       }
     }
 
-    dependents = createDependentSettings(field, { card, controls, expanded, getValue:value, renderField });
+    dependents = createDependentSettings(field, { card, row, controls, expanded, getValue:value, renderField });
     return card;
   }
   return { renderField, clearExpanded: () => expanded.clear() };

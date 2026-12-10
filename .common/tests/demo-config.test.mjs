@@ -126,3 +126,17 @@ test("each widget shares the same WebSocket endpoint defaults and validates impo
   assert.equal(encode(fields,edited,base).searchParams.get("host"),"192.168.1.25");
   assert.deepEqual(decode(fields,encode(fields,edited,base).searchParams),edited);
 });
+
+
+test("the demo can bind any color card without an explicit opt-in", () => {
+  const params = new URLSearchParams({
+    accent:"#112233", "bind.accent":"{event.args.accent}", "bind.messageColor":"{event.args.text}"
+  });
+  const state = decode(fields, params);
+  const event = normalizePacket({ type:"widgets.demo", args:{ accent:"#AABBCC", text:"blue" } });
+  assert.equal(resolve(fields, schema, state, event).accent, "#aabbcc");
+  assert.equal(resolve(fields, schema, state, event).messageColor, "#f3f5ef");
+  assert.equal(resolve(fields, schema, state, samples.native).accent, "#112233");
+  const url = encode(fields, state, "http://127.0.0.1/demo/");
+  assert.equal(url.searchParams.get("bind.accent"), "{event.args.accent}");
+});

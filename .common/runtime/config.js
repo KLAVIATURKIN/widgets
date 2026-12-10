@@ -36,13 +36,13 @@ export function validKey(key) {
   return typeof key === "string" && key.length <= 240 && safePath.test(key) && !key.split(".").some(part => safeParts.has(part));
 }
 
-const bindsColor = f => f.type === "color" && f.variable === true;
+export const canBindColor = field => field.type === "color" && field.variable !== false;
 const hexColor = value => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 const bindable = f => f.variable !== false && (f.type === "checkbox" ||
-  (f.type === "input-field" && f.format === "number") || bindsColor(f));
+  (f.type === "input-field" && f.format === "number") || canBindColor(f));
 export function bindingAllowed(f, value) {
   if (f.variable === false) return false;
-  if (bindsColor(f)) return hexColor(value);
+  if (canBindColor(f)) return hexColor(value);
   return f.type === "input-field" && f.format === "text" ? scalar(value) :
     f.type === "checkbox" ? scalar(value) :
     f.type === "input-field" && f.format === "number" ? typeof value === "number" : false;

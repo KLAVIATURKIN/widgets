@@ -1,6 +1,6 @@
 import { button, el } from "../dom.js";
 
-export function createDependentSettings(field, { card, controls, expanded, getValue, renderField }) {
+export function createDependentSettings(field, { card, row, controls, expanded, getValue, renderField }) {
   if (!field.children) return;
   const body = el("div", { className:"fine-tune", id:"children-" + field.id });
   const pencil = button("✎", toggle, { className:"iconBtn", title:"Fine-tune " + field.label, ariaLabel:"Fine-tune " + field.label });
@@ -19,9 +19,9 @@ export function createDependentSettings(field, { card, controls, expanded, getVa
   }
 
   controls.append(pencil);
-  card.addEventListener("click", event => {
-    if (pencil.disabled || event.target.closest(".setting") !== card ||
-        event.target.closest(".setting-controls, .info-dot, .tooltip, .binding, .fine-tune, a, button, input, select, textarea")) return;
+  row.addEventListener("click", event => {
+    if (pencil.disabled ||
+        event.target.closest(".setting-controls, .setting-help, .binding, a, button, input, select, textarea")) return;
     if (event.target.closest("label")) event.preventDefault();
     toggle();
   });

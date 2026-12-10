@@ -42,7 +42,6 @@
         "label": "Color",
         "type": "color",
         "default": "#78d7ff",
-        "variable": true,
         "help": "Set a fallback color or bind a #RRGGBB value from the event."
       },
       {
@@ -117,9 +116,8 @@
               "label": "Dimming color",
               "type": "color",
               "default": "#000000",
-              "variable": false,
               "previewTarget": "dimming",
-              "help": "Set the color of the dimming layer behind the glow."
+              "help": "Set a fallback color for the dimming layer or bind a #RRGGBB value from the event."
             }
           ]
         }

@@ -1,11 +1,10 @@
-const { bindingAllowed, flatten, getVariable, literal, validKey } =
+const { canBindColor, flatten, literal, resolve, validKey } =
   await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
 
 const PARAM = "eventProfiles";
 const MAX_CUSTOM = 16;
 const MAX_NAME = 64;
 const CUSTOM_ID = /^custom-[1-9]\d{0,3}$/;
-const colorField = { type:"color", variable:true };
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const normalized = name => name.trim().toLowerCase();
 const validName = name => typeof name === "string" && name.length <= MAX_NAME &&
@@ -16,6 +15,7 @@ export function createEventProfiles(schema) {
   const byId = new Map(builtIn.map(profile => [profile.id, profile]));
   const byNative = new Map(builtIn.map(profile => [profile.native, profile.id]));
   const valueFields = flatten([{ fields }]);
+  const colorKeys = new Set(valueFields.filter(canBindColor).map(field => field.id));
   const defaults = Object.fromEntries(valueFields.map(field => [field.id, field.default]));
   const fromValues = (template, values) => Object.fromEntries(valueFields.map(field => {
     const fallback = template?.[field.id] ?? defaults[field.id];
@@ -23,14 +23,14 @@ export function createEventProfiles(schema) {
   }));
   const builtInValues = spec => ({ ...defaults, color:spec.color ?? defaults.color });
 
-  function make(spec, { id, name, enabled, values, bindColor } = {}) {
+  function make(spec, { id, name, enabled, values, bindings } = {}) {
     return {
       id:spec?.id ?? id,
       name:spec?.label ?? name,
       builtIn:Boolean(spec),
       enabled:typeof enabled === "boolean" ? enabled : true,
       values:fromValues(spec && builtInValues(spec), values),
-      ...(validKey(bindColor) ? { bindColor } : {})
+      bindings:bindings ?? Object.create(null)
     };
   }
   function nameAvailable(name, profiles, except) {
@@ -63,13 +63,16 @@ export function createEventProfiles(schema) {
         const value = params.get(id + "." + field.id);
         if (value !== null) values[field.id] = value;
       }
-      const enabled = params.get(id + ".enabled");
+      const enabled = params.get(id + ".enabled"), bindings = Object.create(null);
+      for (const field of colorKeys) {
+        const key = params.get("bind." + id + "." + field) ?? (field === "color" ? saved?.bindColor : undefined);
+        if (validKey(key)) bindings[field] = { key };
+      }
       return {
         id,
         name:params.get(id + ".name") ?? saved?.name,
         enabled:enabled === "false" ? false : enabled === "true" ? true : saved?.enabled,
-        values,
-        bindColor:params.get("bind." + id + ".color") ?? saved?.bindColor
+        values, bindings
       };
     }
 
@@ -88,7 +91,7 @@ export function createEventProfiles(schema) {
       if (!match) return false;
       const [, binding, id, prop] = match;
       if (!byId.has(id) && !CUSTOM_ID.test(id)) return false;
-      return binding ? prop === "color" : prop === "name" || prop === "enabled" || valueFields.some(field => field.id === prop);
+      return binding ? colorKeys.has(prop) : prop === "name" || prop === "enabled" || valueFields.some(field => field.id === prop);
     };
     for (const key of new Set(params.keys())) {
       if (key === PARAM || owned(key)) params.delete(key);
@@ -103,7 +106,10 @@ export function createEventProfiles(schema) {
         const value = profile.values[field.id];
         if (value !== baseline[field.id]) params.set(prefix + field.id, String(value));
       }
-      if (profile.bindColor) params.set("bind." + prefix + "color", profile.bindColor);
+      for (const field of colorKeys) {
+        const binding = profile.bindings[field];
+        if (binding) params.set("bind." + prefix + field, binding.key);
+      }
     }
   }
 
@@ -124,12 +130,8 @@ export function createEventProfiles(schema) {
     return profiles.find(profile => normalized(profile.name) === name ||
       (profile.builtIn && normalized(profile.id) === name));
   }
-  function resolve(profile, packet) {
-    const resolved = profile.bindColor ? getVariable(schema, packet, profile.bindColor) : undefined;
-    return {
-      ...profile.values,
-      color:bindingAllowed(colorField, resolved) ? resolved.toLowerCase() : profile.values.color
-    };
+  function resolveProfile(profile, packet) {
+    return resolve(valueFields, schema, profile, packet);
   }
   const actionPacket = (eventName, args, source) => ({
     type:actionType, source, eventName, data:{ type:actionType, eventName, args }
@@ -153,13 +155,13 @@ export function createEventProfiles(schema) {
     return actionPacket(profile.name, { ...sampleArgs }, "Sample · Action");
   }
   function getBinding(profile, field) {
-    return field === "color" && profile.bindColor ? { key:profile.bindColor } : undefined;
+    return profile.bindings[field];
   }
   function setBinding(profile, field, binding) {
-    if (field !== "color") return;
-    if (validKey(binding?.key)) profile.bindColor = binding.key;
-    else delete profile.bindColor;
+    if (!colorKeys.has(field)) return;
+    if (validKey(binding?.key)) profile.bindings[field] = { key:binding.key };
+    else delete profile.bindings[field];
   }
-  return { fields, read, write, add, match, resolve, sample, protocol, nameAvailable, getBinding, setBinding,
+  return { fields, read, write, add, match, resolve:resolveProfile, sample, protocol, nameAvailable, getBinding, setBinding,
     maxCustom:MAX_CUSTOM, maxName:MAX_NAME };
 }

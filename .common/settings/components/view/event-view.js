@@ -1,3 +1,4 @@
+import { canBindColor } from "../../config.js";
 import { el, fromMarkup } from "../dom.js";
 import { createConditionComposer } from "./condition-composer.js";
 import { createEventTree } from "./event-tree.js";
@@ -94,7 +95,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     $("pickHint").textContent = field.format === "text" ? "Select a field to insert its variable at the cursor." :
       condition ? "Select a field, then build a visibility condition." :
       field.format === "number" && field.variable !== false ? "Select a number to bind it to this field." :
-      field.type === "color" && field.variable === true ? "Select a #RRGGBB value to bind it. The chosen color remains the fallback." : "This control uses a fixed value. The event data is shown for reference.";
+      canBindColor(field) ? "Select a #RRGGBB value to bind it. The chosen color remains the fallback." : "This control uses a fixed value. The event data is shown for reference.";
     composer.reset(condition, saved);
     fillTree(activePick);
     if (!picker.open) picker.show();
