@@ -55,9 +55,9 @@ try {
     inspectPacket(displayedPacket);
     syncPreview(true);
   }
-  function highlight(target) {
-    currentTarget = target;
-    preview.post({ kind:"highlight", target });
+  function highlight(target, profileId) {
+    currentTarget = { target, profileId };
+    preview.post({ kind:"highlight", ...currentTarget });
   }
   function inspectPacket(next) {
     packet = next;
@@ -145,7 +145,7 @@ try {
         inspectPacket(displayedPacket);
       }
     },
-    openPicker:eventView.open, tell:sidebar.tell
+    highlight, openPicker:eventView.open, tell:sidebar.tell
   });
   const render = sidebar.configure({
     groups, renderField:cards.renderField, beforeRender:eventView.close, highlight, renderExtra:profilesView?.render,
@@ -177,7 +177,7 @@ try {
     previewReady = true;
     syncPreview(pendingPlayback);
     pendingPlayback = false;
-    highlight(currentTarget);
+    highlight(currentTarget?.target, currentTarget?.profileId);
   });
 
   render();

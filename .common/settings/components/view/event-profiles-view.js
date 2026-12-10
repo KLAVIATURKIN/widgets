@@ -1,10 +1,10 @@
-import { literal } from "../../config.js";
+import { flatten, literal } from "../../config.js";
 import { button, el } from "../dom.js";
 import { createBooleanInput } from "../inputs/boolean-input.js";
 import { createFieldRenderer } from "../cards/setting-card.js";
 import { createSettingHelp } from "../cards/setting-help.js";
 
-export function createEventProfilesView({ model, getProfiles, onChange, onRemove, onRename, openPicker, tell }) {
+export function createEventProfilesView({ model, getProfiles, onChange, onRemove, onRename, highlight, openPicker, tell }) {
   const element = el("section", { className:"event-profiles" });
   element.setAttribute("aria-label", "Event effects");
   const expanded = new Set();
@@ -73,24 +73,26 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
     card.append(row, details);
 
     const fine = el("div", { className:"fine-tune-body" });
-    const fields = model.fields.map(field => ({
-      ...field, id:"event-" + profile.id + "-" + field.id, valueKey:field.id, profileId:profile.id
-    }));
-    const fieldFor = id => fields.find(field => field.id === id);
+    const forProfile = field => ({
+      ...field, id:"event-" + profile.id + "-" + field.id, valueKey:field.id, profileId:profile.id,
+      ...(field.children && { children:{ ...field.children, fields:field.children.fields.map(forProfile) } })
+    });
+    const fields = model.fields.map(forProfile);
+    const byId = new Map(flatten([{ fields }]).map(field => [field.id, field.valueKey]));
     const renderer = createFieldRenderer({
-      getValue:id => profile.values[fieldFor(id).valueKey],
-      getBinding:id => model.getBinding(profile, fieldFor(id).valueKey),
+      getValue:id => profile.values[byId.get(id)],
+      getBinding:id => model.getBinding(profile, byId.get(id)),
       changeValue(field, value, refresh) {
         profile.values[field.valueKey] = literal(field, value);
         refresh();
         onChange();
       },
       removeBinding(id) {
-        model.setBinding(profile, fieldFor(id).valueKey, undefined);
+        model.setBinding(profile, byId.get(id), undefined);
         onChange();
         render();
       },
-      highlight() {},
+      highlight(target) { highlight(target, profile.id); },
       openPicker
     });
     fine.append(...fields.map(renderer.renderField));
@@ -120,6 +122,7 @@ export function createEventProfilesView({ model, getProfiles, onChange, onRemove
       render();
       element.querySelector('[data-profile="' + profile.id + '"] .profile-name').select();
     }, { className:"add-profile", disabled:profiles.filter(profile => !profile.builtIn).length >= model.maxCustom });
+    highlight();
     element.replaceChildren(...profiles.map(renderProfile), add);
     return element;
   }

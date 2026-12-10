@@ -26,6 +26,47 @@ test("numeric effect fields use the shared scrub control and their own units", (
   ]);
 });
 
+test("dimming defaults to black at 15 percent and persists independently per event", () => {
+  const values = new URLSearchParams();
+  const profiles = model.read(values);
+  const custom = model.add(profiles);
+  for (const profile of profiles) {
+    assert.equal(profile.values.dimming, true);
+    assert.equal(profile.values["dimming-opacity"], 15);
+    assert.equal(profile.values["dimming-color"], "#000000");
+  }
+
+  const raid = profiles.find(profile => profile.id === "raid");
+  raid.values.dimming = false;
+  raid.values["dimming-opacity"] = 25;
+  raid.values["dimming-color"] = "#112233";
+  custom.values["dimming-opacity"] = 0;
+  model.write(values, profiles);
+  assert.equal(values.get("raid.dimming"), "false");
+  assert.equal(values.get("raid.dimming-opacity"), "25");
+  assert.equal(values.get("raid.dimming-color"), "#112233");
+  assert.equal(values.get(custom.id + ".dimming-opacity"), "0");
+  assert.equal(values.has("follow.dimming"), false);
+  assert.deepEqual(model.read(new URLSearchParams(values.toString())), profiles);
+
+  const reset = model.read(new URLSearchParams());
+  model.write(values, reset);
+  assert.equal(values.toString(), "");
+});
+
+test("dimming imports validate opacity and color without changing glow bindings", () => {
+  const params = new URLSearchParams({
+    "raid.dimming-opacity":"200", "raid.dimming-color":"red",
+    "bind.raid.color":"event.args.color"
+  });
+  const raid = model.read(params).find(profile => profile.id === "raid");
+  const style = model.resolve(raid, model.sample(raid));
+  assert.equal(style.dimming, true);
+  assert.equal(style["dimming-opacity"], 100);
+  assert.equal(style["dimming-color"], "#000000");
+  assert.equal(style.color, "#7fc8ff");
+});
+
 test("profile names, active switches, values and bindings survive URL round trips", () => {
   const profiles = model.read(new URLSearchParams());
   profiles[0].enabled = false;

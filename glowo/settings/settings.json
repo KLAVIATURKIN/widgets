@@ -86,6 +86,43 @@
         "unit": "%",
         "variable": false,
         "help": "How far the glow reaches inward, as a percentage of the shorter side."
+      },
+      {
+        "id": "dimming",
+        "label": "Dimming",
+        "type": "checkbox",
+        "default": true,
+        "variable": false,
+        "previewTarget": "dimming",
+        "help": "Dim the scene behind the glow while this event is active.",
+        "children": {
+          "fields": [
+            {
+              "id": "dimming-opacity",
+              "label": "Dimming opacity",
+              "type": "input-field",
+              "format": "number",
+              "default": 15,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "slider": true,
+              "unit": "%",
+              "variable": false,
+              "previewTarget": "dimming",
+              "help": "Set how much the dimming layer covers the scene."
+            },
+            {
+              "id": "dimming-color",
+              "label": "Dimming color",
+              "type": "color",
+              "default": "#000000",
+              "variable": false,
+              "previewTarget": "dimming",
+              "help": "Set the color of the dimming layer behind the glow."
+            }
+          ]
+        }
       }
     ],
     "sampleArgs": {

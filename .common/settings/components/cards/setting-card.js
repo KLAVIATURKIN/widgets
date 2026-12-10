@@ -39,7 +39,7 @@ export function createFieldRenderer({ getValue, getBinding, changeValue, commitC
     input.id = "field-" + field.id;
     if (control.grouped) label.removeAttribute("for");
     controls.append(element);
-    control.attachCard?.(card);
+    if (!field.children) control.attachCard?.(card);
 
     const open = () => openPicker(field, input, card);
     card.addEventListener("contextmenu", event => {

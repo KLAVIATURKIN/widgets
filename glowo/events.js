@@ -1,4 +1,4 @@
-const { bindingAllowed, getVariable, literal, validKey } =
+const { bindingAllowed, flatten, getVariable, literal, validKey } =
   await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
 
 const PARAM = "eventProfiles";
@@ -15,8 +15,9 @@ export function createEventProfiles(schema) {
   const { actionType, builtIn, fields, sampleArgs } = schema.eventProfiles;
   const byId = new Map(builtIn.map(profile => [profile.id, profile]));
   const byNative = new Map(builtIn.map(profile => [profile.native, profile.id]));
-  const defaults = Object.fromEntries(fields.map(field => [field.id, field.default]));
-  const fromValues = (template, values) => Object.fromEntries(fields.map(field => {
+  const valueFields = flatten([{ fields }]);
+  const defaults = Object.fromEntries(valueFields.map(field => [field.id, field.default]));
+  const fromValues = (template, values) => Object.fromEntries(valueFields.map(field => {
     const fallback = template?.[field.id] ?? defaults[field.id];
     return [field.id, literal({ ...field, default:fallback }, values?.[field.id])];
   }));
@@ -58,7 +59,7 @@ export function createEventProfiles(schema) {
     function readProfile(id) {
       const saved = legacy.find(entry => entry.id === id);
       const values = { ...saved?.values };
-      for (const field of fields) {
+      for (const field of valueFields) {
         const value = params.get(id + "." + field.id);
         if (value !== null) values[field.id] = value;
       }
@@ -83,11 +84,11 @@ export function createEventProfiles(schema) {
 
   function write(params, profiles) {
     const owned = key => {
-      const match = /^(bind\.)?([a-z0-9-]+)\.([a-z]+)$/.exec(key);
+      const match = /^(bind\.)?([a-z0-9-]+)\.([a-z0-9-]+)$/.exec(key);
       if (!match) return false;
       const [, binding, id, prop] = match;
       if (!byId.has(id) && !CUSTOM_ID.test(id)) return false;
-      return binding ? prop === "color" : prop === "name" || prop === "enabled" || fields.some(field => field.id === prop);
+      return binding ? prop === "color" : prop === "name" || prop === "enabled" || valueFields.some(field => field.id === prop);
     };
     for (const key of new Set(params.keys())) {
       if (key === PARAM || owned(key)) params.delete(key);
@@ -98,7 +99,7 @@ export function createEventProfiles(schema) {
       const prefix = profile.id + ".";
       if (!spec) params.set(prefix + "name", profile.name);
       if (!profile.enabled) params.set(prefix + "enabled", "false");
-      for (const field of fields) {
+      for (const field of valueFields) {
         const value = profile.values[field.id];
         if (value !== baseline[field.id]) params.set(prefix + field.id, String(value));
       }

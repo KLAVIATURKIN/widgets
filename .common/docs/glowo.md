@@ -15,6 +15,8 @@ Open **Streamer.bot → Preview mode** to control how the settings preview behav
 
 An enabled event received from Streamer.bot applies to the preview and updates the **Event inspector**. A disabled event can still be inspected but does not play. Click an enabled event by name in the inspector to preview it with sample JSON. This sends nothing to Twitch, OBS or Streamer.bot. Preview mode is not included in the OBS URL.
 
+Each event has a **Dimming** switch. By default, it adds a black layer at 15% opacity behind the glow. Use the pencil on **Dimming** to set its opacity and color. The layer fades in and out with the glow in Dynamic preview and in OBS. Only changed values are stored in the URL (for example, `raid.dimming=false&raid.dimming-opacity=25`).
+
 ## Use events
 
 - **Native:** use Twitch Follow, Sub, ReSub and incoming Raid. Use Streamer.bot's simulation tools if available for your version.
