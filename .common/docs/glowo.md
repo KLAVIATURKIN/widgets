@@ -1,6 +1,6 @@
 # glowo
 
-A transparent OBS Browser Source with a soft, rounded glow and optional moving highlights along the screen edges. The center stays transparent. Effects are configured per event and there is no build step.
+A transparent OBS Browser Source with a soft, rounded glow and optional moving highlights along the screen edges. The center stays transparent except during the optional entrance wave. Effects are configured per event and there is no build step.
 
 ## Set up
 
@@ -10,26 +10,32 @@ A transparent OBS Browser Source with a soft, rounded glow and optional moving h
 
 Open **Streamer.bot → Preview mode** to control how the settings preview behaves:
 
-- **Static** (default) starts with Follow and keeps the selected glow visible while you edit. Motion is shown at a fixed point. Duration and fades are ignored.
-- **Dynamic** waits for an enabled event, then uses the OBS fade in, duration, and fade out. Editing a setting does not replay the event.
+- **Static** (default) starts with Follow and keeps the selected glow visible while you edit. Motion is shown at a fixed point. Entrance and exit timing are ignored.
+- **Dynamic** waits for an enabled event, then uses the OBS entrance, duration, and fade out. Editing a setting does not replay the event.
 
 An enabled event received from Streamer.bot applies to the preview and updates the **Event inspector**. A disabled event can still be inspected but does not play. Click an enabled event by name in the inspector to preview it with sample JSON. This sends nothing to Twitch, OBS or Streamer.bot. Preview mode is not included in the OBS URL.
 
 Each event has a **Dimming** switch. By default, it adds a black layer at 15% opacity behind the glow. Use the pencil on **Dimming** to set its opacity and color. The layer fades in and out with the glow in Dynamic preview and in OBS. Only changed values are stored in the URL (for example, `raid.dimming=false&raid.dimming-opacity=25`).
+
+## Choose an entrance
+
+Open an event card, then expand **Type → Soft → Entrance**. **Fade** is the original entrance and remains the default. **Wave** expands a softer ring in the glow color and reveals the edge halo as the two meet. Under **Wave**, choose **Origin**: the center, one of the four side midpoints, or one of the four corners. This entrance is separate from the moving **Wave** effect.
+
+Both entrances use the same default timing, and **Speed** adjusts it relative to the default (1×). The event's total duration and exit fade are unchanged. Example: `raid.entrance=wave&raid.entrance-origin=top-left&raid.entrance-speed=0.5`.
 
 ## Add motion
 
 Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to send up to four moving swells through the same halo. The underlying contour stays in place.
 
 - **Drift** keeps several highlights moving. Set their count, width, and speed.
-- **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set start, width, depth, and speed.
-- **Sweep** sends one highlight around the perimeter and fades it at the end of one lap. Set start, width, depth, speed, and direction (clockwise by default).
+- **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set width, depth, and speed.
+- **Sweep** sends one highlight around the perimeter and fades it at the end of one lap. Set width, depth, speed, and direction (clockwise by default).
 
 Each swell changes the halo’s brightness and depth as it passes. The leading edge rounds a corner first and the tail follows, without a separate spotlight drawn on top.
 
 Each effect inherits the glow color until you set or bind a different **Highlight color**. That color blends with the base glow and with other effects where they overlap. Use **Use glow color** to clear the manual override.
 
-The starting point is measured around the perimeter: 0° is top center, 90° right center, 180° bottom center, and 270° left center. Speed is measured in laps per second; a short event can end before a long pass completes. Use **Dynamic** preview to see timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.
+Each motion layer picks a random place to start around the perimeter every time its event plays. The two halves of the Wave effect share one starting point. Speed is measured in laps per second; a short event can end before a long pass completes. Use **Dynamic** preview to see timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.
 
 ## Use events
 

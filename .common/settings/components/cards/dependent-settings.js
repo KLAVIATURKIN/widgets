@@ -7,10 +7,16 @@ export function createDependentSettings(field, { card, row, controls, expanded, 
   pencil.setAttribute("aria-controls", body.id);
 
   function refresh() {
-    const available = field.children.showWhen !== "notEmpty" || String(getValue()).trim() !== "";
+    const value = getValue();
+    const available = field.children.showWhen !== "notEmpty" || String(value).trim() !== "";
     body.hidden = !available || !expanded.has(field.id);
     pencil.disabled = !available;
     pencil.setAttribute("aria-expanded", String(!body.hidden));
+    field.children.fields.forEach((child, index) => {
+      if (Object.hasOwn(child, "showWhenParentValue")) {
+        group.children[index].hidden = value !== child.showWhenParentValue;
+      }
+    });
   }
   function toggle() {
     if (pencil.disabled) return;

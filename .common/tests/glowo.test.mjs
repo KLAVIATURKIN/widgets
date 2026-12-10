@@ -317,8 +317,8 @@ test("effect imports clamp numbers, ignore inapplicable settings, and default to
   }));
   assert.equal(follow.values["glow-type"], "soft");
   assert.deepEqual(follow.effects.map(item => item.type), ["sweep", "wave"]);
-  assert.deepEqual(follow.effects[0].values, { start:359, width:22, depth:1, speed:0.35, direction:"clockwise", "highlight-color":null });
-  assert.deepEqual(follow.effects[1].values, { start:0, width:45, depth:14, speed:0.4, "highlight-color":null });
+  assert.deepEqual(follow.effects[0].values, { width:22, depth:1, speed:0.35, direction:"clockwise", "highlight-color":null });
+  assert.deepEqual(follow.effects[1].values, { width:45, depth:14, speed:0.4, "highlight-color":null });
   assert.equal(model.getBinding(follow, "effect.1.highlight-color"), undefined);
   while (model.effectList.add(follow.effects)) {}
   assert.equal(follow.effects.length, model.effectList.maxItems);
@@ -367,4 +367,27 @@ test("every motion layer can inherit, override, or bind its highlight color", ()
   assert.deepEqual(model.read(params), profiles);
   model.effectList.changeType(follow.effects, 0, "sweep");
   assert.deepEqual(colors(model.sample(follow)), ["#7fc8ff", "#00ff44", "#ff6633"]);
+});
+
+test("entrance choices round-trip per event and old motion starts are dropped", () => {
+  const params = new URLSearchParams({
+    "follow.entrance":"wave", "follow.entrance-speed":"0.5", "follow.entrance-origin":"bottom-right",
+    "follow.effect.1.type":"wave", "follow.effect.1.start":"90", "follow.effect.2.type":"sweep",
+    "follow.effect.2.start":"180", "raid.entrance-origin":"unknown"
+  });
+  const profiles = model.read(params);
+  const follow = model.resolve(profiles[0]);
+  assert.equal(follow.entrance, "wave");
+  assert.equal(follow["entrance-speed"], 0.5);
+  assert.equal(follow["entrance-origin"], "bottom-right");
+  assert.ok(follow.effects.every(effect => !Object.hasOwn(effect, "start")));
+  const raid = model.resolve(profiles.find(profile => profile.id === "raid"));
+  assert.equal(raid.entrance, "fade");
+  assert.equal(raid["entrance-origin"], "center");
+  assert.equal(raid["entrance-speed"], 1);
+  model.write(params, profiles);
+  assert.equal(params.get("follow.entrance-origin"), "bottom-right");
+  assert.equal(params.get("follow.entrance-speed"), "0.5");
+  assert.equal(params.has("raid.entrance-origin"), false);
+  assert.equal([...params.keys()].some(key => key.endsWith(".start")), false);
 });

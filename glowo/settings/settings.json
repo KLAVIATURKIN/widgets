@@ -60,6 +60,92 @@
               "default": "#78d7ff",
               "help": "Set a fallback color or bind a #RRGGBB value from the event.",
               "previewTarget": "glow"
+            },
+            {
+              "id": "entrance",
+              "label": "Entrance",
+              "type": "select",
+              "default": "fade",
+              "options": [
+                {
+                  "value": "fade",
+                  "label": "Fade"
+                },
+                {
+                  "value": "wave",
+                  "label": "Wave"
+                }
+              ],
+              "variable": false,
+              "previewTarget": "glow",
+              "help": "Choose how the glow appears in OBS and Dynamic preview.",
+              "children": {
+                "fields": [
+                  {
+                    "id": "entrance-speed",
+                    "label": "Speed",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 1,
+                    "min": 0.1,
+                    "max": 3,
+                    "step": 0.05,
+                    "slider": true,
+                    "unit": "×",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Entrance speed relative to the default. Lower values take longer."
+                  },
+                  {
+                    "id": "entrance-origin",
+                    "label": "Origin",
+                    "type": "select",
+                    "default": "center",
+                    "options": [
+                      {
+                        "value": "center",
+                        "label": "Center"
+                      },
+                      {
+                        "value": "top",
+                        "label": "Top center"
+                      },
+                      {
+                        "value": "right",
+                        "label": "Right center"
+                      },
+                      {
+                        "value": "bottom",
+                        "label": "Bottom center"
+                      },
+                      {
+                        "value": "left",
+                        "label": "Left center"
+                      },
+                      {
+                        "value": "top-left",
+                        "label": "Top left"
+                      },
+                      {
+                        "value": "top-right",
+                        "label": "Top right"
+                      },
+                      {
+                        "value": "bottom-right",
+                        "label": "Bottom right"
+                      },
+                      {
+                        "value": "bottom-left",
+                        "label": "Bottom left"
+                      }
+                    ],
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Choose where the entrance wave starts.",
+                    "showWhenParentValue": "wave"
+                  }
+                ]
+              }
             }
           ]
         }
@@ -76,7 +162,7 @@
         "slider": true,
         "unit": "s",
         "variable": false,
-        "help": "Total time in seconds, including fade in and fade out."
+        "help": "Total time in seconds, including the entrance and fade out."
       },
       {
         "id": "brightness",
@@ -231,21 +317,6 @@
         ],
         "wave": [
           {
-            "id": "start",
-            "label": "Start",
-            "type": "input-field",
-            "format": "number",
-            "default": 0,
-            "min": 0,
-            "max": 359,
-            "step": 1,
-            "slider": true,
-            "unit": "°",
-            "variable": false,
-            "previewTarget": "motion",
-            "help": "Position around the perimeter: 0° at the top center, increasing clockwise."
-          },
-          {
             "id": "width",
             "label": "Width",
             "type": "input-field",
@@ -301,21 +372,6 @@
           }
         ],
         "sweep": [
-          {
-            "id": "start",
-            "label": "Start",
-            "type": "input-field",
-            "format": "number",
-            "default": 0,
-            "min": 0,
-            "max": 359,
-            "step": 1,
-            "slider": true,
-            "unit": "°",
-            "variable": false,
-            "previewTarget": "motion",
-            "help": "Position around the perimeter: 0° at the top center, increasing clockwise."
-          },
           {
             "id": "width",
             "label": "Width",

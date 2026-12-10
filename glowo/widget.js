@@ -1,6 +1,7 @@
 import { createEventProfiles } from "./events.js";
 import { paintGlow } from "./glow-field.js";
-import { createMotionRenderer } from "./glow-motion.js";
+import { createMotionRenderer, randomizeMotionStarts } from "./glow-motion.js";
+import { entranceTiming } from "./entrance.js";
 
 const canvas = document.querySelector("#glow");
 const motionCanvas = document.querySelector("#motion");
@@ -16,9 +17,10 @@ try {
   const schema = await response.json();
   const model = createEventProfiles(schema);
   const params = new URLSearchParams(location.search);
-  let profiles = model.read(params), current, effect, previousStyle;
+  let profiles = model.read(params), current, effect, dimmingEffect, previousStyle;
   let stopConnection, previewMode, shownProfile, highlight;
-  let motion, motionStyle, animationFrame, startedAt, stillFrame, lastFrame;
+  let motion, animationFrame, startedAt, stillFrame, lastFrame;
+  let starts, waveDuration;
 
   function stopMotion() {
     cancelAnimationFrame(animationFrame);
@@ -30,22 +32,22 @@ try {
       stopMotion();
       return;
     }
-    if (now - lastFrame >= 1000 / 30 - 2 || stillFrame) {
-      motion(Math.max(0, now - startedAt) / 1000, stillFrame);
+    const seconds = Math.max(0, now - startedAt) / 1000;
+    if (!current.effects.length && seconds >= waveDuration) {
+      stopMotion();
+      return;
+    }
+    if (seconds < waveDuration || now - lastFrame >= 1000 / 30 - 2 || stillFrame) {
+      motion(seconds, stillFrame);
       lastFrame = now;
     }
     if (!stillFrame) animationFrame = requestAnimationFrame(drawMotion);
   }
   function refreshMotion(force = false) {
-    const key = JSON.stringify([current.color, current.depth, current.brightness, current.effects]);
-    if (key !== motionStyle || force) {
-      motionCanvas.hidden = false;
-      motion = createMotionRenderer(motionCanvas, current);
-      motionStyle = key;
-    }
+    motionCanvas.hidden = false;
+    motion = createMotionRenderer(motionCanvas, current, { starts, waveDuration });
     if (!force) startedAt = performance.now();
     if (motion) {
-      motionCanvas.hidden = false;
       lastFrame = -Infinity;
       drawMotion(performance.now());
     } else stopMotion();
@@ -61,6 +63,9 @@ try {
   }
   function show(profile, packet, still = false) {
     stopMotion();
+    const startOpacity = Number(getComputedStyle(layer).opacity);
+    effect?.cancel();
+    dimmingEffect?.cancel();
     current = model.resolve(profile, packet);
     stillFrame = still;
     layer.dataset.glowing = String(current.brightness > 0);
@@ -70,24 +75,31 @@ try {
     dimming.style.opacity = current["dimming-opacity"] / 100;
     updateHighlight();
     draw(current);
-    refreshMotion();
-    if (still) { layer.style.opacity = "1"; return; }
-    const startOpacity = Number(getComputedStyle(layer).opacity);
-    effect?.cancel();
     const duration = current.duration * 1000;
-    const attack = Math.min(220, duration * 0.25), release = Math.min(440, duration * 0.35);
+    const { attack, release } = entranceTiming(duration, current["entrance-speed"]);
+    const wave = !still && current.entrance === "wave";
+    starts = still ? [] : randomizeMotionStarts(current.effects);
+    waveDuration = wave ? attack / 1000 : 0;
+    refreshMotion();
+    layer.style.opacity = still ? "1" : "";
+    if (still) return;
     effect = layer.animate([
-      { opacity:startOpacity, offset:0, easing:"ease-out" },
+      { opacity:wave ? 1 : startOpacity, offset:0, easing:"ease-out" },
       { opacity:1, offset:attack / duration },
       { opacity:1, offset:1 - release / duration, easing:"ease-in" },
       { opacity:0, offset:1 }
     ], { duration });
+    if (wave && !dimming.hidden) {
+      dimmingEffect = dimming.animate([
+        { opacity:0, easing:"ease-out" }, { opacity:current["dimming-opacity"] / 100 }
+      ], { duration:attack });
+    }
   }
 
   addEventListener("resize", () => {
     if (!current) return;
     draw(current, true);
-    if (motionCanvas.hidden) { motionStyle = undefined; return; }
+    if (motionCanvas.hidden) return;
     cancelAnimationFrame(animationFrame);
     refreshMotion(true);
   });
@@ -104,6 +116,7 @@ try {
       const { mode, trigger, query, profileId, packet } = event.data;
       if (mode !== previewMode) {
         effect?.cancel();
+        dimmingEffect?.cancel();
         stopMotion();
         layer.style.opacity = "";
         previewMode = mode;

@@ -1,3 +1,4 @@
+import { createWaveEntrance } from "./entrance.js";
 import { glowFalloff } from "./glow-field.js";
 import { createLiquidField, PHASES } from "./liquid-field.js";
 
@@ -10,8 +11,11 @@ const smooth = v => v * v * (3 - 2 * v);
 const mix = (a, b, t) => a + (b - a) * t;
 const rgb = hex => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16));
 
-export function motionLobes(effect, seconds, still = false) {
-  const start = (effect.start ?? 0) / 360;
+export function randomizeMotionStarts(effects, random = Math.random) {
+  return effects.map(() => random());
+}
+
+export function motionLobes(effect, seconds, still = false, start = 0) {
   const travel = seconds * effect.speed;
   if (effect.type === "sweep") {
     const direction = effect.direction === "counterclockwise" ? -1 : 1;
@@ -33,7 +37,7 @@ export function motionLobes(effect, seconds, still = false) {
     return Array.from({ length:effect.count }, (_, i) => {
       const rate = 1 + 0.12 * Math.sin(i * 2.4);
       const shimmer = 0.74 + 0.26 * Math.cos(TAU * phase + i * 2.1);
-      const position = wrap(i / effect.count + phase * rate + 0.02 * Math.sin(TAU * phase + i));
+      const position = wrap(start + i / effect.count + phase * rate + 0.02 * Math.sin(TAU * phase + i));
       return { position, direction:1, strength:shimmer * 0.85 };
     });
   }
@@ -56,18 +60,19 @@ function fillSwell(signal, lobes, width, time) {
   }
 }
 
-export function createMotionRenderer(canvas, style) {
+export function createMotionRenderer(canvas, style, { starts = [], waveDuration = 0 } = {}) {
   const box = canvas.getBoundingClientRect();
-  if (!box.width || !box.height || !style.effects.length || style.brightness <= 0) return;
+  if (!box.width || !box.height || (!style.effects.length && !waveDuration) || style.brightness <= 0) return;
   const scale = Math.min(1, 512 / Math.max(box.width, box.height), 288 / Math.min(box.width, box.height));
   const width = canvas.width = Math.max(1, Math.round(box.width * scale));
   const height = canvas.height = Math.max(1, Math.round(box.height * scale));
   const context = canvas.getContext("2d", { alpha:true });
   if (!context) return;
 
-  const key = width + "x" + height + ":" + style.depth;
+  const withFlow = style.effects.length > 0;
+  const key = width + "x" + height + ":" + style.depth + ":" + withFlow;
   const cached = fieldCache.get(canvas);
-  const field = cached?.key === key ? cached.field : createLiquidField(width, height, style.depth);
+  const field = cached?.key === key ? cached.field : createLiquidField(width, height, style.depth, withFlow);
   fieldCache.set(canvas, { key, field });
   const { depth, baseline, flow } = field;
 
@@ -77,11 +82,12 @@ export function createMotionRenderer(canvas, style) {
   const extraReach = peakReach - baseReach;
   const baseStrength = style.brightness / 100, baseColor = rgb(style.color);
   const falloff = glowFalloff(1, 1);
-  const layers = style.effects.map(effect => {
+  const waveEntrance = waveDuration && createWaveEntrance(width, height, style["entrance-origin"], baseReach, baseStrength);
+  const layers = style.effects.map((effect, index) => {
     const custom = Boolean(effect["highlight-color"] && effect["highlight-color"] !== style.color);
     const reach = short * (effect.depth ?? style.depth) / 100;
     return {
-      effect, custom, tint:custom ? rgb(effect["highlight-color"]).map(channel => mix(channel, 255, 0.24)) : INHERITED_TINT,
+      effect, start:starts[index], custom, tint:custom ? rgb(effect["highlight-color"]).map(channel => mix(channel, 255, 0.24)) : INHERITED_TINT,
       reach:extraReach ? Math.max(0, reach - baseReach) / extraReach : 0,
       shallow:reach < baseReach ? reach : 0,
       signal:new Float32Array(PHASES), grid:new Float32Array(flow.count)
@@ -101,22 +107,23 @@ export function createMotionRenderer(canvas, style) {
   return (seconds, still = false) => {
     const time = still ? 0 : seconds;
     const active = layers.filter(layer => {
-      const lobes = motionLobes(layer.effect, time, still);
+      const lobes = motionLobes(layer.effect, time, still, layer.start);
       if (!lobes.length) return false;
       fillSwell(layer.signal, lobes, layer.effect.width, time);
       flow.apply(layer.signal, layer.grid);
       return true;
     });
-    if (!active.length) { paintBase(); return; }
+    const entrance = waveEntrance && !still && time < waveDuration ? waveEntrance(time / waveDuration) : null;
+    if (!active.length && !entrance) { paintBase(); return; }
 
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i++) {
         const inset = depth[i], p = i * 4;
-        if (inset > peakReach && !baseline[i]) {
+        if (!entrance && inset > peakReach && !baseline[i]) {
           data[p + 3] = 0;
           continue;
         }
-        const cell = field.cell(x, y);
+        const cell = active.length ? field.cell(x, y) : 0;
         let unlit = 1, unstretched = 1, weight = 0, customWeight = 0, r = 0, g = 0, b = 0;
         for (const layer of active) {
           let energy = clamp(field.sample(layer.grid, cell, x, y), 0, 1);
@@ -141,11 +148,21 @@ export function createMotionRenderer(canvas, style) {
         const expanded = baseReach + extraReach * (1 - unstretched);
         const strength = baseStrength + (1 - baseStrength) * wave * 0.83;
         const radial = falloff(inset / expanded) * strength;
-        data[p + 3] = Math.round(255 * mix(base, Math.max(base, radial), smooth(clamp(wave * 5, 0, 1))));
+        let halo = mix(base, Math.max(base, radial), smooth(clamp(wave * 5, 0, 1)));
+        let crest = 0;
+        if (entrance) {
+          halo *= entrance.reveal(i);
+          crest = entrance.crest(i) * (1 - halo);
+        }
+        const alpha = halo + crest;
+        data[p + 3] = Math.round(255 * alpha);
         const tint = weight ? wave * (0.31 + 0.14 * falloff(inset / Math.max(1, baseReach * 0.62)) + 0.24 * customWeight / weight) : 0;
-        data[p] = tint ? mix(baseColor[0], r / weight, tint) : baseColor[0];
-        data[p + 1] = tint ? mix(baseColor[1], g / weight, tint) : baseColor[1];
-        data[p + 2] = tint ? mix(baseColor[2], b / weight, tint) : baseColor[2];
+        // The crest contributes to the same pixel as the halo, without a second
+        // overlay or a hard edge where their colors meet.
+        const blendedTint = crest ? tint * halo / alpha : tint;
+        data[p] = blendedTint ? mix(baseColor[0], r / weight, blendedTint) : baseColor[0];
+        data[p + 1] = blendedTint ? mix(baseColor[1], g / weight, blendedTint) : baseColor[1];
+        data[p + 2] = blendedTint ? mix(baseColor[2], b / weight, blendedTint) : baseColor[2];
       }
     }
     context.putImageData(frame, 0, 0);

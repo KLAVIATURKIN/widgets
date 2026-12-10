@@ -111,21 +111,23 @@ function transport(w, h, geometry, inset, maxReach) {
   };
 }
 
-export function createLiquidField(width, height, baseDepth) {
+export function createLiquidField(width, height, baseDepth, withFlow = true) {
   const short = Math.min(width, height);
   const geometry = glowGeometry(width, height, baseDepth), inset = smoothInset(short, geometry);
   const reach = short * baseDepth / 100;
-  const flow = transport(width, height, geometry, inset, short * 0.35);
+  const flow = withFlow ? transport(width, height, geometry, inset, short * 0.35) : null;
   const falloff = glowFalloff(1, 1);
   const depth = new Float32Array(width * height), baseline = new Float32Array(width * height);
   for (let y = 0, i = 0; y < height; y++) {
     const fy = Math.min(y + 0.5, height - y - 0.5);
     for (let x = 0; x < width; x++, i++) {
       const fx = Math.min(x + 0.5, width - x - 0.5);
-      depth[i] = inset(fx, fy);
-      baseline[i] = falloff(geometry.insetAt(fx, fy) / reach);
+      const baseInset = geometry.insetAt(fx, fy);
+      depth[i] = withFlow ? inset(fx, fy) : baseInset;
+      baseline[i] = falloff(baseInset / reach);
     }
   }
+  if (!withFlow) return { depth, baseline };
   const xMix = new Float32Array(width), yMix = new Float32Array(height);
   for (let x = 0; x < width; x++) xMix[x] = ((x + 0.5) / CELL) % 1;
   for (let y = 0; y < height; y++) yMix[y] = ((y + 0.5) / CELL) % 1;

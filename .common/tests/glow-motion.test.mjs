@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { paintGlow } from "../../glowo/glow-field.js";
-import { motionLobes, createMotionRenderer } from "../../glowo/glow-motion.js";
+import { motionLobes, createMotionRenderer, randomizeMotionStarts } from "../../glowo/glow-motion.js";
+import { entranceTiming, createWaveEntrance } from "../../glowo/entrance.js";
 import { createLiquidField, PHASES } from "../../glowo/liquid-field.js";
 
-const sweep = { type:"sweep", direction:"clockwise", start:0, speed:0.25, width:26, depth:35 };
+const sweep = { type:"sweep", direction:"clockwise", speed:0.25, width:26, depth:35 };
 const base = { color:"#49a7e8", depth:10, brightness:62 };
 
 function fakeCanvas(width = 160, height = 90) {
@@ -20,12 +21,12 @@ function fakeCanvas(width = 160, height = 90) {
   };
 }
 
-test("sweep crosses the top seam continuously and respects direction and start", () => {
-  const phase = (effect, seconds, still) => motionLobes(effect, seconds, still)[0].position;
+test("sweep crosses the top seam continuously and respects direction and its sampled phase", () => {
+  const phase = (effect, seconds, still, start) => motionLobes(effect, seconds, still, start)[0].position;
   assert.equal(phase(sweep, 1), 0.25);
   assert.equal(phase({ ...sweep, direction:"counterclockwise" }, 1), 0.75);
-  assert.equal(phase({ ...sweep, start:180 }, 1), 0.75);
-  assert.ok(phase({ ...sweep, start:359 }, 0.02) < 0.01);
+  assert.equal(phase(sweep, 1, false, 0.5), 0.75);
+  assert.ok(phase(sweep, 0.02, false, 359 / 360) < 0.01);
   assert.deepEqual(motionLobes(sweep, 4), []);
   assert.equal(phase(sweep, 0, true), phase(sweep, 10, true));
 });
@@ -94,8 +95,8 @@ test("the swell moves progressively around a corner in both directions", () => {
   for (const direction of ["clockwise","counterclockwise"]) {
     const forward = direction === "clockwise";
     const draw = createMotionRenderer(canvas, {
-      ...base, effects:[{ ...sweep, direction, start:forward ? 0 : 180 }]
-    });
+      ...base, effects:[{ ...sweep, direction }]
+    }, { starts:[forward ? 0 : 0.5] });
     const first = [Infinity, Infinity, Infinity];
     const probes = [[507,240],[507,283],[447,283]];
     for (let i = 0; i < 80; i++) {
@@ -117,4 +118,59 @@ test("static preview freezes the swell and its tint", () => {
   const first = canvas.data.slice();
   draw(12, true);
   assert.deepEqual(canvas.data, first);
+});
+
+test("each activation samples a separate phase for Drift, Wave, and Sweep", () => {
+  const effects = [{ ...sweep, type:"drift", count:3 }, { ...sweep, type:"wave" }, sweep];
+  const samples = [0.125, 0.25, 0.5, 0.25, 0.5, 0.75];
+  const a = randomizeMotionStarts(effects, () => samples.shift());
+  const b = randomizeMotionStarts(effects, () => samples.shift());
+  for (const [i, effect] of effects.entries()) {
+    assert.equal(motionLobes(effect, 0, false, a[i])[0].position, a[i]);
+    assert.equal(motionLobes(effect, 0, false, b[i])[0].position, b[i]);
+    assert.ok(!Object.hasOwn(effect, "start"));
+  }
+});
+
+test("entrance keeps the original default attack and safely scales speed", () => {
+  assert.deepEqual(entranceTiming(3000), { attack:220, release:440 });
+  assert.deepEqual(entranceTiming(500), { attack:125, release:175 });
+  assert.equal(entranceTiming(3000, 0.5).attack, 440);
+  assert.equal(entranceTiming(3000, 2).attack, 110);
+  assert.ok(entranceTiming(500, 0.1).attack + 175 < 500);
+});
+
+test("the wave expands from each configured origin and leaves a fully revealed halo", () => {
+  const width = 64, height = 48;
+  const origins = [
+    ["center",32,24], ["top",32,0], ["right",63,24], ["bottom",32,47], ["left",0,24],
+    ["top-left",0,0], ["top-right",63,0], ["bottom-right",63,47], ["bottom-left",0,47]
+  ];
+  for (const [origin, x, y] of origins) {
+    const wave = createWaveEntrance(width, height, origin, 6, 0.62);
+    const near = y * width + x;
+    const far = (y >= height / 2 ? 0 : height - 1) * width + (x >= width / 2 ? 0 : width - 1);
+    assert.equal(wave(0).reveal(near), 0);
+    assert.equal(wave(0.25).reveal(near), 1);
+    assert.equal(wave(0.25).reveal(far), 0);
+    assert.equal(wave(1).reveal(far), 1);
+    assert.equal(wave(1).crest(far), 0);
+  }
+});
+
+test("the softer ring merges with the halo and disappears without leaving a tint", () => {
+  const old = fakeCanvas(), canvas = fakeCanvas();
+  paintGlow(old, base);
+  const draw = createMotionRenderer(canvas, { ...base, effects:[], "entrance-origin":"center" }, { waveDuration:0.22 });
+  draw(0);
+  assert.equal(canvas.data.some((value, i) => i % 4 === 3 && value > 0), false);
+  assert.equal(canvas.pixel(80,0)[3], 0);
+  draw(0.078);
+  assert.ok(canvas.pixel(111,45)[3] > 0);
+  assert.ok(canvas.pixel(111,45)[3] < old.pixel(80,0)[3]);
+  draw(0.22);
+  for (let i = 3; i < canvas.data.length; i += 4) {
+    assert.equal(canvas.data[i], old.data[i]);
+    if (canvas.data[i]) assert.deepEqual(canvas.data.slice(i-3,i), old.data.slice(i-3,i));
+  }
 });
