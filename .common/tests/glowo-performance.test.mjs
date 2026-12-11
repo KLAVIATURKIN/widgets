@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createLiquidData, createLiquidField } from "../../glowo/liquid-field.js";
+import { createLiquidData, createLiquidField, PHASES } from "../../glowo/liquid-field.js";
 import { createMotionPrep, motionRaster } from "../../glowo/motion-prep.js";
 import { createMotionRenderer } from "../../glowo/glow-motion.js";
 
@@ -17,8 +17,8 @@ function testWorker() {
     postMessage(data) { this.request = data; }
     terminate() { this.terminated = true; }
     reply() {
-      const { id, width, height, depth } = this.request;
-      this.onmessage({ data:{ id, data:createLiquidData(width, height, depth) } });
+      const { id, width, height, depth, peakDepth } = this.request;
+      this.onmessage({ data:{ id, data:createLiquidData(width, height, depth, true, peakDepth) } });
     }
   }
   return { WorkerMock, started };
@@ -72,4 +72,40 @@ test("a completed sweep writes the still halo once and requests no further pixel
   assert.equal(render(1), false);
   assert.equal(render(1.5), false);
   assert.equal(writes, 2);
+});
+
+test("clipped transport preserves every interpolation sample used by visible glow", () => {
+  for (const [width, height] of [[160,90], [129,97], [93,163]]) {
+    for (const [baseDepth, peakDepth] of [[15,30], [10,10], [35,35]]) {
+      const conservative = createLiquidData(width, height, baseDepth);
+      const clipped = createLiquidData(width, height, baseDepth, true, peakDepth);
+      assert.ok(clipped.flow.taps.length < conservative.flow.taps.length);
+      const a = createLiquidField(width, height, baseDepth), b = createLiquidField(width, height, baseDepth, true, peakDepth);
+      const signal = Float32Array.from({ length:PHASES }, (_, i) => (1 + Math.cos(i * 0.1)) / 2);
+      const gridA = new Float32Array(a.flow.count), gridB = new Float32Array(b.flow.count);
+      a.flow.apply(signal, gridA);
+      b.flow.apply(signal, gridB);
+      const peak = Math.min(width, height) * peakDepth / 100;
+      for (let y = 0, i = 0; y < height; y++) {
+        for (let x = 0; x < width; x++, i++) {
+          if (a.depth[i] > peak && !a.baseline[i]) continue;
+          const cell = a.cell(x, y);
+          assert.equal(b.sample(gridB, cell, x, y), a.sample(gridA, cell, x, y));
+        }
+      }
+    }
+  }
+});
+
+test("geometry caching distinguishes layers with different reach at the same base depth", async () => {
+  const { WorkerMock, started } = testWorker();
+  const prep = createMotionPrep(WorkerMock);
+  const shallow = prep.prepare(box, 15, 20);
+  started[0].reply();
+  const deep = prep.prepare(box, 15, 30);
+  started[1].reply();
+  assert.notEqual((await shallow).key, (await deep).key);
+  assert.equal(prep.prepare(box, 15, 20), await shallow);
+  assert.equal(prep.prepare(box, 15, 30), await deep);
+  prep.close();
 });

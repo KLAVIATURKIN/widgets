@@ -7,7 +7,12 @@ export function motionRaster(width, height) {
   return { width:Math.max(1, Math.round(width * scale)), height:Math.max(1, Math.round(height * scale)) };
 }
 
-export const motionKey = (width, height, depth, withFlow) => width + "x" + height + ":" + depth + ":" + withFlow;
+export function peakMotionDepth(style) {
+  return Math.max(style.depth, ...style.effects.map(effect => effect.depth ?? style.depth));
+}
+
+export const motionKey = (width, height, depth, withFlow, peakDepth) =>
+  width + "x" + height + ":" + depth + ":" + (withFlow ? peakDepth : "base");
 
 export function createMotionPrep(WorkerClass = globalThis.Worker) {
   let worker, disabled = false, nextId = 0;
@@ -30,10 +35,10 @@ export function createMotionPrep(WorkerClass = globalThis.Worker) {
     resolve(prepared);
   }
 
-  function prepare(box, depth) {
+  function prepare(box, depth, peakDepth = 35) {
     if (disabled || !box.width || !box.height || typeof WorkerClass !== "function") return;
     const { width, height } = motionRaster(box.width, box.height);
-    const key = motionKey(width, height, depth, true);
+    const key = motionKey(width, height, depth, true, peakDepth);
     if (fields.has(key)) {
       const prepared = fields.get(key);
       fields.delete(key);
@@ -61,7 +66,7 @@ export function createMotionPrep(WorkerClass = globalThis.Worker) {
       const promise = new Promise(done => { resolve = done; });
       const timer = setTimeout(() => { disabled = true; finish(); }, 1200);
       active = { key, id, resolve, promise, timer };
-      worker.postMessage({ id, width, height, depth });
+      worker.postMessage({ id, width, height, depth, peakDepth });
       return promise;
     } catch {
       disabled = true;

@@ -57,7 +57,8 @@ function contour(w, h, geometry) {
   };
 }
 
-function transport(w, h, geometry, inset, maxReach) {
+function transport(w, h, geometry, inset, needed) {
+  const maxReach = Math.min(w, h) * 0.35;
   const rows = Math.ceil(h / CELL) + 1, cols = Math.ceil(w / CELL) + 1, count = rows * cols;
   const track = contour(w, h, geometry);
   const nodes = Array.from({ length:PHASES }, (_, i) => track.pointAt(i / PHASES));
@@ -77,6 +78,7 @@ function transport(w, h, geometry, inset, maxReach) {
   for (let y = 0, index = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++, index++) {
       offsets[index] = used;
+      if (needed && !needed[index]) continue;
       const px = x * CELL, py = y * CELL;
       const fx = Math.max(0, Math.min(px, w - px)), fy = Math.max(0, Math.min(py, h - py));
       const u = inset(fx, fy);
@@ -149,11 +151,10 @@ function bindTransport({ cols, count, offsets, taps, coefficients }) {
   };
 }
 
-export function createLiquidData(width, height, baseDepth, withFlow = true) {
+export function createLiquidData(width, height, baseDepth, withFlow = true, peakDepth) {
   const short = Math.min(width, height);
   const geometry = glowGeometry(width, height, baseDepth), inset = smoothInset(short, geometry);
   const reach = short * baseDepth / 100;
-  const flow = withFlow ? transport(width, height, geometry, inset, short * 0.35) : null;
   const falloff = glowFalloff(1, 1);
   const depth = new Float32Array(width * height), baseline = new Float32Array(width * height);
   for (let y = 0; y < Math.ceil(height / 2); y++) {
@@ -167,6 +168,24 @@ export function createLiquidData(width, height, baseDepth, withFlow = true) {
         falloff(baseInset / reach);
     }
   }
+  let needed;
+  if (withFlow && peakDepth != null) {
+    // Match the compositing cutoff, but keep all four interpolation neighbours
+    // of each visible pixel. Cells outside this footprint are never sampled.
+    const cols = Math.ceil(width / CELL) + 1;
+    const rows = Math.ceil(height / CELL) + 1;
+    const peak = short * peakDepth / 100;
+    needed = new Uint8Array(cols * rows);
+    for (let y = 0, i = 0; y < height; y++) {
+      const row = Math.floor(y / CELL) * cols;
+      for (let x = 0; x < width; x++, i++) {
+        if (depth[i] > peak && !baseline[i]) continue;
+        const cell = row + Math.floor(x / CELL);
+        needed[cell] = needed[cell + 1] = needed[cell + cols] = needed[cell + cols + 1] = 1;
+      }
+    }
+  }
+  const flow = withFlow ? transport(width, height, geometry, inset, needed) : null;
   const rimScale = Math.max(1, reach * 0.62);
   const rimTint = withFlow ? Float64Array.from(depth, inset => 0.31 + 0.14 * falloff(inset / rimScale)) : null;
   return { width, height, depth, baseline, flow, rimTint };
@@ -197,6 +216,6 @@ export function bindLiquidField({ width, height, depth, baseline, flow:transport
   };
 }
 
-export function createLiquidField(width, height, baseDepth, withFlow = true) {
-  return bindLiquidField(createLiquidData(width, height, baseDepth, withFlow));
+export function createLiquidField(width, height, baseDepth, withFlow = true, peakDepth) {
+  return bindLiquidField(createLiquidData(width, height, baseDepth, withFlow, peakDepth));
 }

@@ -1,7 +1,7 @@
 import { createEventProfiles } from "./events.js";
 import { paintGlow } from "./glow-field.js";
 import { createMotionRenderer, randomizeMotionStarts } from "./glow-motion.js";
-import { createMotionPrep } from "./motion-prep.js";
+import { createMotionPrep, peakMotionDepth } from "./motion-prep.js";
 import { createWaveGeometry, entranceTiming, waveDimmingMask } from "./entrance.js";
 
 const canvas = document.querySelector("#glow");
@@ -78,7 +78,7 @@ try {
     const version = ++activation;
     const style = model.resolve(profile, packet);
     const prepared = !still && style.brightness > 0 && style.effects.length ?
-      motionPrep.prepare(layer.getBoundingClientRect(), style.depth) : undefined;
+      motionPrep.prepare(layer.getBoundingClientRect(), style.depth, peakMotionDepth(style)) : undefined;
     if (prepared instanceof Promise) {
       prepared.then(field => {
         if (version === activation) present(profile, style, still, field);
@@ -173,7 +173,10 @@ try {
       stopConnection = undefined;
     });
     const likelyMotion = profiles.find(profile => profile.enabled && profile.values.brightness > 0 && profile.effects.length);
-    if (likelyMotion) motionPrep.prepare(layer.getBoundingClientRect(), likelyMotion.values.depth);
+    if (likelyMotion) {
+      const style = model.resolve(likelyMotion);
+      motionPrep.prepare(layer.getBoundingClientRect(), style.depth, peakMotionDepth(style));
+    }
     addEventListener("pageshow", open);
     open();
     const likelyEvent = profiles.find(profile => profile.enabled);

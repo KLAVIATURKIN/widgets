@@ -1,7 +1,7 @@
 import { createWaveEntrance, createWaveGeometry } from "./entrance.js";
 import { glowFalloff } from "./glow-field.js";
 import { createLiquidField, PHASES } from "./liquid-field.js";
-import { motionKey, motionRaster } from "./motion-prep.js";
+import { motionKey, motionRaster, peakMotionDepth } from "./motion-prep.js";
 
 const TAU = Math.PI * 2;
 const INHERITED_TINT = [232, 253, 255];
@@ -70,16 +70,17 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
   if (!context) return;
 
   const withFlow = style.effects.length > 0;
-  const key = motionKey(width, height, style.depth, withFlow);
+  const peakDepth = peakMotionDepth(style);
+  const key = motionKey(width, height, style.depth, withFlow, peakDepth);
   const cached = fieldCache.get(canvas);
   const field = prepared?.key === key ? prepared.field :
-    cached?.key === key ? cached.field : createLiquidField(width, height, style.depth, withFlow);
+    cached?.key === key ? cached.field : createLiquidField(width, height, style.depth, withFlow, peakDepth);
   fieldCache.set(canvas, { key, field });
   const { depth, baseline, flow, rimTint } = field;
 
   const frame = context.createImageData(width, height), data = frame.data;
   const short = Math.min(width, height), baseReach = short * style.depth / 100;
-  const peakReach = Math.max(baseReach, ...style.effects.map(effect => short * (effect.depth ?? style.depth) / 100));
+  const peakReach = short * peakDepth / 100;
   const extraReach = peakReach - baseReach;
   const baseStrength = style.brightness / 100, baseColor = rgb(style.color);
   const falloff = glowFalloff(1, 1);
@@ -93,7 +94,9 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
     return {
       effect, start:starts[index], custom, tint:custom ? rgb(effect["highlight-color"]).map(channel => mix(channel, 255, 0.24)) : INHERITED_TINT,
       reach:extraReach ? Math.max(0, reach - baseReach) / extraReach : 0,
-      shallow:reach < baseReach ? reach : 0,
+      // The tint falloff of a shallow highlight does not change during playback.
+      shallow:reach < baseReach ? Float64Array.from(depth,
+        inset => 1 - smooth(clamp((inset / reach - 0.58) / 0.42, 0, 1))) : null,
       signal:new Float32Array(PHASES), grid:new Float32Array(flow.count), line:new Float64Array(flow.cols)
     };
   });
@@ -163,11 +166,7 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
         let unlit = 1, unstretched = 1, weight = 0, customWeight = 0, r = 0, g = 0, b = 0;
         for (const layer of active) {
           let energy = clamp(field.sampleRow(layer.line, x), 0, 1);
-          if (layer.shallow) {
-            // A shallow effect tints only the outer glow, without shrinking
-            // the wider base that remains visible behind it.
-            energy *= 1 - smooth(clamp((inset / layer.shallow - 0.58) / 0.42, 0, 1));
-          }
+          if (layer.shallow) energy *= layer.shallow[i];
           if (!energy) continue;
           unlit *= 1 - energy;
           if (layer.reach) unstretched *= 1 - layer.reach * Math.pow(energy, 0.82);
