@@ -1,3 +1,4 @@
+import { createWasmPainter } from "./wasm-painter.js";
 import { createWaveEntrance, createWaveGeometry } from "./entrance.js";
 import { glowFalloff } from "./glow-field.js";
 import { createLiquidField, PHASES } from "./liquid-field.js";
@@ -61,7 +62,7 @@ function fillSwell(signal, lobes, width, time) {
   }
 }
 
-export function createMotionRenderer(canvas, style, { starts = [], waveDuration = 0, waveGeometry, prepared, box = canvas.getBoundingClientRect() } = {}) {
+export function createMotionRenderer(canvas, style, { starts = [], waveDuration = 0, waveGeometry, prepared, executable, box = canvas.getBoundingClientRect() } = {}) {
   if (!box.width || !box.height || (!style.effects.length && !waveDuration) || style.brightness <= 0) return;
   const { width, height } = motionRaster(box.width, box.height);
   if (canvas.width !== width) canvas.width = width;
@@ -95,11 +96,15 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
       effect, start:starts[index], custom, tint:custom ? rgb(effect["highlight-color"]).map(channel => mix(channel, 255, 0.24)) : INHERITED_TINT,
       reach:extraReach ? Math.max(0, reach - baseReach) / extraReach : 0,
       // The tint falloff of a shallow highlight does not change during playback.
+      shallowReach:reach < baseReach ? reach : 0,
       shallow:reach < baseReach ? Float64Array.from(depth,
         inset => 1 - smooth(clamp((inset / reach - 0.58) / 0.42, 0, 1))) : null,
       signal:new Float32Array(PHASES), grid:new Float32Array(flow.count), line:new Float64Array(flow.cols)
     };
   });
+
+  const paintWasm = executable === false ? undefined : createWasmPainter(field, width, height,
+    [baseReach, extraReach, peakReach, baseStrength, ...baseColor], frame, executable);
 
   function paintBase() {
     if (showedBase) return false;
@@ -129,9 +134,16 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
       fillSwell(layer.signal, lobes, layer.effect.width, time);
       return true;
     });
+    const entrance = waveEntrance && !still && time < waveDuration ? waveEntrance(time / waveDuration) : null;
+    if (active.length && !entrance && paintWasm) {
+      showedBase = false;
+      context.putImageData(paintWasm(active), 0, 0);
+      if (canvas.dataset) canvas.dataset.renderer = "wasm";
+      return true;
+    }
+    if (canvas.dataset && canvas.dataset.renderer !== "js") canvas.dataset.renderer = "js";
     if (active.length >= 3) flow.applyMany(active);
     else for (const layer of active) flow.apply(layer.signal, layer.grid);
-    const entrance = waveEntrance && !still && time < waveDuration ? waveEntrance(time / waveDuration) : null;
     if (!active.length && !entrance) return paintBase();
     showedBase = false;
     if (!active.length) {

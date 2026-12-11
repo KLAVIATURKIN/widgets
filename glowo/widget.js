@@ -1,6 +1,7 @@
 import { createEventProfiles } from "./events.js";
 import { paintGlow } from "./glow-field.js";
 import { createMotionRenderer, randomizeMotionStarts } from "./glow-motion.js";
+import { loadGlowWasm } from "./wasm-painter.js";
 import { createMotionPrep, peakMotionDepth } from "./motion-prep.js";
 import { createWaveGeometry, entranceTiming, waveDimmingMask } from "./entrance.js";
 
@@ -19,6 +20,7 @@ try {
   const model = createEventProfiles(schema);
   const params = new URLSearchParams(location.search);
   let profiles = model.read(params), current, effect, previousStyle;
+  if (preview || profiles.some(profile => profile.enabled && profile.effects.length)) await loadGlowWasm();
   let stopConnection, previewMode, shownProfile, highlight;
   let motion, animationFrame, startedAt, stillFrame, lastFrame;
   let starts, waveDuration, waveGeometry;

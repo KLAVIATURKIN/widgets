@@ -65,3 +65,9 @@ public class CPHInline
 Open an event card, then right-click **Color**, **Dimming color**, or the **Highlight color** inside an effect and select a hexadecimal value in the packet (for the example above, `args.color`). Each color can bind to a different value. The binding menu shows the same packet as the Event inspector. Use a matching event or test button to inspect the fields that event provides. The binding only accepts `#RRGGBB`; the color you set in the card is the fallback for missing or invalid values. Custom cards, their settings, and bindings are saved as separate URL parameters, for example `raid.color=%23ffd28c&raid.depth=18&bind.raid.color=event.args.color&custom-1.name=Golden+Reward`. The widget reads these parameters and resolves bindings itself. Unchanged values and captured payloads are not included. Older URLs with an `eventProfiles` parameter still work and are rewritten in the readable format when copied from settings.
 
 For an offline check, run `python -m http.server 7474 --bind 127.0.0.1` from the repository root and open `http://127.0.0.1:7474/glowo/settings/index.html`.
+
+## Experimental CPU WebAssembly renderer
+
+This branch keeps timing, the entrance ring, settings, and Streamer.bot events in JavaScript. After the entrance, an optional WebAssembly SIMD kernel computes the moving halo pixels on the CPU; it does not use WebGL or WebGPU. The widget falls back to the current JavaScript renderer if the asset cannot be fetched, compiled, or instantiated.
+
+The checked-in binary runs without a build step in OBS. To regenerate it, run `sh glowo/wasm/build.sh` with Clang 19 and `wasm-ld` on your PATH, then run `node --test .common/tests/*.test.mjs`. JavaScript reads the binary as bytes, so it does not require the HTTP server to advertise a WebAssembly-specific MIME type.

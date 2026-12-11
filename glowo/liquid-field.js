@@ -198,7 +198,7 @@ export function bindLiquidField({ width, height, depth, baseline, flow:transport
   for (let x = 0; x < width; x++) xMix[x] = ((x + 0.5) / CELL) % 1;
   for (let y = 0; y < height; y++) yMix[y] = ((y + 0.5) / CELL) % 1;
   return {
-    depth, baseline, flow, rimTint,
+    depth, baseline, flow, rimTint, transportData:transport,
     cell(x, y) { return Math.floor((y + 0.5) / CELL) * flow.cols + Math.floor((x + 0.5) / CELL); },
     row(grid, line, y) {
       const row = Math.floor(y / CELL) * flow.cols, f = yMix[y];
