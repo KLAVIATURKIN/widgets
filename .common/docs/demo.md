@@ -88,7 +88,11 @@ my-widget/
 
 ## Editing the shared settings UI
 
-- `.common/settings/studio.js` wires the editor components to settings state, the preview, and Streamer.bot.
-- `components/inputs/` contains the text, number, boolean, color, and choice controls. `components/cards/` contains the setting card, help rail, and expandable dependent settings that those controls share.
-- `components/view/` contains the sidebar, WebSocket endpoint, Event Inspector, preview, link bar, and right-click event picker. The JSON tree and condition composer are separate parts of the picker.
-- Edit the CSS beside its component. `studio.css` loads those stylesheets; the editor runs directly from static files with no build step.
+Start in `.common/settings/settings.js` to follow an edit from a field to the URL and preview.
+`settings.css` loads component styles in cascade order. Both run directly from static files.
+
+- `model/` loads the schema and owns URLs, values and bindings.
+- `card/type/index.js` maps schema types to controls. Use `number.js` for numeric fields. The variants in `number/variants.js` recognize duration (s), percentages (%), speed (laps/s), multipliers (×) and pixel sizes (px). Each schema still supplies its own bounds, step, unit and slider flag.
+- `card/field.js` combines the input, binding controls and optional dependent settings. Event cards share its row, help rail and disclosure behavior.
+- `layout/` contains the sidebar, group tabs and link bar. `binding/` handles the JSON picker and condition composer.
+- `events/` composes built-in and custom event cards, nested effects and the inspector. `preview/` handles the iframe and preview-only mode. `connection/` owns the WebSocket endpoint and connection lifecycle.

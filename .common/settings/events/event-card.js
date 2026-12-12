@@ -1,0 +1,84 @@
+import { el } from "../dom.js";
+import { createRow } from "../card/row.js";
+import { createDisclosure } from "../card/disclosure.js";
+import { createRemoveButton } from "../card/remove-button.js";
+import { createBooleanInput } from "../card/type/checkbox.js";
+import { createCustomName } from "./custom-name.js";
+import { createProfileFields } from "./profile-fields.js";
+
+// Both event kinds share a toggle and details; only custom events are editable and removable.
+export function createEventCard(
+  profile,
+  {
+    model,
+    getProfiles,
+    expanded,
+    expandedFields,
+    highlight,
+    openPicker,
+    onChange,
+    onRemove,
+    onRename,
+    rerender,
+    tell
+  }
+) {
+  const help = {
+    id: "profile-" + profile.id,
+    label: profile.builtIn ? profile.name : "Custom event",
+    help: profile.builtIn
+      ? "Enable this event in OBS and fine-tune its effect."
+      : "Use the same event name in your Streamer.bot Action."
+  };
+  const { card, row, title, controls } = createRow(help, () => {});
+  card.classList.add("event-profile");
+  card.dataset.profile = profile.id;
+  const details = createDisclosure({
+    id: profile.id,
+    label: profile.name,
+    bodyId: "profile-details-" + profile.id,
+    expanded,
+    row
+  });
+  const { input: toggle } = createBooleanInput(
+    {},
+    {
+      getValue: () => profile.enabled,
+      onChange(value) {
+        profile.enabled = value;
+        onChange();
+      }
+    }
+  );
+  toggle.setAttribute("aria-label", "Enable " + profile.name);
+  controls.append(toggle, details.pencil);
+  if (profile.builtIn) {
+    title.append(el("h3", { textContent: profile.name }));
+  } else {
+    title.append(
+      createCustomName(profile, {
+        model,
+        getProfiles,
+        tell,
+        toggle,
+        pencil: details.pencil,
+        onRename,
+        onChange
+      })
+    );
+    controls.append(createRemoveButton("Remove event", () => onRemove(profile)));
+  }
+
+  details.group.append(
+    ...createProfileFields(profile, {
+      model,
+      expanded: expandedFields,
+      highlight,
+      openPicker,
+      onChange,
+      rerender
+    })
+  );
+  card.append(details.body);
+  return card;
+}

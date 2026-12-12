@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, literal, connect, evaluateCondition } from "../settings/config.js";
+import { settingsGroups } from "../settings/model/schema.js";
+import { flatten, ipv4, decode, encode, resolve, readPath, literal, connect, evaluateCondition } from "../runtime/config.js";
 import { normalizePacket, protocol, samples } from "../../demo/events.js";
 
 const schema = JSON.parse(await readFile(new URL("../../demo/settings/settings.json", import.meta.url), "utf8"));

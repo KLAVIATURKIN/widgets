@@ -1,4 +1,4 @@
-import { editorFor } from "./settings-context.js";
+import { editorFor } from "./model/resources.js";
 
 const frame = document.getElementById("settingsEditor");
 try {

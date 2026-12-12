@@ -37,7 +37,7 @@ for (const [path, moduleCount] of [["demo/index.html",3], ["demo/settings/index.
         }
       }
       const workers = /new WorkerClass\(new URL\(["']([^"']+)["'], import\.meta\.url\)/g;
-      for (const ref of [...code.matchAll(/^import .+ from ["']([^"']+)["']/gm), ...code.matchAll(imports), ...code.matchAll(workers)]) {
+      for (const ref of [...code.matchAll(/^import\s+(?:\{[^}]*\}|[^;\n]+)\s+from ["']([^"']+)["']/gm), ...code.matchAll(imports), ...code.matchAll(workers)]) {
         await checkScript(new URL(ref[1], url));
       }
     }
@@ -52,9 +52,19 @@ for (const [path, moduleCount] of [["demo/index.html",3], ["demo/settings/index.
         ...scripts.map(file => new URL(file, assets).href)
       ]);
       assert.deepEqual(seen, expected, "The entry point must reach every runtime module, including the worker");
-    } else if (moduleCount !== null) assert.equal(seen.size, moduleCount);
-    else for (const component of ["inputs/text-input", "inputs/boolean-input", "cards/setting-card", "view/left-side", "view/event-view"]) {
-      assert.ok(seen.has(new URL(".common/settings/components/" + component + ".js", root).href), component);
+    } else if (path === ".common/settings/index.html") {
+      assert.deepEqual(refs.map((ref) => ref[1]), ["./settings.js"]);
+      assert.match(html, /<link rel="stylesheet" href="\.\/settings\.css">/);
+      const folder = new URL("./", page);
+      const files = await readdir(folder, { recursive: true });
+      const scripts = files.filter((file) => file.endsWith(".js") && file !== "settings-loader.js");
+      const expected = new Set([
+        new URL(".common/runtime/config.js", root).href,
+        ...scripts.map((file) => new URL(file, folder).href)
+      ]);
+      assert.deepEqual(seen, expected, "The editor entry point must reach every editor module");
+    } else {
+      assert.equal(seen.size, moduleCount);
     }
   });
 }
@@ -79,9 +89,10 @@ test("the shared editor loads component CSS through both static URL mappings", a
       const css = await readFile(physicalURL(url), "utf8");
       for (const [, ref] of css.matchAll(/^@import "([^"]+)";/gm)) await checkStyle(new URL(ref, url));
     }
-    await checkStyle(new URL(prefix + "/settings/studio.css", root));
-    for (const component of ["inputs/text-input", "inputs/boolean-input", "cards/setting-card", "view/left-side", "view/event-view"]) {
-      assert.ok(seen.has(new URL(prefix + "/settings/components/" + component + ".css", root).href), component);
-    }
+    await checkStyle(new URL(prefix + "/settings/settings.css", root));
+    const files = await readdir(new URL(".common/settings/", root), { recursive: true });
+    const styles = files.filter((file) => file.endsWith(".css") && file !== "settings-shell.css");
+    const expected = new Set(styles.map((file) => new URL(prefix + "/settings/" + file, root).href));
+    assert.deepEqual(seen, expected, "The shared stylesheet must reach every editor style");
   }
 });

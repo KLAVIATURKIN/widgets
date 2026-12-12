@@ -1,0 +1,25 @@
+@import "./layout/base.css";
+@import "./card/field.css";
+@import "./card/help.css";
+@import "./card/dependents.css";
+@import "./events/effect-list.css";
+@import "./card/remove-button.css";
+@import "./card/type/text-input.css";
+@import "./card/type/number.css";
+@import "./card/type/checkbox.css";
+@import "./card/type/switch.css";
+@import "./card/type/color.css";
+@import "./layout/sidebar.css";
+@import "./events/inspector.css";
+@import "./binding/picker.css";
+@import "./events/profiles.css";
+@import "./binding/event-tree.css";
+@import "./binding/condition-composer.css";
+@import "./connection/endpoint.css";
+@import "./layout/link-bar.css";
+@import "./preview/frame.css";
+
+.workbench{width:100%;height:100%;display:grid;grid-template-columns:clamp(390px,36vw,535px) minmax(0,1fr)}
+body{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.workbench{min-height:0}
+@media(max-width:740px){.workbench{grid-template-columns:1fr;grid-template-rows:minmax(150px,34dvh) minmax(0,1fr)}}

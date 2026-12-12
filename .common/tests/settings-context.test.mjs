@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { editorFor, resourcesFor } from "../settings/settings-context.js";
+import { editorFor, resourcesFor } from "../settings/model/resources.js";
 
 test("one launcher opens the shared editor under a Streamer.bot mapping", () => {
   const base = "http://127.0.0.1:7474/widgets/";
@@ -33,7 +33,7 @@ test("widget selection cannot point outside the intended static folder", () => {
 });
 
 test("widget shell contains only the shared approach; editor controls have one source", async () => {
-  const paths = ["demo/settings/index.html", ".common/settings/index.html", ".common/settings/components/view/left-side.js", ".common/settings/components/view/condition-composer.js"];
+  const paths = ["demo/settings/index.html", ".common/settings/index.html", ".common/settings/layout/sidebar.js", ".common/settings/binding/condition-composer.js"];
   const [shell,editor,sidebar,condition] = await Promise.all(paths.map(p=>readFile(new URL("../../" + p, import.meta.url), "utf8")));
   assert.match(shell, /settings-loader\.js/);
   assert.doesNotMatch(shell + editor, /id="form"|id="bindingModes"|id="widgetName"/);
