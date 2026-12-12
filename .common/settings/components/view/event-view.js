@@ -1,3 +1,4 @@
+import { canBindColor } from "../../config.js";
 import { el, fromMarkup } from "../dom.js";
 import { createConditionComposer } from "./condition-composer.js";
 import { createEventTree } from "./event-tree.js";
@@ -93,16 +94,17 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     $("pickTitle").textContent = field.label + " · Event data";
     $("pickHint").textContent = field.format === "text" ? "Select a field to insert its variable at the cursor." :
       condition ? "Select a field, then build a visibility condition." :
-      field.format === "number" && field.variable !== false ? "Select a number to bind it to this field." : "This control uses a fixed value. The event data is shown for reference.";
+      field.format === "number" && field.variable !== false ? "Select a number to bind it to this field." :
+      canBindColor(field) ? "Select a #RRGGBB value to bind it. The chosen color remains the fallback." : "This control uses a fixed value. The event data is shown for reference.";
     composer.reset(condition, saved);
     fillTree(activePick);
     if (!picker.open) picker.show();
     positionPicker();
   }
   function fillTree(choice) {
-    const packet = getPacket();
+    const packet = getPacket(choice.field);
     json.render({
-      field:choice.field, packet, schemaVars:schema.events[packet?.type]?.variables ?? {},
+      field:choice.field, packet, schemaVars:schema.events?.[packet?.type]?.variables ?? {},
       onPick:(key, value) => applyParameter(choice, key, value)
     });
     positionPicker();
@@ -110,7 +112,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
 
   function saveBinding(choice, binding) {
     closePicker();
-    onBinding(choice.field.id, binding);
+    onBinding(choice.field, binding);
     inspector.querySelector('[data-field="' + CSS.escape(choice.field.id) + '"] button[title="Event parameters"]')?.focus();
     tell("Applied {" + binding.key + "}");
   }

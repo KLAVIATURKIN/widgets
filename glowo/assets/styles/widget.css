@@ -1,0 +1,12 @@
+:root{color-scheme:dark}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}
+#effect{position:absolute;inset:0;opacity:0;pointer-events:none}
+#dimming{position:absolute;inset:0;z-index:0}
+#glow{position:relative;z-index:1;display:block;width:100%;height:100%}
+#effect[data-highlight="dimming"]:has(#dimming:not([hidden]))::after{
+  content:"";position:absolute;inset:4px;z-index:3;border:2px solid #77b7ff
+}
+#motion{position:absolute;inset:0;z-index:2;width:100%;height:100%}
+#effect:has(#motion:not([hidden])) #glow{visibility:hidden}
+#effect[data-highlight="glow"][data-glowing="true"] :is(#glow,#motion),
+#effect[data-highlight="motion"] #motion:not([hidden]){filter:brightness(1.35) saturate(1.2)}

@@ -1,5 +1,4 @@
-import { fromMarkup } from "../dom.js";
-import { samples } from "../../config.js";
+import { button, fromMarkup } from "../dom.js";
 
 const markup = `
 <details id="eventTools" class="events">
@@ -17,15 +16,43 @@ export function createEventInspector() {
   const label = element.querySelector("#eventLabel");
   const payload = element.querySelector("#payload");
 
+  const checks = element.querySelector(".checks");
+  const eventButtons = new Map();
+
   return {
     element,
-    onSample(showPacket) {
+    setPreviewEvents(profiles, selectedId, play) {
+      const enabled = profiles.filter(profile => profile.enabled);
+      for (const [id, control] of eventButtons) {
+        if (enabled.some(profile => profile.id === id)) continue;
+        control.remove();
+        eventButtons.delete(id);
+      }
+      if (!checks.classList.contains("event-preview-buttons")) {
+        checks.replaceChildren();
+        checks.classList.add("event-preview-buttons");
+      }
+      checks.hidden = !enabled.length;
+      enabled.forEach(({ id, name }, index) => {
+        let control = eventButtons.get(id);
+        if (!control) {
+          control = button(name, () => play(id));
+          eventButtons.set(id, control);
+        }
+        if (control.textContent !== name) control.textContent = name;
+        control.title = "Play " + name + " in the preview";
+        control.setAttribute("aria-pressed", String(id === selectedId));
+        if (checks.children[index] !== control) checks.insertBefore(control, checks.children[index] ?? null);
+      });
+    },
+    onSample(samples, showPacket) {
+      if (!samples) { checks.replaceChildren(); checks.hidden = true; return; }
       element.querySelector("#nativeTest").addEventListener("click", () => showPacket(samples.native));
       element.querySelector("#actionTest").addEventListener("click", () => showPacket(samples.action));
     },
     showPacket(packet) {
-      label.textContent = packet.source + " / " + packet.type;
-      payload.textContent = JSON.stringify(packet.data, null, 2);
+      label.textContent = packet ? packet.source + " / " + packet.type : "No event received";
+      payload.textContent = packet ? JSON.stringify(packet.data, null, 2) : "";
     }
   };
 }

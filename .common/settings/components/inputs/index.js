@@ -1,6 +1,6 @@
 import { el } from "../dom.js";
 import { createBooleanInput } from "./boolean-input.js";
-import { createChoiceInput, createFontInput } from "./choice-input.js";
+import { createChoiceInput, createSelectInput } from "./choice-input.js";
 import { createColorInput } from "./color-input.js";
 import { createNumberInput } from "./number-input.js";
 import { createTextInput } from "./text-input.js";
@@ -8,7 +8,8 @@ import { createTextInput } from "./text-input.js";
 const creators = new Map([
   ["checkbox", createBooleanInput],
   ["switch", createChoiceInput],
-  ["font", createFontInput],
+  ["font", createSelectInput],
+  ["select", createSelectInput],
   ["color", createColorInput],
   ["number", createNumberInput],
   ["text", createTextInput]

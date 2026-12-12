@@ -1,0 +1,501 @@
+{
+  "version": 1,
+  "name": "glowo",
+  "groups": [
+    {
+      "id": "events",
+      "label": "Events",
+      "fields": []
+    }
+  ],
+  "eventProfiles": {
+    "actionType": "widgets.glowo",
+    "builtIn": [
+      {
+        "id": "follow",
+        "label": "Follow",
+        "native": "Follow",
+        "color": "#63e6b9"
+      },
+      {
+        "id": "sub",
+        "label": "Sub",
+        "native": "Sub",
+        "color": "#b393ff"
+      },
+      {
+        "id": "resub",
+        "label": "ReSub",
+        "native": "ReSub",
+        "color": "#c18cff"
+      },
+      {
+        "id": "raid",
+        "label": "Raid",
+        "native": "Raid",
+        "color": "#69a3ff"
+      }
+    ],
+    "fields": [
+      {
+        "id": "glow-type",
+        "label": "Type",
+        "type": "select",
+        "default": "soft",
+        "options": [
+          {
+            "value": "soft",
+            "label": "Soft"
+          }
+        ],
+        "variable": false,
+        "previewTarget": "glow",
+        "help": "Choose the base glow and fine-tune its color and motion.",
+        "children": {
+          "fields": [
+            {
+              "id": "color",
+              "label": "Color",
+              "type": "color",
+              "default": "#78d7ff",
+              "help": "Set a fallback color or bind a #RRGGBB value from the event.",
+              "previewTarget": "glow"
+            },
+            {
+              "id": "entrance",
+              "label": "Entrance",
+              "type": "select",
+              "default": "fade",
+              "options": [
+                {
+                  "value": "fade",
+                  "label": "Fade"
+                },
+                {
+                  "value": "wave",
+                  "label": "Wave"
+                }
+              ],
+              "variable": false,
+              "previewTarget": "glow",
+              "help": "Choose how the glow appears in OBS and Dynamic preview.",
+              "children": {
+                "fields": [
+                  {
+                    "id": "entrance-fade-speed",
+                    "label": "Speed",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 1,
+                    "min": 0.01,
+                    "max": 3,
+                    "step": 0.01,
+                    "slider": true,
+                    "unit": "×",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Speed relative to a 1× entrance. Slow settings are capped by the event duration.",
+                    "showWhenParentValue": "fade"
+                  },
+                  {
+                    "id": "entrance-wave-speed",
+                    "label": "Speed",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 0.27,
+                    "min": 0.01,
+                    "max": 3,
+                    "step": 0.01,
+                    "slider": true,
+                    "unit": "×",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Speed relative to a 1× entrance. Slow settings are capped by the event duration.",
+                    "showWhenParentValue": "wave"
+                  },
+                  {
+                    "id": "entrance-origin",
+                    "label": "Origin",
+                    "type": "select",
+                    "default": "center",
+                    "options": [
+                      {
+                        "value": "center",
+                        "label": "Center"
+                      },
+                      {
+                        "value": "top",
+                        "label": "Top center"
+                      },
+                      {
+                        "value": "right",
+                        "label": "Right center"
+                      },
+                      {
+                        "value": "bottom",
+                        "label": "Bottom center"
+                      },
+                      {
+                        "value": "left",
+                        "label": "Left center"
+                      },
+                      {
+                        "value": "top-left",
+                        "label": "Top left"
+                      },
+                      {
+                        "value": "top-right",
+                        "label": "Top right"
+                      },
+                      {
+                        "value": "bottom-right",
+                        "label": "Bottom right"
+                      },
+                      {
+                        "value": "bottom-left",
+                        "label": "Bottom left"
+                      }
+                    ],
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Choose where the entrance wave starts.",
+                    "showWhenParentValue": "wave"
+                  },
+                  {
+                    "id": "entrance-wave-width",
+                    "label": "Width",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 22,
+                    "min": 1,
+                    "max": 100,
+                    "step": 1,
+                    "slider": true,
+                    "unit": "%",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Width of the soft ring as a percentage of the shorter side. Does not change the dimming boundary.",
+                    "showWhenParentValue": "wave"
+                  },
+                  {
+                    "id": "entrance-wave-brightness",
+                    "label": "Brightness",
+                    "type": "input-field",
+                    "format": "number",
+                    "default": 10,
+                    "min": 0,
+                    "max": 100,
+                    "step": 1,
+                    "slider": true,
+                    "unit": "%",
+                    "variable": false,
+                    "previewTarget": "glow",
+                    "help": "Peak brightness of the ring relative to the main glow. Use 0% to reveal the glow without a visible ring.",
+                    "showWhenParentValue": "wave"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "duration",
+        "label": "Duration",
+        "type": "input-field",
+        "format": "number",
+        "default": 3,
+        "min": 0.5,
+        "max": 30,
+        "step": 0.1,
+        "slider": true,
+        "unit": "s",
+        "variable": false,
+        "help": "Total time in seconds, including the entrance and fade out."
+      },
+      {
+        "id": "brightness",
+        "label": "Brightness",
+        "type": "input-field",
+        "format": "number",
+        "default": 62,
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "slider": true,
+        "unit": "%",
+        "variable": false,
+        "help": "How bright the glow is at the edge."
+      },
+      {
+        "id": "depth",
+        "label": "Depth",
+        "type": "input-field",
+        "format": "number",
+        "default": 10,
+        "min": 1,
+        "max": 35,
+        "step": 1,
+        "slider": true,
+        "unit": "%",
+        "variable": false,
+        "help": "How far the glow reaches inward, as a percentage of the shorter side."
+      },
+      {
+        "id": "dimming",
+        "label": "Dimming",
+        "type": "checkbox",
+        "default": true,
+        "variable": false,
+        "previewTarget": "dimming",
+        "help": "Dim the scene behind the glow while this event is active.",
+        "children": {
+          "fields": [
+            {
+              "id": "dimming-opacity",
+              "label": "Dimming opacity",
+              "type": "input-field",
+              "format": "number",
+              "default": 15,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "slider": true,
+              "unit": "%",
+              "variable": false,
+              "previewTarget": "dimming",
+              "help": "Set how much the dimming layer covers the scene."
+            },
+            {
+              "id": "dimming-color",
+              "label": "Dimming color",
+              "type": "color",
+              "default": "#000000",
+              "previewTarget": "dimming",
+              "help": "Set a fallback color for the dimming layer or bind a #RRGGBB value from the event."
+            }
+          ]
+        }
+      }
+    ],
+    "sampleArgs": {
+      "color": "#7fc8ff"
+    },
+    "effectList": {
+      "parentField": "glow-type",
+      "maxItems": 4,
+      "selector": {
+        "id": "type",
+        "label": "Effect",
+        "type": "select",
+        "default": "sweep",
+        "options": [
+          {
+            "value": "drift",
+            "label": "Drift"
+          },
+          {
+            "value": "wave",
+            "label": "Wave"
+          },
+          {
+            "value": "sweep",
+            "label": "Sweep"
+          }
+        ],
+        "variable": false,
+        "previewTarget": "motion",
+        "help": "Choose how this highlight moves along the edge."
+      },
+      "variants": {
+        "drift": [
+          {
+            "id": "count",
+            "label": "Highlights",
+            "type": "input-field",
+            "format": "number",
+            "default": 3,
+            "min": 1,
+            "max": 6,
+            "step": 1,
+            "slider": true,
+            "unit": "",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Number of highlights drifting along the edge."
+          },
+          {
+            "id": "width",
+            "label": "Width",
+            "type": "input-field",
+            "format": "number",
+            "default": 16,
+            "min": 2,
+            "max": 45,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Width of each highlight as a percentage of the perimeter."
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "type": "input-field",
+            "format": "number",
+            "default": 0.15,
+            "min": 0.01,
+            "max": 2,
+            "step": 0.01,
+            "slider": true,
+            "unit": "laps/s",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Travel speed along the perimeter in laps per second."
+          },
+          {
+            "id": "highlight-color",
+            "label": "Highlight color",
+            "type": "color",
+            "default": null,
+            "previewTarget": "motion",
+            "help": "Uses the glow color until you pick a different color or bind a #RRGGBB event value.",
+            "inherit": "color"
+          }
+        ],
+        "wave": [
+          {
+            "id": "width",
+            "label": "Width",
+            "type": "input-field",
+            "format": "number",
+            "default": 12,
+            "min": 2,
+            "max": 45,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Width of each highlight as a percentage of the perimeter."
+          },
+          {
+            "id": "depth",
+            "label": "Depth",
+            "type": "input-field",
+            "format": "number",
+            "default": 14,
+            "min": 1,
+            "max": 35,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Distance the highlight reaches inward, as a percentage of the shorter side."
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "type": "input-field",
+            "format": "number",
+            "default": 0.4,
+            "min": 0.01,
+            "max": 2,
+            "step": 0.01,
+            "slider": true,
+            "unit": "laps/s",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Travel speed along the perimeter in laps per second."
+          },
+          {
+            "id": "highlight-color",
+            "label": "Highlight color",
+            "type": "color",
+            "default": null,
+            "previewTarget": "motion",
+            "help": "Uses the glow color until you pick a different color or bind a #RRGGBB event value.",
+            "inherit": "color"
+          }
+        ],
+        "sweep": [
+          {
+            "id": "width",
+            "label": "Width",
+            "type": "input-field",
+            "format": "number",
+            "default": 22,
+            "min": 2,
+            "max": 45,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Width of each highlight as a percentage of the perimeter."
+          },
+          {
+            "id": "depth",
+            "label": "Depth",
+            "type": "input-field",
+            "format": "number",
+            "default": 16,
+            "min": 1,
+            "max": 35,
+            "step": 1,
+            "slider": true,
+            "unit": "%",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Distance the highlight reaches inward, as a percentage of the shorter side."
+          },
+          {
+            "id": "speed",
+            "label": "Speed",
+            "type": "input-field",
+            "format": "number",
+            "default": 0.35,
+            "min": 0.01,
+            "max": 2,
+            "step": 0.01,
+            "slider": true,
+            "unit": "laps/s",
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Travel speed along the perimeter in laps per second."
+          },
+          {
+            "id": "direction",
+            "label": "Direction",
+            "type": "select",
+            "default": "clockwise",
+            "options": [
+              {
+                "value": "clockwise",
+                "label": "Clockwise"
+              },
+              {
+                "value": "counterclockwise",
+                "label": "Counterclockwise"
+              }
+            ],
+            "variable": false,
+            "previewTarget": "motion",
+            "help": "Choose which way the highlight travels from the starting point."
+          },
+          {
+            "id": "highlight-color",
+            "label": "Highlight color",
+            "type": "color",
+            "default": null,
+            "previewTarget": "motion",
+            "help": "Uses the glow color until you pick a different color or bind a #RRGGBB event value.",
+            "inherit": "color"
+          }
+        ]
+      }
+    }
+  }
+}

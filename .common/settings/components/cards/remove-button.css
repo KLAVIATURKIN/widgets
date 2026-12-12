@@ -1,0 +1,3 @@
+.iconBtn.remove-button{color:#f07777;border-color:#703535;background:#321f22}
+.iconBtn.remove-button:hover,.iconBtn.remove-button:focus-visible{color:#ffb1b1;border-color:#c25f5f;background:#452629}
+.iconBtn.remove-button svg{display:block}

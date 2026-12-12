@@ -15,7 +15,7 @@ export function createChoiceInput(field, { getValue, onChange }) {
   return { input, grouped:true };
 }
 
-export function createFontInput(field, { getValue, onChange }) {
+export function createSelectInput(field, { getValue, onChange }) {
   const input = el("select");
   for (const option of field.options) input.append(el("option", { value:option.value, textContent:option.label }));
   input.value = getValue();

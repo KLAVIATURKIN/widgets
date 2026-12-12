@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Widget Settings</title>
+  <link rel="icon" href="data:,">
+  <script type="module">
+    try {
+      await import("../../.common/settings/settings-loader.js")
+        .catch(() => import("../../common/settings/settings-loader.js"));
+    } catch (error) {
+      console.error(error);
+      document.getElementById("settingsError").hidden = false;
+    }
+  </script>
+</head>
+<body>
+  <iframe id="settingsEditor" title="Widget settings" allow="clipboard-write 'self'" hidden></iframe>
+  <p id="settingsError" role="alert" hidden>Could not open the editor for this widget.</p>
+  <noscript>Enable JavaScript to open the widget settings.</noscript>
+</body>
+</html>
