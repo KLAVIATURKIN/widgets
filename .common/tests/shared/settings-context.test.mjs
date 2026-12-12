@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { editorFor, resourcesFor } from "../settings/assets/model/resources.js";
+import { editorFor, resourcesFor } from "../../settings/assets/model/resources.js";
 
 test("one launcher opens the shared editor under a Streamer.bot mapping", () => {
   const base = "http://127.0.0.1:7474/widgets/";
@@ -60,7 +60,7 @@ test("widget shell contains only the shared approach; editor controls have one s
     ".common/settings/assets/sidebar/binding/condition-composer.js"
   ];
   const [shell, editor, sidebar, condition] = await Promise.all(
-    paths.map((p) => readFile(new URL("../../" + p, import.meta.url), "utf8"))
+    paths.map((p) => readFile(new URL("../../../" + p, import.meta.url), "utf8"))
   );
   assert.match(shell, /startSettings\(\);/);
   assert.doesNotMatch(shell + editor, /id="form"|id="bindingModes"|id="widgetName"/);
@@ -82,7 +82,7 @@ test("the common HTTP alias works without exposing the dot-prefixed URL", () => 
 
 test("settings.json holds the full pretty-printed schema for each widget", async () => {
   for (const widget of ["demo", "glowo"]) {
-    const path = new URL("../../" + widget + "/settings/settings.json", import.meta.url);
+    const path = new URL("../../../" + widget + "/settings/settings.json", import.meta.url);
     const raw = await readFile(path, "utf8");
     const schema = JSON.parse(raw);
     assert.ok(schema.name);
@@ -96,7 +96,7 @@ test("settings.json holds the full pretty-printed schema for each widget", async
         "http://127.0.0.1:7474/widgets/" + alias + "/settings/assets/editor/index.html?widget=" + widget
       );
       assert.equal(ctx.eventModule.pathname, "/widgets/" + widget + "/" + events);
-      await readFile(new URL("../../" + widget + "/" + events, import.meta.url), "utf8");
+      await readFile(new URL("../../../" + widget + "/" + events, import.meta.url), "utf8");
     }
   }
 });

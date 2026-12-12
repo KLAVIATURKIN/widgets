@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { paintGlow } from "../../glowo/assets/render/geometry/glow-field.js";
-import { motionLobes, randomizeMotionStarts } from "../../glowo/assets/effects/highlights.js";
-import { createMotionRenderer } from "../../glowo/assets/render/motion.js";
-import { entranceTiming, entranceFrames, fadeOutFrames } from "../../glowo/assets/animation/timeline.js";
-import { createWaveEntrance, createWaveGeometry, waveDimmingMask } from "../../glowo/assets/animation/wave.js";
-import { createLiquidField, PHASES } from "../../glowo/assets/render/geometry/liquid-field.js";
+import { paintGlow } from "../../../glowo/assets/render/geometry/glow-field.js";
+import { motionLobes, randomizeMotionStarts } from "../../../glowo/assets/effects/highlights.js";
+import { createMotionRenderer } from "../../../glowo/assets/render/motion.js";
+import { entranceTiming, entranceFrames, fadeOutFrames } from "../../../glowo/assets/animation/timeline.js";
+import { createWaveEntrance, createWaveGeometry, waveDimmingMask } from "../../../glowo/assets/animation/wave.js";
+import { createLiquidField, PHASES } from "../../../glowo/assets/render/geometry/liquid-field.js";
 
 const sweep = { type:"sweep", direction:"clockwise", speed:0.25, width:26, depth:35 };
 const base = { color:"#49a7e8", depth:10, brightness:62 };

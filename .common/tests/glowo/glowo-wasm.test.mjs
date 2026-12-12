@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createPlayback } from "../../glowo/assets/animation/playback.js";
-import { createMotionRenderer } from "../../glowo/assets/render/motion.js";
+import { createPlayback } from "../../../glowo/assets/animation/playback.js";
+import { createMotionRenderer } from "../../../glowo/assets/render/motion.js";
 
-const binary = await readFile(new URL("../../glowo/assets/render/wasm/glow-kernel.wasm", import.meta.url));
+const binary = await readFile(new URL("../../../glowo/assets/render/wasm/glow-kernel.wasm", import.meta.url));
 const kernel = new WebAssembly.Module(binary);
 const base = { color:"#58b6f2", brightness:80, depth:15, "entrance-origin":"top",
   "entrance-wave-width":30, "entrance-wave-brightness":10 };

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 
-const root = new URL("../../", import.meta.url);
+const root = new URL("../../../", import.meta.url);
 function physicalURL(url) {
   const relative = url.href.slice(root.href.length);
   return new URL(relative.replace(/^common\//, ".common/"), root);
@@ -112,15 +112,6 @@ for (const path of [
     }
   });
 }
-
-test("glowo keeps its runtime assets beside the two entry files and the existing settings folder", async () => {
-  const folder = new URL("glowo/", root);
-  assert.deepEqual((await readdir(folder)).sort(), ["assets", "index.html", "index.js", "settings"]);
-  const html = await readFile(new URL("index.html", folder), "utf8");
-  const stylesheet = html.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
-  assert.equal(stylesheet, "assets/styles/widget.css");
-  await readFile(new URL(stylesheet, folder), "utf8");
-});
 
 test("the shared editor loads component CSS through both static URL mappings", async () => {
   for (const prefix of [".common", "common"]) {

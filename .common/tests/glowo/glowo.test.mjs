@@ -1,12 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { bindingAllowed, connect } from "../runtime/config.js";
-import { createEventProfiles } from "../../glowo/assets/events/profiles.js";
-import { glowAlpha } from "../../glowo/assets/render/geometry/glow-field.js";
+import { readFile, readdir } from "node:fs/promises";
+import { bindingAllowed, connect } from "../../runtime/config.js";
+import { createEventProfiles } from "../../../glowo/assets/events/profiles.js";
+import { glowAlpha } from "../../../glowo/assets/render/geometry/glow-field.js";
 
-const schema = JSON.parse(await readFile(new URL("../../glowo/settings/settings.json", import.meta.url), "utf8"));
+const schema = JSON.parse(await readFile(new URL("../../../glowo/settings/settings.json", import.meta.url), "utf8"));
 const model = createEventProfiles(schema);
+
+test("glowo keeps its runtime assets beside the two entry files and the existing settings folder", async () => {
+  const folder = new URL("../../../glowo/", import.meta.url);
+  assert.deepEqual((await readdir(folder)).sort(), ["assets", "index.html", "index.js", "settings"]);
+  const html = await readFile(new URL("index.html", folder), "utf8");
+  const stylesheet = html.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
+  assert.equal(stylesheet, "assets/styles/widget.css");
+  await readFile(new URL(stylesheet, folder), "utf8");
+});
 
 test("glowo profiles default to four enabled events without URL settings", () => {
   const params = new URLSearchParams();
