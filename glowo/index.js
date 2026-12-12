@@ -8,6 +8,7 @@ import { randomizeMotionStarts } from "./assets/effects/highlights.js";
 import { entranceTiming, entranceFrames, fadeOutFrames } from "./assets/animation/timeline.js";
 import { createPlayback } from "./assets/animation/playback.js";
 
+// Load the schema and URL settings, then choose live playback or editor preview.
 async function start() {
   const params = new URLSearchParams(location.search);
   const preview = params.get("preview") === "1" && parent !== window;
@@ -31,6 +32,7 @@ async function start() {
   }
 }
 
+// Warm the renderer and manage the Streamer.bot connection for the OBS source.
 function startLive(
   model,
   profiles,
@@ -39,46 +41,50 @@ function startLive(
 ) {
   let disconnect;
 
+  // Match Twitch Follow, Sub, ReSub and Raid by ID. Actions use built-in or custom event names.
   function onPacket(packet) {
-    // The schema maps Twitch Follow, Sub, ReSub and Raid by native ID.
-    // Named Actions can target those same profiles or a custom event.
     const profile = model.match(profiles, packet);
     if (profile?.enabled) {
       player.show(profile, packet);
     }
   }
 
-  function open() {
+  // Connect on startup or page restore without opening a second socket.
+  function connectToStreamerBot() {
     if (!disconnect) {
       disconnect = connect({
         host,
         port,
         source,
         protocol: model.protocol,
+        // The overlay does not display connection status.
         onStatus() {},
         onPacket
       });
     }
   }
 
+  // Stop playback and disconnect when navigating away.
   addEventListener("pagehide", () => {
     player.stopMotion();
     disconnect?.();
     disconnect = undefined;
   });
-  addEventListener("pageshow", open);
+  addEventListener("pageshow", connectToStreamerBot);
 
   player.warmMotion(profiles);
-  open();
+  connectToStreamerBot();
   player.warmBase(profiles);
 }
 
+// Show the first profile until the editor sends its selection.
 function startPreview(model, profiles, player) {
   let previewMode;
   player.show(profiles[0], undefined, true);
 
   listenToEditor({
     onHighlight: player.highlight,
+    // Static previews reflect every edit; Dynamic previews wait for an enabled trigger.
     onConfigure({ mode, trigger, query, profileId, packet }) {
       if (mode !== previewMode) {
         player.reset();
@@ -96,6 +102,7 @@ function startPreview(model, profiles, player) {
   });
 }
 
+// Coordinate one glow layer, its geometry cache and its animation timeline.
 function createPlayer(model, layer) {
   const stage = createStage(layer);
   const playback = createPlayback(stage);
@@ -103,6 +110,7 @@ function createPlayer(model, layer) {
   let activation = 0;
   let animation;
 
+  // Size the geometry for the viewport and the maximum reach of the glow and its effects.
   function prepare(style) {
     return geometry.prepare(
       layer.getBoundingClientRect(),
@@ -111,6 +119,7 @@ function createPlayer(model, layer) {
     );
   }
 
+  // Resolve event bindings and let only the latest request reach the screen.
   function show(profile, packet, still = false) {
     const version = ++activation;
     const style = model.resolve(profile, packet);
@@ -129,6 +138,7 @@ function createPlayer(model, layer) {
     }
   }
 
+  // Replace the current glow with a still frame or a timed entrance, hold and fade-out.
   function present(
     profileId,
     style,
@@ -168,6 +178,7 @@ function createPlayer(model, layer) {
       ...fadeOutFrames(release, duration)
     ], { duration });
     animation = fade;
+    // A previous fade must not stop a newer event.
     fade.onfinish = () => {
       if (animation === fade) {
         playback.stop();
@@ -175,6 +186,7 @@ function createPlayer(model, layer) {
     };
   }
 
+  // Cancel playback and invalidate pending work when the preview mode changes.
   function reset() {
     activation++;
     animation?.cancel();
@@ -182,6 +194,7 @@ function createPlayer(model, layer) {
     layer.style.opacity = "";
   }
 
+  // Prepare the first enabled motion profile before its event arrives.
   function warmMotion(profiles) {
     const profile = profiles.find(candidate =>
       candidate.enabled && candidate.values.brightness > 0 && candidate.effects.length
@@ -191,16 +204,20 @@ function createPlayer(model, layer) {
     }
   }
 
+  // Prepaint the first enabled halo while the layer is transparent.
   function warmBase(profiles) {
     const profile = profiles.find(candidate => candidate.enabled);
     if (!profile) {
       return;
     }
+
+    // Never paint over an event that arrived before the idle callback.
     function drawIfIdle() {
       if (!activation) {
         stage.drawBase(model.resolve(profile), layer.getBoundingClientRect());
       }
     }
+
     if (typeof requestIdleCallback === "function") {
       requestIdleCallback(drawIfIdle);
     } else {
@@ -209,6 +226,7 @@ function createPlayer(model, layer) {
   }
 
   addEventListener("resize", playback.resize);
+  // Discard pending geometry before releasing the worker.
   addEventListener("pagehide", () => {
     activation++;
     geometry.close();
