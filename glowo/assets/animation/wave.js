@@ -20,13 +20,14 @@ export function createWaveGeometry(width, height, origin, depth) {
   };
 }
 
-export function waveDimmingMask(geometry, progress) {
+export function waveDimmingMask(geometry, progress, color = "#000000") {
   if (progress >= 1) return "";
   if (progress <= 0) return "linear-gradient(transparent, transparent)";
   const { x, y, halfWidth } = geometry;
   const radius = geometry.radius(progress);
+  const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)).join(" ");
   const stops = [0, 0.25, 0.5, 0.75, 1].map(t =>
-    `rgb(0 0 0 / ${1 - smooth(t)}) ${radius + (2 * t - 1) * halfWidth}px`
+    `rgb(${rgb} / ${1 - smooth(t)}) ${radius + (2 * t - 1) * halfWidth}px`
   );
   return `radial-gradient(circle at ${x}px ${y}px, ${stops.join(", ")})`;
 }
@@ -45,6 +46,7 @@ export function createWaveEntrance(width, height, geometry, strength, widthPerce
     const radius = geometry.radius(progress);
     const ringStrength = strength * smooth(clamp(progress * 7)) * smooth(clamp((1 - progress) * 8));
     return {
+      distance, radius, halfWidth, ringHalfWidth, ringStrength,
       reveal(i) {
         return smooth(clamp((radius + halfWidth - distance[i]) / (2 * halfWidth)));
       },

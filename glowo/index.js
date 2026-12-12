@@ -3,7 +3,7 @@ import { createEventProfiles } from "./assets/events/profiles.js";
 import { listenToEditor } from "./assets/preview/bridge.js";
 import { createStage } from "./assets/render/stage.js";
 import { createMotionPrep, peakMotionDepth } from "./assets/render/geometry/motion-prep.js";
-import { loadGlowWasm } from "./assets/render/wasm/painter.js";
+import { loadGlowWasm, warmGlowWasm } from "./assets/render/wasm/painter.js";
 import { randomizeMotionStarts } from "./assets/effects/highlights.js";
 import { entranceTiming, entranceFrames, fadeOutFrames } from "./assets/animation/timeline.js";
 import { createPlayback } from "./assets/animation/playback.js";
@@ -200,7 +200,7 @@ function createPlayer(model, layer) {
       candidate.enabled && candidate.values.brightness > 0 && candidate.effects.length
     );
     if (profile) {
-      prepare(model.resolve(profile));
+      Promise.resolve(prepare(model.resolve(profile))).then(warmGlowWasm);
     }
   }
 

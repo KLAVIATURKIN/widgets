@@ -5,6 +5,7 @@ let load;
 let powerTables;
 const LANES = 4;
 const SEGMENTS = 2048;
+const painters = new WeakMap();
 
 export function loadGlowWasm() {
   if (typeof WebAssembly !== "object") return;
@@ -36,58 +37,93 @@ function reachTables() {
   return powerTables = { curve, scale };
 }
 
+// Upload the likely event's geometry during startup, not on its first frame.
+export function warmGlowWasm(prepared) {
+  if (prepared) getKernel(prepared.field, prepared.width, prepared.height, module);
+}
+
 export function createWasmPainter(field, width, height, scene, frame, executable = module) {
+  const draw = getKernel(field, width, height, executable);
+  if (draw) return (active, wave) => draw(scene, frame, active, wave);
+}
+
+function getKernel(field, width, height, executable) {
   if (!executable || !field.transportData) return;
   try {
-    const { memory, __heap_base, render } = new WebAssembly.Instance(executable).exports;
-    const { cols, count, offsets, taps, coefficients } = field.transportData;
-    const { curve, scale } = reachTables();
-    let next = Number(__heap_base.value);
-    const reserve = (Type, length) => {
-      const size = Type.BYTES_PER_ELEMENT;
-      next = Math.ceil(next / size) * size;
-      const at = next;
-      next += length * size;
-      return { Type, at, length };
-    };
-    const pixels = reserve(Uint8ClampedArray, frame.data.length);
-    const depth = reserve(Float32Array, field.depth.length);
-    const baseline = reserve(Float32Array, field.baseline.length);
-    const rim = reserve(Float64Array, field.rimTint.length);
-    const ends = reserve(Uint32Array, offsets.length);
-    const indices = reserve(Uint16Array, taps.length);
-    const weights = reserve(Float32Array, coefficients.length);
-    const signals = reserve(Float64Array, PHASES * LANES);
-    const grid = reserve(Float32Array, count * LANES);
-    const row = reserve(Float64Array, cols * LANES);
-    const layers = reserve(Float64Array, 6 * LANES);
-    const style = reserve(Float64Array, scene.length);
-    const easing = reserve(Float64Array, curve.length);
-    const powers = reserve(Float64Array, scale.length);
-    const config = reserve(Uint32Array, 18);
-    const pages = Math.ceil((next - memory.buffer.byteLength) / 65536);
-    if (pages > 0) memory.grow(pages);
-    const view = ({ Type, at, length }) => new Type(memory.buffer, at, length);
-    view(config).set([width, height, cols, count, ...[pixels, depth, baseline, rim, ends,
-      indices, weights, signals, grid, row, layers, style, easing, powers].map(buffer => buffer.at)]);
-    for (const [region, data] of [[depth, field.depth], [baseline, field.baseline], [rim, field.rimTint],
-      [ends, offsets], [indices, taps], [weights, coefficients], [style, scene], [easing, curve], [powers, scale]]) {
-      view(region).set(data);
+    // A prepared field is immutable and shared across alerts. Only the scene
+    // and effect signals change; keep the large geometry buffers in WASM.
+    let cached = painters.get(field);
+    if (cached?.executable !== executable) {
+      cached = { executable, draw: createKernel(field, width, height, executable) };
+      painters.set(field, cached);
     }
-    const energy = view(signals), params = view(layers), rgba = view(pixels);
-    const direct = typeof ImageData === "function";
-    const output = direct ? new ImageData(rgba, width, height) : frame;
-    return active => {
-      for (let lane = 0; lane < active.length; lane++) {
-        const { signal, reach, shallowReach, tint, custom } = active[lane];
-        params.set([reach, shallowReach, ...tint, Number(custom)], lane * 6);
-        for (let i = 0; i < signal.length; i++) energy[LANES * i + lane] = signal[i];
-      }
-      render(config.at, active.length);
-      if (!direct) output.data.set(rgba);
-      return output;
-    };
+    return cached.draw;
   } catch {
     return undefined;
   }
+}
+
+function createKernel(field, width, height, executable) {
+  const { memory, __heap_base, render, renderWave } = new WebAssembly.Instance(executable).exports;
+  if (typeof renderWave !== "function") throw new Error("Missing Wave renderer");
+  const { cols, count, offsets, taps, coefficients } = field.transportData;
+  const { curve, scale } = reachTables();
+  let next = Number(__heap_base.value);
+  const reserve = (Type, length) => {
+    const size = Type.BYTES_PER_ELEMENT;
+    next = Math.ceil(next / size) * size;
+    const at = next;
+    next += length * size;
+    return { Type, at, length };
+  };
+  const pixels = reserve(Uint8ClampedArray, width * height * 4);
+  const distances = reserve(Float32Array, width * height);
+  const depth = reserve(Float32Array, field.depth.length);
+  const baseline = reserve(Float32Array, field.baseline.length);
+  const rim = reserve(Float64Array, field.rimTint.length);
+  const ends = reserve(Uint32Array, offsets.length);
+  const indices = reserve(Uint16Array, taps.length);
+  const weights = reserve(Float32Array, coefficients.length);
+  const signals = reserve(Float64Array, PHASES * LANES);
+  const grid = reserve(Float32Array, count * LANES);
+  const row = reserve(Float64Array, cols * LANES);
+  const layers = reserve(Float64Array, 6 * LANES);
+  const style = reserve(Float64Array, 7);
+  const easing = reserve(Float64Array, curve.length);
+  const powers = reserve(Float64Array, scale.length);
+  const config = reserve(Uint32Array, 18);
+  const pages = Math.ceil((next - memory.buffer.byteLength) / 65536);
+  if (pages > 0) memory.grow(pages);
+  const view = ({ Type, at, length }) => new Type(memory.buffer, at, length);
+  view(config).set([width, height, cols, count, ...[pixels, depth, baseline, rim, ends,
+    indices, weights, signals, grid, row, layers, style, easing, powers].map(buffer => buffer.at)]);
+  for (const [region, data] of [[depth, field.depth], [baseline, field.baseline], [rim, field.rimTint],
+    [ends, offsets], [indices, taps], [weights, coefficients], [easing, curve], [powers, scale]]) {
+    view(region).set(data);
+  }
+  const energy = view(signals), params = view(layers), rgba = view(pixels);
+  const output = typeof ImageData === "function" ? new ImageData(rgba, width, height) : null;
+  const sceneParams = view(style);
+  const distanceMap = view(distances);
+  let lastDistance;
+  return (scene, frame, active, wave) => {
+    sceneParams.set(scene);
+    for (let lane = 0; lane < active.length; lane++) {
+      const { signal, reach, shallowReach, tint, custom } = active[lane];
+      params.set([reach, shallowReach, ...tint, Number(custom)], lane * 6);
+      for (let i = 0; i < signal.length; i++) energy[LANES * i + lane] = signal[i];
+    }
+    if (wave) {
+      if (lastDistance !== wave.distance) {
+        distanceMap.set(wave.distance);
+        lastDistance = wave.distance;
+      }
+      renderWave(config.at, active.length, distances.at, wave.radius, wave.halfWidth,
+        wave.ringHalfWidth, wave.ringStrength);
+    } else {
+      render(config.at, active.length);
+    }
+    if (!output) frame.data.set(rgba);
+    return output ?? frame;
+  };
 }

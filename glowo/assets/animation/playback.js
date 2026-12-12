@@ -9,11 +9,19 @@ export function createPlayback(stage) {
   let animationFrame, startedAt, lastFrame;
   let render, waveGeometry;
 
+  function clearDimmingWave() {
+    if (dimming.style.backgroundImage) {
+      dimming.style.willChange = "";
+      dimming.style.backgroundImage = "";
+      dimming.style.backgroundColor = style["dimming-color"];
+    }
+  }
+
   function stop() {
     cancelAnimationFrame(animationFrame);
     animationFrame = undefined;
     canvas.hidden = true;
-    dimming.style.maskImage = "";
+    clearDimmingWave();
   }
 
   function draw(now) {
@@ -25,8 +33,19 @@ export function createPlayback(stage) {
       return;
     }
 
-    if (!dimming.hidden && waveGeometry && (entering || dimming.style.maskImage)) {
-      dimming.style.maskImage = waveDimmingMask(waveGeometry, seconds / waveDuration);
+    if (!dimming.hidden && waveGeometry) {
+      if (entering) {
+        // Paint the tinted gradient once instead of masking a second full-size
+        // surface. Keep opacity separate until the wave becomes a solid fill.
+        if (!dimming.style.backgroundImage) {
+          dimming.style.willChange = "opacity";
+          dimming.style.backgroundColor = "transparent";
+        }
+        dimming.style.backgroundImage = waveDimmingMask(waveGeometry, seconds / waveDuration, style["dimming-color"]);
+      } else {
+        clearDimmingWave();
+        waveGeometry = undefined;
+      }
     }
     if (render && (entering || now - lastFrame >= FRAME_INTERVAL || still)) {
       const moving = render(seconds, still);

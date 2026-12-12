@@ -79,6 +79,6 @@ Start at `glowo/index.js` to follow an event from Streamer.bot or the editor thr
 
 ## Experimental CPU WebAssembly renderer
 
-This branch keeps timing, the entrance ring, settings, and Streamer.bot events in JavaScript. After the entrance, an optional WebAssembly SIMD kernel computes the moving halo pixels on the CPU; it does not use WebGL or WebGPU. The widget falls back to the current JavaScript renderer if the asset cannot be fetched, compiled, or instantiated.
+JavaScript handles timing, settings and Streamer.bot events. An optional WebAssembly SIMD kernel computes the moving halo on the CPU, including the entrance ring while effects are active. It reuses prepared geometry between alerts and does not use WebGL or WebGPU. A Wave without moving effects uses JavaScript alone. If the WASM asset is unavailable or incompatible, the widget renders the effects in JavaScript too.
 
 The checked-in binary runs without a build step in OBS. To regenerate it, run `sh glowo/assets/render/wasm/build.sh` with Clang 19 and `wasm-ld` on your PATH, then run `node --test .common/tests/*.test.mjs`. JavaScript reads the binary as bytes, so it does not require the HTTP server to advertise a WebAssembly-specific MIME type.

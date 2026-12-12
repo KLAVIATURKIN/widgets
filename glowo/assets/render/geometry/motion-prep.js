@@ -28,7 +28,7 @@ export function createMotionPrep(WorkerClass = globalThis.Worker) {
     active = undefined;
     let prepared;
     if (data) {
-      prepared = { key, field:bindLiquidField(data) };
+      prepared = { key, width:data.width, height:data.height, field:bindLiquidField(data) };
       fields.set(key, prepared);
       if (fields.size > MAX_FIELDS) fields.delete(fields.keys().next().value);
     }

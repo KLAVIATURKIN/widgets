@@ -12,6 +12,16 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const rgb = hex => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16));
 
+// Only the JS fallback samples per-pixel attenuation from a table. WASM
+// computes it directly for visible pixels and needs no copy of this array.
+function shallowAttenuation(depth, reach) {
+  const values = new Float64Array(depth.length);
+  for (let i = 0; i < depth.length; i++) {
+    values[i] = 1 - smooth(clamp((depth[i] / reach - 0.58) / 0.42, 0, 1));
+  }
+  return values;
+}
+
 export function createMotionRenderer(canvas, style, { starts = [], waveDuration = 0, waveGeometry, prepared, executable, box = canvas.getBoundingClientRect() } = {}) {
   if (!box.width || !box.height || (!style.effects.length && !waveDuration) || style.brightness <= 0) return;
   const { width, height } = motionRaster(box.width, box.height);
@@ -39,6 +49,9 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
   const waveEntrance = waveDuration && createWaveEntrance(width, height,
     waveGeometry ?? createWaveGeometry(box.width, box.height, style["entrance-origin"], style.depth),
     baseStrength * style["entrance-wave-brightness"] / 100, style["entrance-wave-width"]);
+  const paintWasm = executable === false ? undefined : createWasmPainter(field, width, height,
+    [baseReach, extraReach, peakReach, baseStrength, ...baseColor], frame, executable);
+
   const layers = style.effects.map((effect, index) => {
     const custom = Boolean(effect["highlight-color"] && effect["highlight-color"] !== style.color);
     const reach = short * (effect.depth ?? style.depth) / 100;
@@ -47,14 +60,12 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
       reach:extraReach ? Math.max(0, reach - baseReach) / extraReach : 0,
       // The tint falloff of a shallow highlight does not change during playback.
       shallowReach:reach < baseReach ? reach : 0,
-      shallow:reach < baseReach ? Float64Array.from(depth,
-        inset => 1 - smooth(clamp((inset / reach - 0.58) / 0.42, 0, 1))) : null,
-      signal:new Float32Array(PHASES), grid:new Float32Array(flow.count), line:new Float64Array(flow.cols)
+      shallow:!paintWasm && reach < baseReach ? shallowAttenuation(depth, reach) : null,
+      signal:new Float32Array(PHASES),
+      grid:paintWasm ? null : new Float32Array(flow.count),
+      line:paintWasm ? null : new Float64Array(flow.cols)
     };
   });
-
-  const paintWasm = executable === false ? undefined : createWasmPainter(field, width, height,
-    [baseReach, extraReach, peakReach, baseStrength, ...baseColor], frame, executable);
 
   function paintBase() {
     if (showedBase) return false;
@@ -85,10 +96,10 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
       return true;
     });
     const entrance = waveEntrance && !still && time < waveDuration ? waveEntrance(time / waveDuration) : null;
-    if (active.length && !entrance && paintWasm) {
+    if (active.length && paintWasm) {
       showedBase = false;
-      context.putImageData(paintWasm(active), 0, 0);
-      if (canvas.dataset) canvas.dataset.renderer = "wasm";
+      context.putImageData(paintWasm(active, entrance), 0, 0);
+      if (canvas.dataset && canvas.dataset.renderer !== "wasm") canvas.dataset.renderer = "wasm";
       return true;
     }
     if (canvas.dataset && canvas.dataset.renderer !== "js") canvas.dataset.renderer = "js";

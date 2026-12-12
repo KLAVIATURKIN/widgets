@@ -40,8 +40,10 @@ static inline uint8_t rgb_byte(double x) {
     return (uint8_t)__builtin_nearbyint(x);
 }
 
-__attribute__((export_name("render")))
-void render(const uint32_t *config, unsigned active) {
+// Keep the steady-state loop free of wave math by specializing both entry points.
+static inline __attribute__((always_inline))
+void paint(const uint32_t *config, unsigned active, const float *distance,
+           double radius, double half_width, double ring_width, double ring_strength) {
     const unsigned width = config[WIDTH], height = config[HEIGHT], cols = config[COLS];
     const unsigned cells = config[CELLS];
     uint8_t *pixels = AT(uint8_t, PIXELS);
@@ -77,8 +79,19 @@ void render(const uint32_t *config, unsigned active) {
         for (unsigned x = 0; x < width; x++, i++) {
             uint8_t *dst = pixels + 4 * i;
             const double inset = depth[i], level = baseline[i];
-            if (inset > scene[PEAK_REACH] && !level) {
-                dst[3] = 0;
+            double reveal = 1, ring = 0;
+            if (distance) {
+                const double d = distance[i];
+                reveal = smooth(clamp((radius + half_width - d) / (2 * half_width)));
+                ring = ring_strength * (1 - smooth(clamp(__builtin_fabs(radius - d) / ring_width)));
+            }
+            if (!reveal || (inset > scene[PEAK_REACH] && !level)) {
+                if (distance) {
+                    dst[0] = (uint8_t)scene[BASE_R];
+                    dst[1] = (uint8_t)scene[BASE_G];
+                    dst[2] = (uint8_t)scene[BASE_B];
+                }
+                dst[3] = (uint8_t)(255 * ring + 0.5);
                 continue;
             }
             const double horizontal = ((x & 3) + 0.5) * 0.25;
@@ -101,12 +114,30 @@ void render(const uint32_t *config, unsigned active) {
             const double expanded = scene[BASE_REACH] + scene[EXTRA_REACH] * (1 - unstretched);
             const double strength = scene[STRENGTH] + (1 - scene[STRENGTH]) * wave * 0.83;
             const double radial = falloff(inset / expanded) * strength;
-            const double alpha = mix(base, base > radial ? base : radial, smooth(clamp(wave * 5)));
-            const double tint = weight ? wave * (rim[i] + 0.24 * custom_weight / weight) : 0;
+            double alpha = mix(base, base > radial ? base : radial, smooth(clamp(wave * 5)));
+            double tint = weight ? wave * (rim[i] + 0.24 * custom_weight / weight) : 0;
+            if (distance) {
+                // Blend before quantization, including the ring over a partially visible halo.
+                const double halo = alpha * reveal;
+                const double crest = ring * (1 - halo);
+                alpha = halo + crest;
+                if (crest) tint = tint * halo / alpha;
+            }
             dst[0] = tint ? rgb_byte(mix(scene[BASE_R], r / weight, tint)) : (uint8_t)scene[BASE_R];
             dst[1] = tint ? rgb_byte(mix(scene[BASE_G], g / weight, tint)) : (uint8_t)scene[BASE_G];
             dst[2] = tint ? rgb_byte(mix(scene[BASE_B], b / weight, tint)) : (uint8_t)scene[BASE_B];
             dst[3] = (uint8_t)(255 * alpha + 0.5);
         }
     }
+}
+
+__attribute__((export_name("render")))
+void render(const uint32_t *config, unsigned active) {
+    paint(config, active, 0, 0, 0, 0, 0);
+}
+
+__attribute__((export_name("renderWave")))
+void render_wave(const uint32_t *config, unsigned active, const float *distance,
+                 double radius, double half_width, double ring_width, double ring_strength) {
+    paint(config, active, distance, radius, half_width, ring_width, ring_strength);
 }
