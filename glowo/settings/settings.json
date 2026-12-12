@@ -283,7 +283,7 @@
     },
     "effectList": {
       "parentField": "glow-type",
-      "maxItems": 4,
+      "maxItems": 5,
       "selector": {
         "id": "type",
         "label": "Effect",

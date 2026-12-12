@@ -3,7 +3,6 @@ import { PHASES } from "../geometry/liquid-field.js";
 let module;
 let load;
 let powerTables;
-const LANES = 4;
 const SEGMENTS = 2048;
 const painters = new WeakMap();
 
@@ -38,23 +37,26 @@ function reachTables() {
 }
 
 // Upload the likely event's geometry during startup, not on its first frame.
-export function warmGlowWasm(prepared) {
-  if (prepared) getKernel(prepared.field, prepared.width, prepared.height, module);
+export function warmGlowWasm(prepared, layerCount) {
+  if (prepared) {
+    getKernel(prepared.field, prepared.width, prepared.height, layerCount, module);
+  }
 }
 
-export function createWasmPainter(field, width, height, scene, frame, executable = module) {
-  const draw = getKernel(field, width, height, executable);
+export function createWasmPainter(field, width, height, scene, frame, layerCount, executable = module) {
+  const draw = getKernel(field, width, height, layerCount, executable);
   if (draw) return (active, wave) => draw(scene, frame, active, wave);
 }
 
-function getKernel(field, width, height, executable) {
+function getKernel(field, width, height, layerCount, executable) {
   if (!executable || !field.transportData) return;
   try {
     // A prepared field is immutable and shared across alerts. Only the scene
     // and effect signals change; keep the large geometry buffers in WASM.
     let cached = painters.get(field);
-    if (cached?.executable !== executable) {
-      cached = { executable, draw: createKernel(field, width, height, executable) };
+    // Geometry can match across profiles with different numbers of effects.
+    if (cached?.executable !== executable || cached.capacity < layerCount) {
+      cached = createKernel(field, width, height, layerCount, executable);
       painters.set(field, cached);
     }
     return cached.draw;
@@ -63,9 +65,13 @@ function getKernel(field, width, height, executable) {
   }
 }
 
-function createKernel(field, width, height, executable) {
-  const { memory, __heap_base, render, renderWave } = new WebAssembly.Instance(executable).exports;
-  if (typeof renderWave !== "function") throw new Error("Missing Wave renderer");
+function createKernel(field, width, height, layerCount, executable) {
+  const { memory, __heap_base, render, renderWave, layerStride } = new WebAssembly.Instance(executable).exports;
+  // A stale four-lane binary cannot describe its layout. Fall back before allocating buffers.
+  if (typeof renderWave !== "function" || typeof layerStride !== "function") {
+    throw new Error("Incompatible glow kernel");
+  }
+  const capacity = layerStride(layerCount);
   const { cols, count, offsets, taps, coefficients } = field.transportData;
   const { curve, scale } = reachTables();
   let next = Number(__heap_base.value);
@@ -84,10 +90,10 @@ function createKernel(field, width, height, executable) {
   const ends = reserve(Uint32Array, offsets.length);
   const indices = reserve(Uint16Array, taps.length);
   const weights = reserve(Float32Array, coefficients.length);
-  const signals = reserve(Float64Array, PHASES * LANES);
-  const grid = reserve(Float32Array, count * LANES);
-  const row = reserve(Float64Array, cols * LANES);
-  const layers = reserve(Float64Array, 6 * LANES);
+  const signals = reserve(Float64Array, PHASES * capacity);
+  const grid = reserve(Float32Array, count * capacity);
+  const row = reserve(Float64Array, cols * capacity);
+  const layers = reserve(Float64Array, 6 * capacity);
   const style = reserve(Float64Array, 7);
   const easing = reserve(Float64Array, curve.length);
   const powers = reserve(Float64Array, scale.length);
@@ -106,12 +112,14 @@ function createKernel(field, width, height, executable) {
   const sceneParams = view(style);
   const distanceMap = view(distances);
   let lastDistance;
-  return (scene, frame, active, wave) => {
+  function draw(scene, frame, active, wave) {
+    // Pack only active signals: Wave or Sweep can finish while other effects keep playing.
+    const stride = layerStride(active.length);
     sceneParams.set(scene);
     for (let lane = 0; lane < active.length; lane++) {
       const { signal, reach, shallowReach, tint, custom } = active[lane];
       params.set([reach, shallowReach, ...tint, Number(custom)], lane * 6);
-      for (let i = 0; i < signal.length; i++) energy[LANES * i + lane] = signal[i];
+      for (let i = 0; i < signal.length; i++) energy[stride * i + lane] = signal[i];
     }
     if (wave) {
       if (lastDistance !== wave.distance) {
@@ -125,5 +133,7 @@ function createKernel(field, width, height, executable) {
     }
     if (!output) frame.data.set(rgba);
     return output ?? frame;
-  };
+  }
+
+  return { executable, capacity, draw };
 }

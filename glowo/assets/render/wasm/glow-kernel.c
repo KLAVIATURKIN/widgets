@@ -40,12 +40,22 @@ static inline uint8_t rgb_byte(double x) {
     return (uint8_t)__builtin_nearbyint(x);
 }
 
+// Four is the SIMD batch width, not the widget limit. The host allocates
+// the same stride for every signal, grid cell and row sample.
+enum { SIMD_BATCH = 4 };
+
+__attribute__((export_name("layerStride")))
+unsigned layer_stride(unsigned active) {
+    return active < SIMD_BATCH ? SIMD_BATCH : active;
+}
+
 // Keep the steady-state loop free of wave math by specializing both entry points.
 static inline __attribute__((always_inline))
 void paint(const uint32_t *config, unsigned active, const float *distance,
            double radius, double half_width, double ring_width, double ring_strength) {
     const unsigned width = config[WIDTH], height = config[HEIGHT], cols = config[COLS];
     const unsigned cells = config[CELLS];
+    const unsigned stride = layer_stride(active);
     uint8_t *pixels = AT(uint8_t, PIXELS);
     const float *depth = AT(float, DEPTH), *baseline = AT(float, BASELINE);
     const double *rim = AT(double, RIM), *signals = AT(double, SIGNALS);
@@ -61,21 +71,30 @@ void paint(const uint32_t *config, unsigned active, const float *distance,
         v128_t a = wasm_f64x2_splat(0), b = wasm_f64x2_splat(0);
         const unsigned end = offsets[i + 1];
         for (unsigned j = offsets[i]; j < end; j++) {
-            const double *signal = signals + 4 * taps[j];
+            const double *signal = signals + stride * taps[j];
             const v128_t w = wasm_f64x2_splat(coefficients[j]);
             a = wasm_f64x2_add(a, wasm_f64x2_mul(w, wasm_v128_load(signal)));
             if (active > 2) b = wasm_f64x2_add(b, wasm_f64x2_mul(w, wasm_v128_load(signal + 2)));
         }
-        grid[4 * i] = (float)wasm_f64x2_extract_lane(a, 0);
-        grid[4 * i + 1] = (float)wasm_f64x2_extract_lane(a, 1);
-        grid[4 * i + 2] = (float)wasm_f64x2_extract_lane(b, 0);
-        grid[4 * i + 3] = (float)wasm_f64x2_extract_lane(b, 1);
+        grid[stride * i] = (float)wasm_f64x2_extract_lane(a, 0);
+        grid[stride * i + 1] = (float)wasm_f64x2_extract_lane(a, 1);
+        grid[stride * i + 2] = (float)wasm_f64x2_extract_lane(b, 0);
+        grid[stride * i + 3] = (float)wasm_f64x2_extract_lane(b, 1);
+
+        // A scalar tail avoids reading a padded SIMD pair for a single extra effect.
+        for (unsigned k = SIMD_BATCH; k < active; k++) {
+            double sum = 0;
+            for (unsigned j = offsets[i]; j < end; j++) {
+                sum += coefficients[j] * signals[stride * taps[j] + k];
+            }
+            grid[stride * i + k] = (float)sum;
+        }
     }
 
     for (unsigned y = 0, i = 0; y < height; y++) {
-        const float *top = grid + (y >> 2) * cols * 4, *bottom = top + cols * 4;
+        const float *top = grid + (y >> 2) * cols * stride, *bottom = top + cols * stride;
         const double vertical = ((y & 3) + 0.5) * 0.25;
-        for (unsigned col = 0; col < cols * 4; col++) row[col] = mix(top[col], bottom[col], vertical);
+        for (unsigned col = 0; col < cols * stride; col++) row[col] = mix(top[col], bottom[col], vertical);
         for (unsigned x = 0; x < width; x++, i++) {
             uint8_t *dst = pixels + 4 * i;
             const double inset = depth[i], level = baseline[i];
@@ -95,11 +114,11 @@ void paint(const uint32_t *config, unsigned active, const float *distance,
                 continue;
             }
             const double horizontal = ((x & 3) + 0.5) * 0.25;
-            const double *left = row + (x >> 2) * 4;
+            const double *left = row + (x >> 2) * stride;
             double unlit = 1, unstretched = 1, weight = 0, custom_weight = 0, r = 0, g = 0, b = 0;
             for (unsigned k = 0; k < active; k++) {
                 const double *layer = layers + k * LAYER_SIZE;
-                double energy = clamp(mix(left[k], left[k + 4], horizontal));
+                double energy = clamp(mix(left[k], left[k + stride], horizontal));
                 if (layer[SHALLOW]) energy *= 1 - smooth(clamp((inset / layer[SHALLOW] - 0.58) / 0.42));
                 if (!energy) continue;
                 unlit *= 1 - energy;

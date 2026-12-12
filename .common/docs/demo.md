@@ -80,7 +80,7 @@ my-widget/
     settings.json
 ```
 
-1. Use a URL-safe widget folder name such as `my-widget`, with letters, numbers, hyphens, or underscores. Copy the small `demo/settings/index.html` launcher into `my-widget/settings/` unchanged. It opens `.common/settings/index.html` for the current widget, while keeping the original settings URL in the address bar. The shared editor finds the adjacent JSON and overlay from the folder name. Change markup, styles, or editor logic in `.common/settings/` once to update every widget.
+1. Use a URL-safe widget folder name such as `my-widget`, with letters, numbers, hyphens, or underscores. Copy the small `demo/settings/index.html` launcher into `my-widget/settings/` unchanged. It calls `startSettings()` for the current widget, while keeping the original settings URL in the address bar. The shared editor finds the adjacent JSON and overlay from the folder name. Change markup, styles, or editor logic in `.common/settings/` once to update every widget.
 2. Put the complete schema in `my-widget/settings/settings.json`: a short `name`, widget-specific `groups` and `fields`, and `events` if needed. Use pretty-printed JSON. The shared connection fields are supplied by the common runtime; do not copy them into the JSON.
 3. Build the new overlay's `index.html` and rendering code. Use `demo/widget.js` as a starting point for reading URL settings and preview messages. Match `previewTarget` on a field to a `data-target` in the overlay. For event-driven widgets, keep the subscription and event mapping in the widget’s `events.js` so the editor can use the same event format. Browser Sources may read their own `settings/settings.json`, but do not load scripts from the shared editor.
 4. Keep the shared mapping and add `widgets/my-widget` for the new folder, then open `/widgets/my-widget/settings/index.html`. The shared scripts and styles need no copies.
@@ -88,7 +88,15 @@ my-widget/
 
 ## Editing the shared settings UI
 
-- `.common/settings/studio.js` wires the editor components to settings state, the preview, and Streamer.bot.
-- `components/inputs/` contains the text, number, boolean, color, and choice controls. `components/cards/` contains the setting card, help rail, and expandable dependent settings that those controls share.
-- `components/view/` contains the sidebar, WebSocket endpoint, Event Inspector, preview, link bar, and right-click event picker. The JSON tree and condition composer are separate parts of the picker.
-- Edit the CSS beside its component. `studio.css` loads those stylesheets; the editor runs directly from static files with no build step.
+Each widget launcher imports `.common/settings/settings.js` and calls `startSettings()`.
+The launcher keeps the widget URL in the address bar. Its iframe loads `settings.css` and calls
+`startEditor()` to load the editor once. No build step is required.
+
+All internal files live under `.common/settings/assets/`:
+
+- `editor/` contains the iframe page, link bar and editor wiring. Start in `editor.js` to follow changes from fields to the URL and preview.
+- `model/` resolves widget resources, loads the schema and owns values, bindings and URL state.
+- `ui/button/` owns normal, submit, icon and remove buttons. Their actions live in the features that use them.
+- `ui/card/` combines the help rail, field, binding controls and optional dependent settings. `type/index.js` maps schema types to controls. Numeric fields share one input and scrubber. `type/number/variants.js` recognizes duration (s), percentages (%), speed (laps/s), multipliers (×) and pixel sizes (px). The schema defines bounds, step, unit and slider flag.
+- `sidebar/` owns groups, the `binding/` picker, `connection/` controls and Event Inspector. `events/` composes built-in and custom profiles, their fields and effects.
+- `preview/` owns the widget iframe, preview-only mode and playback messages.

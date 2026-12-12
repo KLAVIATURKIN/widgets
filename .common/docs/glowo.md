@@ -27,7 +27,7 @@ For Wave, **Width** defaults to 22% of the shorter side and **Brightness** to 10
 
 ## Add motion
 
-Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to send up to four moving swells through the same halo. The underlying contour stays in place.
+Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to send up to five moving swells through the same halo. Each event has its own limit, set by `eventProfiles.effectList.maxItems` in `glowo/settings/settings.json`. The underlying contour stays in place.
 
 - **Drift** keeps several highlights moving. Set their count, width, and speed.
 - **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set width, depth, and speed.
@@ -81,4 +81,6 @@ Start at `glowo/index.js` to follow an event from Streamer.bot or the editor thr
 
 JavaScript handles timing, settings and Streamer.bot events. An optional WebAssembly SIMD kernel computes the moving halo on the CPU, including the entrance ring while effects are active. It reuses prepared geometry between alerts and does not use WebGL or WebGPU. A Wave without moving effects uses JavaScript alone. If the WASM asset is unavailable or incompatible, the widget renders the effects in JavaScript too.
 
-The checked-in binary runs without a build step in OBS. To regenerate it, run `sh glowo/assets/render/wasm/build.sh` with Clang 19 and `wasm-ld` on your PATH, then run `node --test .common/tests/*.test.mjs`. JavaScript reads the binary as bytes, so it does not require the HTTP server to advertise a WebAssembly-specific MIME type.
+The checked-in binary runs without a build step in OBS. To regenerate it, run `sh glowo/assets/render/wasm/build.sh` with Clang 19 and `wasm-ld` on your PATH. JavaScript reads the binary as bytes, so it does not require the HTTP server to advertise a WebAssembly-specific MIME type.
+
+Run `npm --prefix .common test` from the repository root to discover and run the entire suite under `.common/tests/`, including `shared/`, `demo/` and `glowo/`.

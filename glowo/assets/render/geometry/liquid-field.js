@@ -130,8 +130,9 @@ function bindTransport({ cols, count, offsets, taps, coefficients }) {
         grid[i] = value;
       }
     },
-    applyMany([a, b, c, d]) {
-      // Read the same transport taps once when three or four layers overlap.
+    applyMany(layers) {
+      // Keep the original four-way batch hot; process the remaining signals independently.
+      const [a, b, c, d] = layers;
       const sa = a.signal, sb = b.signal, sc = c.signal, sd = d?.signal;
       for (let i = 0; i < count; i++) {
         let sumA = 0, sumB = 0, sumC = 0, sumD = 0;
@@ -146,6 +147,10 @@ function bindTransport({ cols, count, offsets, taps, coefficients }) {
         b.grid[i] = sumB;
         c.grid[i] = sumC;
         if (d) d.grid[i] = sumD;
+      }
+      for (let lane = 4; lane < layers.length; lane++) {
+        const { signal, grid } = layers[lane];
+        this.apply(signal, grid);
       }
     }
   };
