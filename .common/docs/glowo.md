@@ -27,7 +27,7 @@ For Wave, **Width** defaults to 22% of the shorter side and **Brightness** to 10
 
 ## Add motion
 
-Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to send up to four moving swells through the same halo. The underlying contour stays in place.
+Open an event card, then expand **Type**. **Soft** is the base look, and **Color** still controls the entire halo. Use **Add effect** to send up to five moving swells through the same halo. Each event has its own limit, set by `eventProfiles.effectList.maxItems` in `glowo/settings/settings.json`. The underlying contour stays in place.
 
 - **Drift** keeps several highlights moving. Set their count, width, and speed.
 - **Wave** sends two waves from the same start in opposite directions and fades them as they meet. Set width, depth, and speed.

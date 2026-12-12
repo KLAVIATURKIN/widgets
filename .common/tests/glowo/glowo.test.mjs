@@ -322,7 +322,7 @@ test("effect imports clamp numbers, ignore inapplicable settings, and default to
     "follow.effect.2.depth":"-2", "follow.effect.2.start":"800",
     "bind.follow.effect.2.highlight-color":"event.constructor",
     "follow.effect.4.type":"wave", "follow.effect.4.width":"100",
-    "follow.effect.4.speed":"not-a-number", "follow.effect.5.type":"sweep"
+    "follow.effect.4.speed":"not-a-number", "follow.effect.6.type":"sweep"
   }));
   assert.equal(follow.values["glow-type"], "soft");
   assert.deepEqual(follow.effects.map(item => item.type), ["sweep", "wave"]);
@@ -421,4 +421,39 @@ test("entrance controls round-trip independently and legacy Fade speed migrates"
   assert.equal(params.has("raid.entrance-speed"), false);
   assert.equal(params.get("raid.entrance-fade-speed"), "1.5");
   assert.deepEqual(model.resolve(model.read(params)[0]), follow);
+});
+
+test("the widget schema limits each effect list independently, including imports and bindings", () => {
+  const max = schema.eventProfiles.effectList.maxItems;
+  assert.equal(max, 5);
+  for (const limit of [2, max]) {
+    const local = structuredClone(schema);
+    local.eventProfiles.effectList.maxItems = limit;
+    const profiles = createEventProfiles(local);
+    const params = new URLSearchParams("custom-1.name=Bonus");
+    for (const id of ["follow", "custom-1"]) {
+      for (let i = 1; i <= limit + 1; i++) {
+        params.set(id + ".effect." + i + ".type", "sweep");
+      }
+      params.set("bind." + id + ".effect." + limit + ".highlight-color", "event.args.color");
+    }
+
+    const loaded = profiles.read(params);
+    for (const id of ["follow", "custom-1"]) {
+      const profile = loaded.find((entry) => entry.id === id);
+      assert.equal(profile.effects.length, limit);
+      assert.equal(profiles.effectList.add(profile.effects), false);
+      const style = profiles.resolve(profile, profiles.sample(profile));
+      assert.equal(style.effects.at(-1)["highlight-color"], "#7fc8ff");
+    }
+    profiles.write(params, loaded);
+    for (const id of ["follow", "custom-1"]) {
+      assert.equal(params.get(id + ".effect." + limit + ".type"), "sweep");
+      assert.equal(params.has(id + ".effect." + (limit + 1) + ".type"), false);
+    }
+    const [follow] = profiles.read(params);
+    follow.effects.pop();
+    assert.equal(profiles.effectList.add(follow.effects), true);
+    assert.equal(profiles.effectList.add(follow.effects), false);
+  }
 });

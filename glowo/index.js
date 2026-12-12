@@ -200,7 +200,9 @@ function createPlayer(model, layer) {
       candidate.enabled && candidate.values.brightness > 0 && candidate.effects.length
     );
     if (profile) {
-      Promise.resolve(prepare(model.resolve(profile))).then(warmGlowWasm);
+      Promise.resolve(prepare(model.resolve(profile))).then(prepared => {
+        warmGlowWasm(prepared, profile.effects.length);
+      });
     }
   }
 
