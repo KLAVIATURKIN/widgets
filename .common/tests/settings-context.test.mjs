@@ -49,3 +49,22 @@ test("the common HTTP alias works without exposing the dot-prefixed URL", () => 
   assert.equal(resourcesFor(editor).schema.href, base + "demo/settings/settings.json");
   assert.equal(resourcesFor(editor).widget.href, base + "demo/index.html");
 });
+
+test("settings.json holds the full pretty-printed schema for each widget", async () => {
+  for (const widget of ["demo", "glowo"]) {
+    const path = new URL("../../" + widget + "/settings/settings.json", import.meta.url);
+    const raw = await readFile(path, "utf8");
+    const schema = JSON.parse(raw);
+    assert.ok(schema.name);
+    assert.ok(schema.groups.length > 0);
+    assert.equal(raw, JSON.stringify(schema, null, 2) + "\n");
+    assert.equal(schema.schema, undefined);
+    assert.equal(schema.eventModule, undefined);
+    const events = widget === "glowo" ? "assets/events/profiles.js" : "events.js";
+    for (const alias of [".common", "common"]) {
+      const ctx = resourcesFor("http://127.0.0.1:7474/widgets/" + alias + "/settings/index.html?widget=" + widget);
+      assert.equal(ctx.eventModule.pathname, "/widgets/" + widget + "/" + events);
+      await readFile(new URL("../../" + widget + "/" + events, import.meta.url), "utf8");
+    }
+  }
+});

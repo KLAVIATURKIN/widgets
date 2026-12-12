@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, normalizePacket, samples, literal, connect, evaluateCondition } from "../settings/config.js";
+import { flatten, settingsGroups, ipv4, decode, encode, resolve, readPath, literal, connect, evaluateCondition } from "../settings/config.js";
+import { normalizePacket, protocol, samples } from "../../demo/events.js";
 
 const schema = JSON.parse(await readFile(new URL("../../demo/settings/settings.json", import.meta.url), "utf8"));
 const fields = flatten(settingsGroups(schema));
@@ -70,7 +71,7 @@ test("WebSocket subscribes to Follow and delivers both message shapes", () => {
     close() { this.closed=true; this.dispatchEvent(new Event("close")); }
   }
   const status=[],packets=[];
-  const stop=connect({host:"192.168.1.25",port:9080,source:"both",onStatus:v=>status.push(v),onPacket:v=>packets.push(v)},TestSocket);
+  const stop=connect({protocol,host:"192.168.1.25",port:9080,source:"both",onStatus:v=>status.push(v),onPacket:v=>packets.push(v)},TestSocket);
   const ws=TestSocket.socket;
   ws.dispatchEvent(new Event("open"));
   assert.equal(ws.url,"ws://192.168.1.25:9080/");
@@ -124,4 +125,18 @@ test("each widget shares the same WebSocket endpoint defaults and validates impo
   const edited = decode(fields,new URLSearchParams("host=192.168.1.25&port=9090"));
   assert.equal(encode(fields,edited,base).searchParams.get("host"),"192.168.1.25");
   assert.deepEqual(decode(fields,encode(fields,edited,base).searchParams),edited);
+});
+
+
+test("the demo can bind any color card without an explicit opt-in", () => {
+  const params = new URLSearchParams({
+    accent:"#112233", "bind.accent":"{event.args.accent}", "bind.messageColor":"{event.args.text}"
+  });
+  const state = decode(fields, params);
+  const event = normalizePacket({ type:"widgets.demo", args:{ accent:"#AABBCC", text:"blue" } });
+  assert.equal(resolve(fields, schema, state, event).accent, "#aabbcc");
+  assert.equal(resolve(fields, schema, state, event).messageColor, "#f3f5ef");
+  assert.equal(resolve(fields, schema, state, samples.native).accent, "#112233");
+  const url = encode(fields, state, "http://127.0.0.1/demo/");
+  assert.equal(url.searchParams.get("bind.accent"), "{event.args.accent}");
 });

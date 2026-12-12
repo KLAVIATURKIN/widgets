@@ -6,3 +6,6 @@
 .event-label{margin:7px 0 3px}
 .event-label{display:inline-block;color:var(--muted);font:11px var(--mono)}
 #payload{background:#151515;overflow:auto;tab-size:2;font:12px/1.6 var(--mono);color:#dadada;margin:0;padding:7px;border:1px solid var(--rule);border-radius:5px;max-height:160px;-webkit-user-select:text;user-select:text}
+.event-preview-buttons:not([hidden]){display:flex;flex-wrap:wrap;gap:6px}
+.event-preview-buttons button{max-width:100%;overflow-wrap:anywhere}
+.event-preview-buttons button[aria-pressed=true]{color:var(--blue)}
