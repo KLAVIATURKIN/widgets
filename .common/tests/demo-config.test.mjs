@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { settingsGroups } from "../settings/model/schema.js";
+import { settingsGroups } from "../settings/assets/model/schema.js";
 import { flatten, ipv4, decode, encode, resolve, readPath, literal, connect, evaluateCondition } from "../runtime/config.js";
 import { normalizePacket, protocol, samples } from "../../demo/events.js";
 

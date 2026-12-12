@@ -7,8 +7,9 @@
   <link rel="icon" href="data:,">
   <script type="module">
     try {
-      await import("../../.common/settings/settings-loader.js")
-        .catch(() => import("../../common/settings/settings-loader.js"));
+      const { startSettings } = await import("../../.common/settings/settings.js")
+        .catch(() => import("../../common/settings/settings.js"));
+      startSettings();
     } catch (error) {
       console.error(error);
       document.getElementById("settingsError").hidden = false;

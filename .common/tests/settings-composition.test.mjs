@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import * as glowo from "../../glowo/assets/events/profiles.js";
-import { numberVariant } from "../settings/card/type/number/variants.js";
-import { createConnection } from "../settings/connection/streamer-bot.js";
-import { createEventController } from "../settings/events/controller.js";
-import { createFieldScope } from "../settings/events/field-scope.js";
-import { importParams } from "../settings/model/resources.js";
-import { describeSettings } from "../settings/model/schema.js";
-import { createSettingsState } from "../settings/model/state.js";
-import { createPreviewController } from "../settings/preview/controller.js";
+import { numberVariant } from "../settings/assets/ui/card/type/number/variants.js";
+import { createConnection } from "../settings/assets/sidebar/connection/streamer-bot.js";
+import { createEventController } from "../settings/assets/sidebar/events/controller.js";
+import { createFieldScope } from "../settings/assets/sidebar/events/profile/field-scope.js";
+import { importParams } from "../settings/assets/model/resources.js";
+import { describeSettings } from "../settings/assets/model/schema.js";
+import { createSettingsState } from "../settings/assets/model/state.js";
+import { createPreviewController } from "../settings/assets/preview/controller.js";
 
 const widgetURL = new URL("http://127.0.0.1:7474/widgets/glowo/index.html");
 const schema = JSON.parse(
