@@ -1,66 +1,16 @@
-import { createWasmPainter } from "./wasm-painter.js";
-import { createWaveEntrance, createWaveGeometry } from "./entrance.js";
-import { glowFalloff } from "./glow-field.js";
-import { createLiquidField, PHASES } from "./liquid-field.js";
-import { motionKey, motionRaster, peakMotionDepth } from "./motion-prep.js";
+import { fillSwell, motionLobes } from "../effects/highlights.js";
+import { smooth } from "../effects/phase.js";
+import { createWasmPainter } from "./wasm/painter.js";
+import { createWaveEntrance, createWaveGeometry } from "../animation/wave.js";
+import { glowFalloff } from "./geometry/glow-field.js";
+import { createLiquidField, PHASES } from "./geometry/liquid-field.js";
+import { motionKey, motionRaster, peakMotionDepth } from "./geometry/motion-prep.js";
 
-const TAU = Math.PI * 2;
 const INHERITED_TINT = [232, 253, 255];
 const fieldCache = new WeakMap();
-const wrap = phase => phase - Math.floor(phase);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-const smooth = v => v * v * (3 - 2 * v);
 const mix = (a, b, t) => a + (b - a) * t;
 const rgb = hex => [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16));
-
-export function randomizeMotionStarts(effects, random = Math.random) {
-  return effects.map(() => random());
-}
-
-export function motionLobes(effect, seconds, still = false, start = 0) {
-  const travel = seconds * effect.speed;
-  if (effect.type === "sweep") {
-    const direction = effect.direction === "counterclockwise" ? -1 : 1;
-    const phase = still ? 0.16 : travel;
-    if (phase >= 1) return [];
-    return [{
-      position:wrap(start + direction * phase), direction,
-      strength:smooth(Math.min(1, (1 - phase) / 0.2))
-    }];
-  }
-  if (effect.type === "wave") {
-    const phase = still ? 0.15 : travel;
-    if (phase >= 0.5) return [];
-    const strength = smooth(Math.min(1, (0.5 - phase) / 0.19));
-    return [1, -1].map(direction => ({ position:wrap(start + direction * phase), direction, strength }));
-  }
-  if (effect.type === "drift") {
-    const phase = still ? 0.12 : travel;
-    return Array.from({ length:effect.count }, (_, i) => {
-      const rate = 1 + 0.12 * Math.sin(i * 2.4);
-      const shimmer = 0.74 + 0.26 * Math.cos(TAU * phase + i * 2.1);
-      const position = wrap(start + i / effect.count + phase * rate + 0.02 * Math.sin(TAU * phase + i));
-      return { position, direction:1, strength:shimmer * 0.85 };
-    });
-  }
-  return [];
-}
-
-function fillSwell(signal, lobes, width, time) {
-  const swell = width / 200 * (0.98 + 0.10 * Math.sin(TAU * (time * 0.27 + 0.15)));
-  const ripple = time * 0.49;
-  for (let i = 0; i < PHASES; i++) {
-    let unlit = 1;
-    for (const lobe of lobes) {
-      const p = wrap((i / PHASES - lobe.position) * lobe.direction + 0.5) - 0.5;
-      const broad = Math.exp(-0.5 * (p / (swell * (p < 0 ? 0.94 : 0.64))) ** 2);
-      const crest = Math.exp(-0.5 * ((p - 0.008) / (swell * 0.29)) ** 2);
-      const undulation = 0.82 + 0.18 * Math.cos(TAU * (p / (swell * 0.95) - ripple));
-      unlit *= 1 - clamp((0.69 * broad * undulation + 0.25 * crest) * lobe.strength, 0, 1);
-    }
-    signal[i] = 1 - unlit;
-  }
-}
 
 export function createMotionRenderer(canvas, style, { starts = [], waveDuration = 0, waveGeometry, prepared, executable, box = canvas.getBoundingClientRect() } = {}) {
   if (!box.width || !box.height || (!style.effects.length && !waveDuration) || style.brightness <= 0) return;

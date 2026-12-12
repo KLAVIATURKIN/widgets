@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { paintGlow } from "../../glowo/glow-field.js";
-import { motionLobes, createMotionRenderer, randomizeMotionStarts } from "../../glowo/glow-motion.js";
-import { entranceTiming, createWaveEntrance, createWaveGeometry, waveDimmingMask } from "../../glowo/entrance.js";
-import { createLiquidField, PHASES } from "../../glowo/liquid-field.js";
+import { paintGlow } from "../../glowo/assets/render/geometry/glow-field.js";
+import { motionLobes, randomizeMotionStarts } from "../../glowo/assets/effects/highlights.js";
+import { createMotionRenderer } from "../../glowo/assets/render/motion.js";
+import { entranceTiming, entranceFrames, fadeOutFrames } from "../../glowo/assets/animation/timeline.js";
+import { createWaveEntrance, createWaveGeometry, waveDimmingMask } from "../../glowo/assets/animation/wave.js";
+import { createLiquidField, PHASES } from "../../glowo/assets/render/geometry/liquid-field.js";
 
 const sweep = { type:"sweep", direction:"clockwise", speed:0.25, width:26, depth:35 };
 const base = { color:"#49a7e8", depth:10, brightness:62 };
@@ -20,6 +22,20 @@ function fakeCanvas(width = 160, height = 90) {
     pixel(x,y) { return [...this.data.slice((y*this.width+x)*4,(y*this.width+x)*4+4)]; }
   };
 }
+
+test("the animation timeline holds at full opacity and fades from the interrupted glow", () => {
+  const duration = 3000;
+  const { attack, release } = entranceTiming(duration, 1);
+  assert.deepEqual([
+    ...entranceFrames(0.42, attack, duration),
+    ...fadeOutFrames(release, duration)
+  ], [
+    { opacity: 0.42, offset: 0, easing: "ease-out" },
+    { opacity: 1, offset: 220 / duration },
+    { opacity: 1, offset: 1 - 440 / duration, easing: "ease-in" },
+    { opacity: 0, offset: 1 }
+  ]);
+});
 
 test("sweep crosses the top seam continuously and respects direction and its sampled phase", () => {
   const phase = (effect, seconds, still, start) => motionLobes(effect, seconds, still, start)[0].position;

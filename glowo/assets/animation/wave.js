@@ -7,12 +7,6 @@ const ORIGINS = new Map([
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => value * value * (3 - 2 * value);
 
-export function entranceTiming(duration, speed = 1) {
-  const release = Math.min(440, duration * 0.35);
-  const attack = Math.min(Math.min(220, duration * 0.25) / speed, duration * 0.9 - release);
-  return { attack, release };
-}
-
 export function createWaveGeometry(width, height, origin, depth) {
   const [u, v] = ORIGINS.get(origin) ?? ORIGINS.get("center");
   const dx = Math.sign(u - 0.5), dy = Math.sign(v - 0.5);

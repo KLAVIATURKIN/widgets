@@ -66,8 +66,19 @@ Open an event card, then right-click **Color**, **Dimming color**, or the **High
 
 For an offline check, run `python -m http.server 7474 --bind 127.0.0.1` from the repository root and open `http://127.0.0.1:7474/glowo/settings/index.html`.
 
+## Code map
+
+Start at `glowo/index.js` to follow an event from Streamer.bot or the editor through preparation, entrance, playback and fade-out. The widget keeps its launcher and full schema in `glowo/settings/`. Runtime modules live in `glowo/assets/`:
+
+- `events/` matches native and named events, reads URL profiles and resolves bindings.
+- `preview/` accepts configuration and highlight messages from the editor.
+- `animation/` controls the entrance wave, opacity timeline and frame loop.
+- `effects/` defines Drift, Wave and Sweep motion along the perimeter, separate from the entrance wave.
+- `render/` paints the layers, prepares geometry in a worker and runs the optional WASM kernel.
+- `styles/` positions the layers and styles preview highlights.
+
 ## Experimental CPU WebAssembly renderer
 
 This branch keeps timing, the entrance ring, settings, and Streamer.bot events in JavaScript. After the entrance, an optional WebAssembly SIMD kernel computes the moving halo pixels on the CPU; it does not use WebGL or WebGPU. The widget falls back to the current JavaScript renderer if the asset cannot be fetched, compiled, or instantiated.
 
-The checked-in binary runs without a build step in OBS. To regenerate it, run `sh glowo/wasm/build.sh` with Clang 19 and `wasm-ld` on your PATH, then run `node --test .common/tests/*.test.mjs`. JavaScript reads the binary as bytes, so it does not require the HTTP server to advertise a WebAssembly-specific MIME type.
+The checked-in binary runs without a build step in OBS. To regenerate it, run `sh glowo/assets/render/wasm/build.sh` with Clang 19 and `wasm-ld` on your PATH, then run `node --test .common/tests/*.test.mjs`. JavaScript reads the binary as bytes, so it does not require the HTTP server to advertise a WebAssembly-specific MIME type.

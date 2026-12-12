@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { bindingAllowed, connect } from "../runtime/config.js";
-import { createEventProfiles } from "../../glowo/events.js";
-import { glowAlpha } from "../../glowo/glow-field.js";
+import { createEventProfiles } from "../../glowo/assets/events/profiles.js";
+import { glowAlpha } from "../../glowo/assets/render/geometry/glow-field.js";
 
 const schema = JSON.parse(await readFile(new URL("../../glowo/settings/settings.json", import.meta.url), "utf8"));
 const model = createEventProfiles(schema);

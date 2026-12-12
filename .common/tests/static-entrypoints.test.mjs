@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
 function physicalURL(url) {
@@ -8,7 +8,7 @@ function physicalURL(url) {
   return new URL(relative.replace(/^common\//, ".common/"), root);
 }
 
-for (const [path, moduleCount] of [["demo/index.html",3], ["demo/settings/index.html",2], ["glowo/index.html",11], ["glowo/settings/index.html",2], [".common/settings/index.html",null]]) {
+for (const [path, moduleCount] of [["demo/index.html",3], ["demo/settings/index.html",2], ["glowo/index.html",null], ["glowo/settings/index.html",2], [".common/settings/index.html",null]]) {
   test(path + " uses static-server-compatible script and favicon URLs", async () => {
     const browserSource = path === "demo/index.html" || path === "glowo/index.html";
     const page = new URL(path, root);
@@ -42,12 +42,31 @@ for (const [path, moduleCount] of [["demo/index.html",3], ["demo/settings/index.
       }
     }
     for (const ref of refs) await checkScript(new URL(ref[1], page));
-    if (moduleCount !== null) assert.equal(seen.size, moduleCount);
+    if (path === "glowo/index.html") {
+      const assets = new URL("assets/", page);
+      const files = await readdir(assets, { recursive: true });
+      const scripts = files.filter(file => file.endsWith(".js"));
+      const expected = new Set([
+        new URL("index.js", page).href,
+        new URL(".common/runtime/config.js", root).href,
+        ...scripts.map(file => new URL(file, assets).href)
+      ]);
+      assert.deepEqual(seen, expected, "The entry point must reach every runtime module, including the worker");
+    } else if (moduleCount !== null) assert.equal(seen.size, moduleCount);
     else for (const component of ["inputs/text-input", "inputs/boolean-input", "cards/setting-card", "view/left-side", "view/event-view"]) {
       assert.ok(seen.has(new URL(".common/settings/components/" + component + ".js", root).href), component);
     }
   });
 }
+
+test("glowo keeps its runtime assets beside the two entry files and the existing settings folder", async () => {
+  const folder = new URL("glowo/", root);
+  assert.deepEqual((await readdir(folder)).sort(), ["assets", "index.html", "index.js", "settings"]);
+  const html = await readFile(new URL("index.html", folder), "utf8");
+  const stylesheet = html.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
+  assert.equal(stylesheet, "assets/styles/widget.css");
+  await readFile(new URL(stylesheet, folder), "utf8");
+});
 
 test("the shared editor loads component CSS through both static URL mappings", async () => {
   for (const prefix of [".common", "common"]) {

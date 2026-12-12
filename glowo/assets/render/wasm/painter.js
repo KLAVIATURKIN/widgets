@@ -1,4 +1,4 @@
-import { PHASES } from "./liquid-field.js";
+import { PHASES } from "../geometry/liquid-field.js";
 
 let module;
 let load;
@@ -12,7 +12,7 @@ export function loadGlowWasm() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 1200);
     try {
-      const response = await fetch(new URL("./wasm/glow-kernel.wasm", import.meta.url), { signal:controller.signal });
+      const response = await fetch(new URL("./glow-kernel.wasm", import.meta.url), { signal:controller.signal });
       if (response.ok) module = await WebAssembly.compile(await response.arrayBuffer());
     } catch {
       // Old Browser Sources and servers without the asset retain the JS path.

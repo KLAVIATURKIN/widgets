@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createLiquidData, createLiquidField, PHASES } from "../../glowo/liquid-field.js";
-import { createMotionPrep, motionRaster } from "../../glowo/motion-prep.js";
-import { createMotionRenderer } from "../../glowo/glow-motion.js";
+import { createLiquidData, createLiquidField, PHASES } from "../../glowo/assets/render/geometry/liquid-field.js";
+import { createMotionPrep, motionRaster } from "../../glowo/assets/render/geometry/motion-prep.js";
+import { createMotionRenderer } from "../../glowo/assets/render/motion.js";
 
 const box = { width:160, height:90 };
 

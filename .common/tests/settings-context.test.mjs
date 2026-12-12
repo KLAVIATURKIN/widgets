@@ -60,7 +60,11 @@ test("settings.json holds the full pretty-printed schema for each widget", async
     assert.equal(raw, JSON.stringify(schema, null, 2) + "\n");
     assert.equal(schema.schema, undefined);
     assert.equal(schema.eventModule, undefined);
-    const ctx = resourcesFor("http://127.0.0.1:7474/widgets/common/settings/index.html?widget=" + widget);
-    assert.equal(ctx.eventModule.pathname, "/widgets/" + widget + "/events.js");
+    const events = widget === "glowo" ? "assets/events/profiles.js" : "events.js";
+    for (const alias of [".common", "common"]) {
+      const ctx = resourcesFor("http://127.0.0.1:7474/widgets/" + alias + "/settings/index.html?widget=" + widget);
+      assert.equal(ctx.eventModule.pathname, "/widgets/" + widget + "/" + events);
+      await readFile(new URL("../../" + widget + "/" + events, import.meta.url), "utf8");
+    }
   }
 });

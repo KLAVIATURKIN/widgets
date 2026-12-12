@@ -12,7 +12,7 @@ export function resourcesFor(editorHref) {
   return {
     widget: new URL("index.html", root),
     schema: new URL("settings/settings.json", root),
-    eventModule: new URL("events.js", root)
+    eventModule: new URL(slug === "glowo" ? "assets/events/profiles.js" : "events.js", root)
   };
 }
 

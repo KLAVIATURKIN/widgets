@@ -1,22 +1,17 @@
-import { createEffectList } from "./effect-list.js";
-
-const { canBindColor, flatten, literal, resolve, validKey } =
-  await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
+import { createEffectList } from "../effects/effect-list.js";
+import { canBindColor, flatten, literal, resolve, validKey } from "../runtime.js";
+import { createEventProtocol, isObject, MAX_NAME, validName } from "./streamer-bot.js";
 
 const PARAM = "eventProfiles";
 const MAX_CUSTOM = 16;
-const MAX_NAME = 64;
 const CUSTOM_ID = /^custom-[1-9]\d{0,3}$/;
-const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const normalized = name => name.trim().toLowerCase();
-const validName = name => typeof name === "string" && name.length <= MAX_NAME &&
-  name.trim().length > 0 && !/[\u0000-\u001f\u007f]/.test(name);
 
 export function createEventProfiles(schema) {
-  const { actionType, builtIn, fields, sampleArgs, effectList:effectSchema } = schema.eventProfiles;
+  const { builtIn, fields, effectList:effectSchema } = schema.eventProfiles;
+  const { protocol, sample } = createEventProtocol(schema.eventProfiles);
   const effectList = createEffectList(effectSchema, { flatten, literal, resolve, validKey, canBindColor }, schema);
   const byId = new Map(builtIn.map(profile => [profile.id, profile]));
-  const byNative = new Map(builtIn.map(profile => [profile.native, profile.id]));
   const valueFields = flatten([{ fields }]);
   const colorKeys = new Set(valueFields.filter(canBindColor).map(field => field.id));
   const defaults = Object.fromEntries(valueFields.map(field => [field.id, field.default]));
@@ -47,7 +42,7 @@ export function createEventProfiles(schema) {
     if (!raw || raw.length > 16000) return [];
     try {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter(object) : [];
+      return Array.isArray(parsed) ? parsed.filter(isObject) : [];
     } catch { return []; }
   }
 
@@ -146,27 +141,6 @@ export function createEventProfiles(schema) {
     const style = resolve(valueFields, schema, profile, packet);
     style.effects = effectList.resolve(profile.effects, packet);
     return style;
-  }
-  const actionPacket = (eventName, args, source) => ({
-    type:actionType, source, eventName, data:{ type:actionType, eventName, args }
-  });
-  const protocol = {
-    id:actionType,
-    subscriptions:{ Twitch:[...byNative.keys()] },
-    normalize(frame, source) {
-      if (!object(frame)) return null;
-      const native = frame.event?.type;
-      if (source !== "action" && frame.event?.source === "Twitch" && byNative.has(native) && object(frame.data)) {
-        return { type:"Twitch." + native, source:"Native", profileId:byNative.get(native), data:frame.data };
-      }
-      if (source !== "native" && frame.type === actionType && validName(frame.eventName) && object(frame.args)) {
-        return actionPacket(frame.eventName.trim(), frame.args, "Action");
-      }
-      return null;
-    }
-  };
-  function sample(profile) {
-    return actionPacket(profile.name, { ...sampleArgs }, "Sample · Action");
   }
   function getBinding(profile, field) {
     return colorKeys.has(field) ? profile.bindings[field] : effectList.getBinding(profile, field);
