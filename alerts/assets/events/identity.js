@@ -15,14 +15,17 @@ function firstText(...values) {
   return "";
 }
 
-function imageURL(value) {
+function webURL(value, image = false) {
+  if (typeof value !== "string" || value.length > 360 || !/^https?:\/\//i.test(value.trim())) {
+    return "";
+  }
   try {
     const url = new URL(value);
-    if (url.protocol === "https:" && !url.username && !url.password) {
-      return url.href;
+    if (!url.username && !url.password && (!image || url.protocol === "https:")) {
+      return value.trim();
     }
   } catch {
-    // Native packets often omit the avatar. Keep the local illustration.
+    // Invalid event data must never break the rest of the alert.
   }
   return "";
 }
@@ -34,22 +37,27 @@ function accountMonth(value) {
 
 // Native Twitch actions name their actor differently. Never use a broadcaster's
 // identity, a recipient or the event timestamp as a substitute for missing data.
-export function identity(profile, packet) {
+export function identity(profile, packet, style = profile.values ?? {}) {
   const data = packet.type === "widgets.alerts" ? packet.data.args : packet.data;
   const person = data.raider ?? data.targetUser ?? data.user ?? {};
   const anonymous = data.isAnonymous === true || data.anonymous === true;
-  const display = firstText(person.name, person.displayName, data.displayName, data.user, data.userName);
+  const display = firstText(style.nickname, person.name, person.displayName, data.displayName, data.user, data.userName);
   const channel = firstText(person.login, data.login, data.userLogin, data.userName);
   const login = !anonymous && /^[a-z0-9_]{1,25}$/i.test(channel) ? channel.toLowerCase() : "";
-  const id = firstText(person.id, data.userId);
-  const date = accountMonth(person.createdAt ?? data.accountCreatedAt ?? data.userCreatedAt);
+  const id = firstText(style["profile-id"], person.id, data.userId);
+  const customDate = firstText(style["profile-date"]);
+  const date = accountMonth(customDate || person.createdAt || data.accountCreatedAt || data.userCreatedAt) || customDate;
+  const image = webURL(style["avatar-url"], true) ||
+    webURL(person.profileImageUrl ?? data.profileImageUrl ?? data.avatarUrl, true);
+  const link = style["profile-url"]?.trim();
+  const url = link ? webURL(link) : login && "https://twitch.tv/" + login;
   const icon = { resub: "sub", "gift-bomb": "gift" }[profile.id] ?? profile.id;
   return {
     name: anonymous ? "Anonymous" : display || login || profile.name,
     badge: profile.name,
     icon: icons[icon] ?? icons.sub,
-    avatar: anonymous ? "" : imageURL(person.profileImageUrl ?? data.profileImageUrl ?? data.avatarUrl),
-    url: login ? "https://twitch.tv/" + login : "",
+    avatar: anonymous ? "" : image,
+    url: anonymous ? "" : url,
     meta: anonymous ? "" : [date, id && "ID " + id].filter(Boolean).join("  ·  ")
   };
 }

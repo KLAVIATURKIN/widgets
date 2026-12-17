@@ -31,7 +31,10 @@ export function createTimeline(frame, options) {
     }
     const current = (time / 1000).toFixed(1);
     slow.setAttribute("aria-pressed", String(speed === 0.5));
-    seek.max = duration;
+    if (Number(seek.max) !== duration || !seek.max) {
+      seek.max = duration;
+      play.disabled = replay.disabled = slow.disabled = seek.disabled = duration === 0;
+    }
     seek.value = Math.round(time);
     seek.setAttribute("aria-valuetext", current + " seconds");
     elapsed.textContent = current + " / " + (duration / 1000).toFixed(1) + " s";

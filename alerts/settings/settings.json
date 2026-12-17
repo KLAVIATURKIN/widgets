@@ -325,37 +325,6 @@
               "help": "Slide in and out on the same side. Random picks a side once per alert."
             },
             {
-              "id": "qr",
-              "label": "QR reveal",
-              "type": "select",
-              "default": "wave",
-              "options": [
-                {
-                  "value": "wave",
-                  "label": "Wave"
-                },
-                {
-                  "value": "diagonal",
-                  "label": "Diagonal"
-                },
-                {
-                  "value": "center",
-                  "label": "From center"
-                },
-                {
-                  "value": "mosaic",
-                  "label": "Mosaic"
-                },
-                {
-                  "value": "random",
-                  "label": "Random"
-                }
-              ],
-              "variable": true,
-              "previewTarget": "qr",
-              "help": "Reveal the QR code during the profile stage."
-            },
-            {
               "id": "rim",
               "label": "Edge lights",
               "type": "select",
@@ -527,139 +496,390 @@
         }
       },
       {
-        "id": "details",
-        "label": "Details",
-        "type": "select",
-        "default": "2",
-        "options": [
-          {
-            "value": "2",
-            "label": "2 cells"
-          },
-          {
-            "value": "4",
-            "label": "4 cells"
-          }
-        ],
+        "id": "show-event",
+        "label": "Event",
+        "type": "checkbox",
+        "default": true,
         "variable": true,
-        "previewTarget": "details",
-        "help": "Choose one or two rows. Hidden cells keep their titles and bindings.",
+        "conditionGate": true,
+        "defaultCondition": "ifNotEmpty",
+        "previewTarget": "card-event",
+        "help": "Start with the compact event card. Switch off to skip this stage while preserving its settings.",
         "children": {
           "fields": [
             {
-              "id": "title-1",
-              "label": "1 · Title",
+              "id": "avatar-url",
+              "label": "Avatar URL",
               "type": "input-field",
               "format": "text",
-              "default": "Amount",
-              "variable": false,
-              "previewTarget": "cell-1",
-              "help": "Enter the heading for this cell."
-            },
-            {
-              "id": "value-1",
-              "label": "1 · Value",
-              "type": "input-field",
-              "format": "text",
-              "default": "—",
+              "default": "",
               "variable": true,
-              "previewTarget": "cell-1",
-              "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
-              "bindValue": true
-            },
-            {
-              "id": "title-2",
-              "label": "2 · Title",
-              "type": "input-field",
-              "format": "text",
-              "default": "Message",
-              "variable": false,
-              "previewTarget": "cell-2",
-              "help": "Enter the heading for this cell."
-            },
-            {
-              "id": "value-2",
-              "label": "2 · Value",
-              "type": "input-field",
-              "format": "text",
-              "default": "—",
-              "variable": true,
-              "previewTarget": "cell-2",
-              "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
-              "bindValue": true
-            },
-            {
-              "id": "title-3",
-              "label": "3 · Title",
-              "type": "input-field",
-              "format": "text",
-              "default": "Channel",
-              "variable": false,
-              "previewTarget": "cell-3",
-              "help": "Enter the heading for this cell.",
-              "showWhenParentValue": "4"
-            },
-            {
-              "id": "value-3",
-              "label": "3 · Value",
-              "type": "input-field",
-              "format": "text",
-              "default": "—",
-              "variable": true,
-              "previewTarget": "cell-3",
-              "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
               "bindValue": true,
-              "showWhenParentValue": "4"
+              "fallbackOnEmpty": true,
+              "previewTarget": "avatar",
+              "help": "Use an HTTPS image or bind a URL. Empty uses the event avatar or the default Twitch avatar. Shared across this event’s cards.",
+              "placeholder": "Automatic",
+              "shared": true,
+              "validate": "link"
             },
             {
-              "id": "title-4",
-              "label": "4 · Title",
+              "id": "nickname",
+              "label": "Nickname",
               "type": "input-field",
               "format": "text",
-              "default": "User ID",
-              "variable": false,
-              "previewTarget": "cell-4",
-              "help": "Enter the heading for this cell.",
-              "showWhenParentValue": "4"
-            },
-            {
-              "id": "value-4",
-              "label": "4 · Value",
-              "type": "input-field",
-              "format": "text",
-              "default": "—",
+              "default": "",
               "variable": true,
-              "previewTarget": "cell-4",
-              "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
               "bindValue": true,
-              "showWhenParentValue": "4"
+              "fallbackOnEmpty": true,
+              "previewTarget": "nickname",
+              "help": "Enter a name or bind an event field. Empty uses the event name or login. Shared across this event’s cards.",
+              "placeholder": "Automatic",
+              "shared": true
             },
             {
-              "id": "wide",
-              "label": "Wide message",
-              "type": "checkbox",
-              "default": false,
+              "id": "event-width",
+              "label": "Width",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 474,
+              "min": 240,
+              "max": 1280,
+              "step": 1,
+              "unit": "px",
               "variable": true,
-              "conditionGate": true,
-              "defaultCondition": "ifNotEmpty",
-              "previewTarget": "message",
-              "help": "Show a full-width message below the detail cells. Use {} to set a visibility condition. Switching off always hides it.",
+              "previewTarget": "card-event",
+              "help": "Outer width in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "event-height",
+              "label": "Height",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 114,
+              "min": 80,
+              "max": 960,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-event",
+              "help": "Outer height in pixels, including the edge inset. Clear the value to size this card automatically."
+            }
+          ]
+        }
+      },
+      {
+        "id": "show-details",
+        "label": "Details",
+        "type": "checkbox",
+        "default": true,
+        "variable": true,
+        "conditionGate": true,
+        "defaultCondition": "ifNotEmpty",
+        "previewTarget": "card-details",
+        "help": "Show the expanded card with detail cells and an optional wide message. Switch off to skip this stage while preserving its settings.",
+        "children": {
+          "fields": [
+            {
+              "id": "details-avatar-url",
+              "sharedField": "avatar-url"
+            },
+            {
+              "id": "details-nickname",
+              "sharedField": "nickname"
+            },
+            {
+              "id": "details-width",
+              "label": "Width",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 474,
+              "min": 240,
+              "max": 1280,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-details",
+              "help": "Outer width in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "details-height",
+              "label": "Height",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 208,
+              "min": 150,
+              "max": 960,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-details",
+              "help": "Outer height in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "details",
+              "label": "Detail cells",
+              "type": "select",
+              "default": "2",
+              "options": [
+                {
+                  "value": "2",
+                  "label": "2 cells"
+                },
+                {
+                  "value": "4",
+                  "label": "4 cells"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "details",
+              "help": "Choose one or two rows. Hidden cells keep their titles and bindings.",
               "children": {
                 "fields": [
                   {
-                    "id": "message",
-                    "label": "Message",
+                    "id": "title-1",
+                    "label": "1 · Title",
                     "type": "input-field",
                     "format": "text",
-                    "default": "",
+                    "default": "Amount",
+                    "variable": false,
+                    "previewTarget": "cell-1",
+                    "help": "Enter the heading for this cell."
+                  },
+                  {
+                    "id": "value-1",
+                    "label": "1 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
                     "variable": true,
+                    "previewTarget": "cell-1",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
+                    "bindValue": true
+                  },
+                  {
+                    "id": "title-2",
+                    "label": "2 · Title",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "Message",
+                    "variable": false,
+                    "previewTarget": "cell-2",
+                    "help": "Enter the heading for this cell."
+                  },
+                  {
+                    "id": "value-2",
+                    "label": "2 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
+                    "variable": true,
+                    "previewTarget": "cell-2",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
+                    "bindValue": true
+                  },
+                  {
+                    "id": "title-3",
+                    "label": "3 · Title",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "Channel",
+                    "variable": false,
+                    "previewTarget": "cell-3",
+                    "help": "Enter the heading for this cell.",
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "value-3",
+                    "label": "3 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
+                    "variable": true,
+                    "previewTarget": "cell-3",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
                     "bindValue": true,
-                    "fallbackOnEmpty": true,
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "title-4",
+                    "label": "4 · Title",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "User ID",
+                    "variable": false,
+                    "previewTarget": "cell-4",
+                    "help": "Enter the heading for this cell.",
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "value-4",
+                    "label": "4 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
+                    "variable": true,
+                    "previewTarget": "cell-4",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
+                    "bindValue": true,
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "wide",
+                    "label": "Wide message",
+                    "type": "checkbox",
+                    "default": false,
+                    "variable": true,
+                    "conditionGate": true,
+                    "defaultCondition": "ifNotEmpty",
                     "previewTarget": "message",
-                    "help": "Bind the message with {}. Type fallback text for a missing or blank value. Empty messages take up no space."
+                    "help": "Show a full-width message below the detail cells. Use {} to set a visibility condition. Switching off always hides it.",
+                    "children": {
+                      "fields": [
+                        {
+                          "id": "message",
+                          "label": "Message",
+                          "type": "input-field",
+                          "format": "text",
+                          "default": "",
+                          "variable": true,
+                          "bindValue": true,
+                          "fallbackOnEmpty": true,
+                          "previewTarget": "message",
+                          "help": "Bind the message with {}. Type fallback text for a missing or blank value. Empty messages take up no space."
+                        }
+                      ]
+                    }
                   }
                 ]
               }
+            }
+          ]
+        }
+      },
+      {
+        "id": "show-profile",
+        "label": "QR profile",
+        "type": "checkbox",
+        "default": true,
+        "variable": true,
+        "conditionGate": true,
+        "defaultCondition": "ifNotEmpty",
+        "previewTarget": "card-profile",
+        "help": "Show a scannable link and optional account details. Requires a valid link or Twitch login. Switch off to skip this stage while preserving its settings.",
+        "children": {
+          "fields": [
+            {
+              "id": "profile-avatar-url",
+              "sharedField": "avatar-url"
+            },
+            {
+              "id": "profile-nickname",
+              "sharedField": "nickname"
+            },
+            {
+              "id": "profile-width",
+              "label": "Width",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 240,
+              "min": 180,
+              "max": 1280,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-profile",
+              "help": "Outer width in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "profile-height",
+              "label": "Height",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 358,
+              "min": 230,
+              "max": 960,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-profile",
+              "help": "Outer height in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "qr",
+              "label": "QR reveal",
+              "type": "select",
+              "default": "wave",
+              "options": [
+                {
+                  "value": "wave",
+                  "label": "Wave"
+                },
+                {
+                  "value": "diagonal",
+                  "label": "Diagonal"
+                },
+                {
+                  "value": "center",
+                  "label": "From center"
+                },
+                {
+                  "value": "mosaic",
+                  "label": "Mosaic"
+                },
+                {
+                  "value": "random",
+                  "label": "Random"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "qr",
+              "help": "Reveal the QR code during the profile stage."
+            },
+            {
+              "id": "profile-url",
+              "label": "QR link",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "qr",
+              "help": "Enter or bind a full HTTP or HTTPS link. Empty uses the Twitch login. An invalid link skips the QR card.",
+              "placeholder": "Twitch profile",
+              "validate": "link"
+            },
+            {
+              "id": "profile-date",
+              "label": "Date",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "meta",
+              "help": "Enter a date or bind an event field. ISO dates display as month and year. Empty uses the account creation date when available.",
+              "placeholder": "Account date"
+            },
+            {
+              "id": "profile-id",
+              "label": "ID",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "meta",
+              "help": "Enter or bind the ID shown below the URL. Empty uses the account ID when available.",
+              "placeholder": "User ID"
             }
           ]
         }

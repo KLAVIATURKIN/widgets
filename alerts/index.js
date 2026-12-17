@@ -3,10 +3,10 @@ import { connect, connectionFields, decode, listenToEditor } from "./assets/runt
 import { createStage } from "./assets/render/stage.js";
 import { createPlayer } from "./assets/animation/player.js";
 
-function startLive(model, stage, duration, params) {
+function startLive(model, stage, params) {
   const profiles = model.read(params);
   const endpoint = decode(connectionFields, params).values;
-  const player = createPlayer(stage, duration);
+  const player = createPlayer(stage);
   let disconnect;
 
   function onPacket(packet) {
@@ -46,23 +46,20 @@ async function start() {
   const schema = await response.json();
   const model = createEventProfiles(schema);
   const stage = createStage(document.querySelector(".shell"), model);
-  const duration = schema.previewTimeline.duration;
   if (params.get("preview") === "1" && parent !== window) {
     listenToEditor({
       onConfigure({ query, profileId, packet, trigger }) {
         const profiles = model.read(new URLSearchParams(query));
         const profile = profiles.find(candidate => candidate.id === profileId);
-        if (profile?.enabled && packet) {
-          stage.configure(profile, packet, trigger);
-        } else {
+        if (!profile?.enabled || !packet || !stage.configure(profile, packet, trigger)) {
           stage.hide();
         }
       },
-      onSeek: time => stage.draw(Math.min(duration, time)),
+      onSeek: stage.draw,
       onHighlight: stage.highlight
     });
   } else {
-    startLive(model, stage, duration, params);
+    startLive(model, stage, params);
   }
 }
 

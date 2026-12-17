@@ -31,7 +31,8 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
   const { builtIn, fields, previewTarget } = schema.eventProfiles;
   const { protocol, sample } = createEventProtocol(schema.eventProfiles);
   const byId = new Map(builtIn.map(profile => [profile.id, profile]));
-  const valueFields = flatten([{ fields }]);
+  // An alias creates a second control, never a second URL value or binding.
+  const valueFields = flatten([{ fields }]).filter(field => !field.sharedField);
   const bindingKeys = new Set(valueFields.filter(supportsBinding).map(field => field.id));
   const conditions = new Set(valueFields.filter(field =>
     field.type === "checkbox" && supportsBinding(field)

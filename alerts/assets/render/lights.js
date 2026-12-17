@@ -82,24 +82,27 @@ function makeFade(edge) {
 
 export function createLights(canvas) {
   const context = canvas.getContext("2d");
-  let radius, samples, band, fade, count;
+  let radius, selectedRadius, samples, band, fade, count;
 
   function prepare(style, edge) {
     count = Number(style.rim);
     canvas.hidden = count === 0;
     if (count > 0) {
       fade = makeFade(edge);
-      if (radius !== style.radius) {
-        radius = style.radius;
-        samples = cornerSamples(radius);
-        band = null;
-      }
+      selectedRadius = style.radius;
     }
   }
 
   function draw(ms, width, height) {
     if (!count) {
       return;
+    }
+    // Match CSS radius clamping on very short or narrow cards.
+    const nextRadius = Math.min(selectedRadius, Math.floor(Math.min(width, height) / 2));
+    if (nextRadius !== radius) {
+      radius = nextRadius;
+      samples = cornerSamples(radius);
+      band = null;
     }
     const w = Math.round(width * SCALE);
     const h = Math.round(height * SCALE);

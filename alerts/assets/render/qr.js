@@ -18,18 +18,30 @@ export function createQR(canvas) {
   const context = canvas.getContext("2d");
   let previousURL;
   let matrix;
+  let margin;
   let lastFrame;
 
   function prepare(url) {
     if (previousURL !== url) {
       previousURL = url;
       matrix = url ? profileMatrix(url) : null;
+      if (matrix) {
+        // Keep module boundaries on whole canvas pixels for every QR version.
+        margin = matrix.length > 53 ? 4 : 2;
+        const side = matrix.length + 2 * margin;
+        const pixels = side * Math.ceil(592 / side);
+        if (canvas.width !== pixels) {
+          canvas.width = canvas.height = pixels;
+        }
+      }
     }
     lastFrame = undefined;
+    // From version 7 on, alignment patterns may occupy the center.
+    return Boolean(matrix && matrix.length >= 45);
   }
 
   function square(x, y, width, radius, progress) {
-    const offset = 2 + (1 - progress) * width / 2;
+    const offset = margin + (1 - progress) * width / 2;
     const side = width * progress;
     context.beginPath();
     context.roundRect(x + offset, y + offset, side, side, radius * progress);
@@ -42,10 +54,10 @@ export function createQR(canvas) {
     }
     lastFrame = time;
     const size = matrix.length;
-    const unit = canvas.width / (size + 4);
+    const unit = canvas.width / (size + 2 * margin);
     context.setTransform(unit, 0, 0, unit, 0, 0);
     context.fillStyle = colors.paper;
-    context.fillRect(0, 0, size + 4, size + 4);
+    context.fillRect(0, 0, size + 2 * margin, size + 2 * margin);
     if (time <= 0) {
       return;
     }
@@ -71,7 +83,7 @@ export function createQR(canvas) {
         if (amount > 0) {
           const wave = mode === "wave" && amount < 1;
           context.fillStyle = wave ? colors.tone : ink;
-          square(x, y + (wave ? 0.85 * (1 - amount) : 0), 1, 0.28, amount);
+          square(x, y + (wave ? 0.85 * (1 - amount) : 0), 1, size > 53 ? 0.1 : 0.28, amount);
         }
       });
     });

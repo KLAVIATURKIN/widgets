@@ -93,7 +93,8 @@ function mountEditor(settings, state, sidebar, preview, timeline) {
     links.setURL(url);
     preview.configure(url.search, events.displayedPacket(), events.selectedId(), trigger);
     const profile = state.profileFor(events.selectedId());
-    timeline.configure(previewTiming(schema, profile), trigger, reset);
+    const timing = model?.previewTiming?.(profile, events.displayedPacket()) ?? previewTiming(schema, profile);
+    timeline.configure(timing, trigger, reset);
   }
 
   function replace(params) {

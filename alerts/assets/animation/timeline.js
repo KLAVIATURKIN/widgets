@@ -1,3 +1,5 @@
+import { cardGeometry } from "../render/geometry.js";
+
 const offsets = { bottom: [0, 106], right: [135, 0], left: [-135, 0], top: [0, -106] };
 const qrModes = ["wave", "diagonal", "center", "mosaic"];
 const anchors = { "top-left": 0, "top-center": 0.5, "top-right": 1 };
@@ -29,60 +31,51 @@ function move(t) {
   return t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
 }
 
-export function hasMessage(style) {
-  return Boolean(style.wide && style.message?.trim());
-}
-
-function extraHeight(style) {
-  const rows = (style.details === "4" ? 1 : 0) + Number(hasMessage(style));
-  return rows * 84;
-}
-
-// Fit the full sequence once. The top anchor must not shift as panels resize.
-export function placement(style, width, height) {
-  const top = style["top-offset"];
-  const side = style.position === "top-center" ? 0 : style["side-offset"];
-  const maxHeight = Math.max(340, 190 + extraHeight(style));
-  const pad = 2 * style.padding;
-  const scale = Math.min(1, width / (456 + pad + side), height / (maxHeight + pad + top));
-  return { scale, top: top * scale, side: side * scale };
-}
-
-export function layout(ms, style, hasProfile, motion) {
+export function layout(ms, style, sequence, motion, cards = cardGeometry(style), avatarOffset = 0) {
+  const { event, details, profile, detailsStart, profileStart, exitStart } = sequence;
   const pad = style.padding;
-  const extra = extraHeight(style);
-  const opening = move(progress(ms, 1060, 730));
-  const profile = hasProfile ? move(progress(ms, 4150, 1160)) : 0;
-  const narrowing = hasProfile ? smooth(progress(ms, 4240, 1050)) : 0;
-  const travel = hasProfile ? smooth(progress(ms, 4080, 1230)) : 0;
-  const startWidth = 456 + 2 * pad;
-  const endWidth = 222 + 2 * pad;
-  const width = mix(startWidth, endWidth, narrowing);
-  const height = 96 + 2 * pad + (94 + extra) * opening + (150 - extra) * profile;
+  const onlyProfile = profile && !event && !details;
+  const opening = details ? (event ? move(progress(ms, detailsStart, 730)) : 1) : 0;
+  const elapsed = ms - profileStart;
+  const morph = onlyProfile ? 1 : move(progress(elapsed, 0, 1160));
+  const narrowing = onlyProfile ? 1 : smooth(progress(elapsed, 90, 1050));
+  const travel = onlyProfile ? 1 : smooth(progress(elapsed, -70, 1230));
+  const startWidth = mix(cards.event.width, cards.details.width, opening);
+  const startHeight = mix(cards.event.height, cards.details.height, opening);
+  const header = mix(cards.event.height - 2 * pad, cards.grid.header, opening);
+  const headerScale = Math.min((startWidth - 2 * pad) / 456, header / 96);
+  const width = mix(startWidth, cards.profile.width, narrowing);
+  const height = mix(startHeight, cards.profile.height, morph);
   const anchor = anchors[style.position];
 
-  // Interpolate in screen space about the fixed top anchor. Using local
-  // coordinates alone would bend the path as the outside card changes width.
-  const from = pad + 49 - startWidth * anchor;
-  const to = endWidth * (0.5 - anchor);
+  // Interpolate the avatar in screen space, independent of the width easing.
+  const from = pad + 49 * headerScale - startWidth * anchor;
+  const to = cards.profile.width * (0.5 - anchor) - avatarOffset;
   const avatarX = width * anchor + mix(from, to, travel);
-  const avatarY = pad + mix(48, 165, travel);
-  const phase = Math.min(progress(ms, 60, 710), 1 - progress(ms, 12230, 710));
+  const avatarY = mix(pad + header / 2, cards.code.center, travel);
+  const phase = Math.min(progress(ms, 60, 710), 1 - progress(ms, exitStart, 710));
   const offset = (1 - phase) ** 3;
   const [dx, dy] = offsets[style.direction === "random" ? motion.direction : style.direction];
   return {
-    width, height, opening, profile, travel, avatarX, avatarY,
+    width, height, opening, headerScale, startWidth, header, travel, avatarX, avatarY,
+    panelTop: mix(pad, cards.code.top, morph),
+    panelHeight: mix(header, cards.code.side, morph),
+    panelWidth: mix(startWidth - 2 * pad, cards.code.side, narrowing),
+    up: onlyProfile ? 1 : smooth(progress(elapsed, -50, 1050)),
+    exit: onlyProfile ? 1 : smooth(progress(elapsed, -400, 390)),
+    paper: onlyProfile ? 1 : smooth(progress(elapsed, 160, 730)),
+    qrTime: elapsed - (onlyProfile ? 120 : 890),
     dx: dx * offset, dy: dy * offset,
     opacity: smooth(Math.min(1, phase * 1.65)),
     qr: style.qr === "random" ? motion.qr : style.qr
   };
 }
 
-export function cellTiming(ms, index, hasProfile) {
-  const start = 1190 + 155 * index;
+export function cellTiming(ms, index, sequence) {
+  const start = sequence.detailsStart + 130 + 155 * index;
   const show = smooth(progress(ms, start, 410));
   const value = smooth(progress(ms, start + 145, 460));
-  const exit = hasProfile ? smooth(progress(ms, 3600 + 95 * index, 435)) : 0;
+  const exit = smooth(progress(ms - sequence.profileStart, -550 + 95 * index, 435));
   return {
     show, value,
     opacity: show * (1 - exit),

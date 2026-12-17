@@ -20,6 +20,7 @@ export function createFieldRenderer({
   isInherited
 }) {
   const inheritedControls = new Map();
+  const sharedControls = new Map();
 
   function renderField(field, extraControl) {
     const { card, row, controls, title } = createRow(field, highlight, field.children ? "h3" : "div");
@@ -31,6 +32,11 @@ export function createFieldRenderer({
     let dependents, reset;
     function refresh() {
       control.refresh?.();
+      for (const peer of sharedControls.get(field.valueKey) ?? []) {
+        if (peer !== control) {
+          peer.refresh();
+        }
+      }
       dependents?.refresh();
       if (reset) {
         reset.hidden = isInherited(field);
@@ -43,6 +49,11 @@ export function createFieldRenderer({
         changeValue(field, newValue, refresh);
       }
     });
+    if (field.shared) {
+      const peers = sharedControls.get(field.valueKey) ?? new Set();
+      peers.add(control);
+      sharedControls.set(field.valueKey, peers);
+    }
     const { input, element = input } = control;
     input.id = "field-" + field.id;
     if (control.grouped) {

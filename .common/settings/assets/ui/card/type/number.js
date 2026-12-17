@@ -6,7 +6,10 @@ import { attachScrubber } from "./number/scrubber.js";
 export function createNumberInput(field, options) {
   const { getValue, onChange, onCommit } = options;
   const variant = numberVariant(field);
-  const input = el("input", { type: "number", value: getValue() });
+  const input = el("input", { type: "number", value: getValue() ?? "" });
+  if (field.auto != null) {
+    input.placeholder = "Auto";
+  }
   input.dataset.variant = variant.name;
   for (const bound of ["min", "max", "step"]) {
     if (field[bound] != null) {
@@ -15,7 +18,9 @@ export function createNumberInput(field, options) {
   }
 
   input.addEventListener("input", () => {
-    if (input.value !== "" && !variant.commitOnly) {
+    if (input.value === "" && field.auto != null) {
+      onChange(null);
+    } else if (input.value !== "" && !variant.commitOnly) {
       onChange(input.value);
     }
   });
@@ -23,7 +28,7 @@ export function createNumberInput(field, options) {
     if (input.value !== "") {
       onChange(input.value);
     }
-    input.value = getValue();
+    input.value = getValue() ?? "";
     if (variant.commitOnly) {
       onCommit?.();
     }

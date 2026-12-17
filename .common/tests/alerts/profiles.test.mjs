@@ -170,7 +170,8 @@ test("the wide switch and its independent message and visibility bindings surviv
   const raid = state.profileFor("raid");
   const scope = createFieldScope(raid);
   const fields = model.fields.map(field => scope.scopeField(field));
-  const details = fields.find(field => field.valueKey === "details");
+  const section = fields.find(field => field.valueKey === "show-details");
+  const details = section.children.fields.find(field => field.valueKey === "details");
   const wide = details.children.fields.find(field => field.valueKey === "wide");
   const message = wide.children.fields[0];
   const rule = { key: "event.args.chat.text", op: "ifNotEmpty" };
@@ -227,4 +228,88 @@ test("position and radius changes stay local to the configured event", () => {
   assert.equal(values.position, "top-right");
   assert.equal(values["top-offset"], 17);
   assert.equal(values["side-offset"], 30);
+});
+
+test("all three cards share a single nickname, avatar and binding per event, including after import", () => {
+  const state = editor("raid.show-event=false");
+  const raid = state.profileFor("raid");
+  const scope = createFieldScope(raid);
+  const fields = model.fields.map(field => scope.scopeField(field));
+  const child = (card, key) => fields.find(field => field.valueKey === "show-" + card)
+    .children.fields.find(field => field.valueKey === key);
+  for (const [key, value] of [["nickname", "Viewer"], ["avatar-url", "https://example.org/avatar.png"]]) {
+    const peers = ["event", "details", "profile"].map(card => child(card, key));
+    assert.equal(new Set(peers.map(field => field.id)).size, 3);
+    scope.setValue(peers[1], value);
+    state.setBinding(peers[2], { key: "event.args." + key });
+    for (const peer of peers) {
+      assert.equal(scope.getValue(peer.id), value);
+      assert.equal(model.getBinding(raid, scope.keyFor(peer.id)).key, "event.args." + key);
+    }
+    assert.equal(state.profileFor("follow").values[key], "");
+  }
+  const params = state.toURL().searchParams;
+  assert.equal(params.has("raid.details-nickname"), false);
+  assert.equal(params.has("bind.raid.profile-avatar-url"), false);
+  state.replace(params);
+  const restored = state.profileFor("raid");
+  const packet = action("Raid", { nickname: "Bound", "avatar-url": "https://example.org/bound.png" });
+  const result = model.resolveAlert(restored, packet);
+  assert.equal(result.sequence.event, false);
+  assert.equal(result.user.name, "Bound");
+  assert.equal(result.user.avatar, "https://example.org/bound.png");
+  const fallback = model.resolveAlert(restored, action("Raid", {})).user;
+  assert.equal(fallback.name, "Viewer");
+  assert.equal(fallback.avatar, "https://example.org/avatar.png");
+});
+
+test("QR link, date, ID and reveal settings work with or without a Twitch login", () => {
+  const state = editor(new URLSearchParams({
+    "sub.qr": "mosaic", "sub.show-event": "false", "sub.show-details": "false",
+    "sub.profile-url": "https://example.org/fallback", "sub.profile-date": "Today", "sub.profile-id": "001",
+    "bind.sub.profile-url": "event.args.link", "bind.sub.profile-date": "event.args.date",
+    "bind.sub.profile-id": "event.args.id"
+  }));
+  state.replace(state.toURL().searchParams);
+  const sub = state.profileFor("sub");
+  const resolve = args => model.resolveAlert(sub, action("Sub", args));
+  const result = resolve({ link: "https://example.org/name?a=1&b=2", date: "2025-04-15", id: 0 });
+  assert.equal(result.user.url, "https://example.org/name?a=1&b=2");
+  assert.equal(result.user.meta, "04.2025  ·  ID 0");
+  assert.equal(result.style.qr, "mosaic");
+  assert.equal(result.sequence.duration, 8850);
+  const fallback = resolve({ link: "  " });
+  assert.equal(fallback.user.url, "https://example.org/fallback");
+  assert.equal(fallback.user.meta, "Today  ·  ID 001");
+  for (const link of ["javascript:alert(1)", "https://user:pass@example.org", "https://example.org/" + "a".repeat(360)]) {
+    assert.equal(resolve({ link }).sequence.duration, 0);
+  }
+  const anonymous = resolve({ isAnonymous: true, login: "viewer" });
+  assert.equal(anonymous.sequence.duration, 0);
+  assert.equal(anonymous.user.meta, "");
+});
+
+test("stage gates and sizes use the same event data for preview and live alerts", () => {
+  const state = editor(new URLSearchParams({
+    "raid.event-width": "600", "raid.details-height": "480", "raid.profile-height": "510",
+    "bind.raid.details-width": "event.args.width",
+    "bind.raid.show-details": JSON.stringify(["event.args.message", "ifNotEmpty"])
+  }));
+  state.replace(state.toURL().searchParams);
+  const raid = state.profileFor("raid");
+  for (const message of [null, "Hello"]) {
+    const packet = action("Raid", { message, login: "viewer", width: 720 });
+    const { sequence, style } = model.resolveAlert(raid, packet);
+    assert.equal(sequence.duration, message ? 13000 : 11250);
+    assert.equal(model.previewTiming(raid, packet).duration, sequence.duration);
+    assert.equal(style["event-width"], 600);
+    assert.equal(style["event-height"], null);
+    assert.equal(style["details-width"], 720);
+    assert.equal(style["details-height"], 480);
+    assert.equal(style["profile-height"], 510);
+  }
+  raid.values["show-details"] = false;
+  assert.equal(model.previewTiming(raid, action("Raid", { message: "Hello" })).duration, 3170);
+  raid.enabled = false;
+  assert.equal(model.previewTiming(raid, model.sample(raid)).duration, 0);
 });

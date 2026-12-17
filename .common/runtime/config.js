@@ -117,6 +117,10 @@ export function literal(f, value) {
   } else if (f.options) {
     if (f.options.some(option => option.value === value)) return value;
   } else if (typeof value === "string") {
+    // A clipped URL could point at a different destination.
+    if (f.validate === "link" && value.length > 360) {
+      return f.default;
+    }
     return value.slice(0, 360);
   }
   return f.default;

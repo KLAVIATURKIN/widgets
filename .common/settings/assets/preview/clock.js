@@ -29,7 +29,7 @@ export function createClock(options, update, frames = window) {
   function play(next) {
     frames.cancelAnimationFrame(request);
     previous = undefined;
-    playing = next;
+    playing = next && duration > 0;
     if (playing) {
       request = frames.requestAnimationFrame(tick);
     }
@@ -52,10 +52,13 @@ export function createClock(options, update, frames = window) {
   }
 
   function configure(timing, trigger = false, reset = false) {
-    // Preserve the playhead's relative position when a duration changes.
-    time *= timing.duration / duration;
+    // A paused preview may have lost the card under its playhead. Let
+    // multi-stage widgets choose a visible frame when the sequence changes.
+    const changed = timing.resetOnDurationChange && duration !== timing.duration;
+    const restore = !duration || (!playing && changed);
+    time = restore ? timing.initial : time * (timing.duration / duration);
     duration = timing.duration;
-    if (reset) {
+    if (!duration || reset || (restore && !trigger)) {
       seek(timing.initial);
     } else if (trigger) {
       restart();

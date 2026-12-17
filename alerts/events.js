@@ -1,3 +1,5 @@
+import { createSequence } from "./assets/animation/sequence.js";
+import { identity } from "./assets/events/identity.js";
 import { createProfiles, getVariable } from "./assets/runtime.js";
 
 export function createEventProfiles(schema) {
@@ -20,5 +22,20 @@ export function createEventProfiles(schema) {
     return cells;
   }
 
-  return { ...model, counters };
+  function resolveAlert(profile, packet) {
+    const style = model.resolve(profile, packet);
+    const user = identity(profile, packet, style);
+    const sequence = createSequence(style, Boolean(user.url));
+    return { style, user, sequence };
+  }
+
+  function previewTiming(profile, packet) {
+    if (!profile?.enabled || !packet) {
+      return { duration: 0, initial: 0 };
+    }
+    const { duration, initial } = resolveAlert(profile, packet).sequence;
+    return { duration, initial, resetOnDurationChange: true };
+  }
+
+  return { ...model, counters, resolveAlert, previewTiming };
 }
