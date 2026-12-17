@@ -167,6 +167,8 @@
       "displayName": "Twitch",
       "userId": "12874632",
       "accountCreatedAt": "2018-05-17",
+      "createdAt": "2018-05-17T18:33:04Z",
+      "targetPreviousActive": "2026-12-16T22:17:15.766979+01:00",
       "color": "#d1bbff",
       "amount": 42,
       "message": "Thank you!",
@@ -865,8 +867,34 @@
               "bindValue": true,
               "fallbackOnEmpty": true,
               "previewTarget": "meta",
-              "help": "Enter a date or bind an event field. ISO dates display as month and year. Empty uses the account creation date when available.",
-              "placeholder": "Account date"
+              "help": "Enter or bind a date. Expand to set the format and time zone. Empty uses the account creation date when available.",
+              "placeholder": "Account date",
+              "children": {
+                "fields": [
+                  {
+                    "id": "profile-date-format",
+                    "label": "Date format",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "MM.YYYY",
+                    "placeholder": "MM.YYYY",
+                    "variable": false,
+                    "previewTarget": "meta",
+                    "help": "Try YYYY-MM-DD HH:mm:ss or DD.MM.YY. MM is the month, mm the minutes, ss the seconds and SSS the milliseconds. Clear to restore MM.YYYY."
+                  },
+                  {
+                    "id": "profile-time-zone",
+                    "label": "Time zone",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "",
+                    "placeholder": "Original time",
+                    "variable": false,
+                    "previewTarget": "meta",
+                    "help": "Enter Europe/Warsaw, UTC or an offset such as +01:00. Empty or unknown zones keep the original time. Only timestamps with Z or an offset are converted."
+                  }
+                ]
+              }
             },
             {
               "id": "profile-id",

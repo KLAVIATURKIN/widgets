@@ -51,7 +51,9 @@ export function createContent(shell) {
       const actual = element.scrollWidth;
       if (actual > limit) {
         const size = parseFloat(getComputedStyle(element).fontSize);
-        const fitted = Math.max(Math.min(11, limit / 12), size * limit / actual);
+        // Leave enough room for both a full timestamp and the ID on narrow QR cards.
+        const minimum = element === meta ? 8 : 11;
+        const fitted = Math.max(Math.min(minimum, limit / 12), size * limit / actual);
         changes.push([element, Math.min(size, fitted)]);
       }
     }

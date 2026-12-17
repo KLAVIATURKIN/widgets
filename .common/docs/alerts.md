@@ -27,10 +27,25 @@ Below **Position**, switch **Event**, **Details** and **QR profile** on or off f
 
 - **Nickname** and **Avatar URL** share one value and one binding across the three cards of this event. Edit either field in any card. An available bound value takes precedence over typed text. Empty fields use the sender's details from the event. If the image is missing or fails to load, the widget tries the default Twitch avatar and then a bundled fallback.
 - Each card has independent **Width** and **Height** fields in pixels. These specify the outer size, including the edge inset. Clear either field to restore **Auto** for that dimension. Automatic height follows the number of visible detail rows. At a fixed height the grid fits inside the available space. The QR stays square.
-- Under **QR profile**, choose **QR reveal** and enter or bind a **QR link**, **Date** and **ID**. Use a complete HTTP or HTTPS link of up to 360 characters. An empty link uses the sender's Twitch login. Anonymous events and events without a valid destination skip this card. ISO dates display as month and year. Other date labels display as entered. Longer links may move the avatar next to the nickname to keep the code scannable.
+- Under **QR profile**, choose **QR reveal** and enter or bind a **QR link**, **Date** and **ID**. Use a complete HTTP or HTTPS link of up to 360 characters. An empty link uses the sender's Twitch login. Anonymous events and events without a valid destination skip this card. Longer links may move the avatar next to the nickname to keep the code scannable.
 - Expand **Details → Detail cells** to configure **2 cells** or **4 cells**. Each cell has a literal **Title** and a **Value**. Click **{}** next to a value or right-click its setting to pick a field from the latest event. A string, number or boolean can supply the value. The text you type is the fallback for a missing or incompatible field. Choose **Remove binding** for fixed text.
 
 Switching back to two cells preserves the second row's settings. When the count itself is bound, the editor exposes both rows so you can prepare either layout. Other settings with **{}** also support bindings. Choice values must match the option keys in [settings.json](../../alerts/settings/settings.json), such as `top-right`, `porcelain` or `4`.
+
+## Format the QR profile date
+
+1. Open **QR profile** for the event. Use **{}** next to **Date** to bind an ISO timestamp. The sample includes `args.createdAt` and `args.targetPreviousActive` so you can set up either binding before a live event arrives.
+2. Click the pencil next to **Date**. Enter a **Date format** such as `YYYY-MM-DD HH:mm:ss` or `DD.MM.YYYY`. The default is `MM.YYYY`.
+3. Leave **Time zone** empty to keep the original time. Enter `UTC`, a fixed offset such as `+05:30`, or a region such as `Europe/Warsaw` to follow its daylight saving rules. Only timestamps with `Z` or an explicit offset change zones. An unknown zone keeps the source time.
+
+Use `YYYY` or `YY` for the year, `MM` for the month, `DD` for the day, `HH` for the 24-hour clock, `mm` for minutes, `ss` for seconds and `SSS` for milliseconds. The date portion also accepts `YYYY-mm-DD`. Plain text labels stay as entered.
+
+| Timestamp | Date format | Time zone | Display |
+| --- | --- | --- | --- |
+| `2026-12-16T22:17:15.766979+01:00` | `YYYY-MM-DD HH:mm:ss` | `UTC` | `2026-12-16 21:17:15` |
+| `2023-02-04T18:33:04Z` | `DD.MM.YYYY HH:mm` | `Europe/Warsaw` | `04.02.2023 19:33` |
+
+Scrub to the QR card to see the result. Copy the updated URL into OBS to use these settings for this event.
 
 ## Add a wide message
 

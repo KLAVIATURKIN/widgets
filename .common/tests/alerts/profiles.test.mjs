@@ -313,3 +313,81 @@ test("stage gates and sizes use the same event data for preview and live alerts"
   raid.enabled = false;
   assert.equal(model.previewTiming(raid, model.sample(raid)).duration, 0);
 });
+
+test("QR date formatting stays with the event and survives sharing the OBS URL", () => {
+  const state = editor();
+  const follow = state.profileFor("follow");
+  const scope = createFieldScope(follow);
+  const qr = scope.scopeField(model.fields.find(field => field.id === "show-profile"));
+  const date = qr.children.fields.find(field => field.valueKey === "profile-date");
+  const [format, zone] = date.children.fields;
+  assert.equal(format.valueKey, "profile-date-format");
+  assert.equal(zone.valueKey, "profile-time-zone");
+  assert.equal(scope.getValue(format.id), "MM.YYYY");
+  assert.equal(scope.getValue(zone.id), "");
+  assert.equal(state.toURL().search, "");
+  state.setBinding(date, { key: "event.args.targetPreviousActive" });
+  scope.setValue(format, "YYYY-mm-DD HH:ss");
+  scope.setValue(zone, "UTC");
+  const args = { login: "viewer", targetPreviousActive: "2026-12-16T22:17:15.766979+01:00", userId: "001" };
+  const packet = action("Follow", args);
+  const read = () => model.resolveAlert(state.profileFor("follow"), packet).user.meta;
+  assert.equal(read(), "2026-12-16 21:15  ·  ID 001");
+  const url = state.toURL();
+  assert.equal(url.searchParams.get("bind.follow.profile-date"), "event.args.targetPreviousActive");
+  assert.equal(url.searchParams.get("follow.profile-date-format"), "YYYY-mm-DD HH:ss");
+  assert.equal(url.searchParams.get("follow.profile-time-zone"), "UTC");
+  assert.doesNotMatch(url.href, /2026-12-16|viewer/);
+  state.replace(url.searchParams);
+  assert.equal(read(), "2026-12-16 21:15  ·  ID 001");
+  assert.equal(state.profileFor("raid").values["profile-date-format"], "MM.YYYY");
+  assert.equal(state.profileFor("raid").values["profile-time-zone"], "");
+  assert.deepEqual(packet.data.args, args);
+});
+
+test("QR timestamps accept fractional seconds, source offsets, UTC and named time zones", () => {
+  const state = editor("bind.follow.profile-date=event.args.createdAt");
+  const profile = state.profileFor("follow");
+  const render = createdAt => model.resolveAlert(profile, action("Follow", { login: "viewer", createdAt })).user.meta;
+  const prior = "2026-12-16T22:17:15.766979+01:00";
+  const created = "2023-02-04T18:33:04Z";
+  assert.equal(render(prior), "12.2026");
+  profile.values["profile-date-format"] = "YYYY-MM-DD HH:mm:ss.SSS";
+  assert.equal(render(prior), "2026-12-16 22:17:15.766");
+  profile.values["profile-time-zone"] = "UTC";
+  assert.equal(render(prior), "2026-12-16 21:17:15.766");
+  profile.values["profile-date-format"] = "DD.MM.YYYY HH:mm:ss";
+  profile.values["profile-time-zone"] = "Europe/Warsaw";
+  assert.equal(render(created), "04.02.2023 19:33:04");
+  assert.equal(render("2023-07-04T18:33:04Z"), "04.07.2023 20:33:04");
+  assert.equal(render("2024-12-31T23:00:00Z"), "01.01.2025 00:00:00");
+  profile.values["profile-time-zone"] = "+05:30";
+  assert.equal(render(created), "05.02.2023 00:03:04");
+  profile.values["profile-time-zone"] = "-04:00";
+  assert.equal(render("2024-03-01T01:00:00Z"), "29.02.2024 21:00:00");
+  assert.equal(render("2024-03-01"), "01.03.2024 00:00:00");
+  assert.equal(render("2024-03-01T01:00:00"), "01.03.2024 01:00:00");
+  for (const zone of ["No/Such_Zone", "+05:75", "+24:00", ""]) {
+    profile.values["profile-time-zone"] = zone;
+    assert.equal(render(prior), "16.12.2026 22:17:15");
+  }
+});
+
+test("QR date format applies to native metadata and typed dates and preserves text fallbacks", () => {
+  const state = editor("bind.follow.profile-date=event.args.date");
+  const profile = state.profileFor("follow");
+  const render = date => model.resolveAlert(profile, action("Follow", { date, login: "viewer" })).user.meta;
+  profile.values["profile-date-format"] = "DD.MM.YY HH:mm";
+  profile.values["profile-time-zone"] = "Europe/Warsaw";
+  assert.equal(render("Today"), "Today");
+  assert.equal(render("2023-02-29"), "2023-02-29");
+  assert.equal(render("2024-02-29T25:00:00Z"), "2024-02-29T25:00:00Z");
+  assert.equal(render(undefined), "");
+  const native = protocol.normalize({ event: { source: "Twitch", type: "Follow" },
+    data: { targetUser: { login: "viewer", createdAt: "2023-02-04T18:33:04Z" } } }, "native");
+  assert.equal(model.resolveAlert(profile, native).user.meta, "04.02.23 19:33");
+  profile.values["profile-date"] = "2022-10-04T13:02:01Z";
+  assert.equal(render("  "), "04.10.22 15:02");
+  profile.values["profile-date-format"] = "";
+  assert.equal(render(null), "10.2022");
+});

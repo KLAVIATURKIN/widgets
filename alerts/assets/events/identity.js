@@ -1,3 +1,5 @@
+import { formatProfileDate } from "./profile-date.js";
+
 const icons = {
   raid: "M2 9L12 2l10 7v11h-7v-7H9v7H2z",
   sub: "M12 1l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z",
@@ -30,11 +32,6 @@ function webURL(value, image = false) {
   return "";
 }
 
-function accountMonth(value) {
-  const match = /^(\d{4})-(0[1-9]|1[0-2])/.exec(value ?? "");
-  return match ? match[2] + "." + match[1] : "";
-}
-
 // Native Twitch actions name their actor differently. Never use a broadcaster's
 // identity, a recipient or the event timestamp as a substitute for missing data.
 export function identity(profile, packet, style = profile.values ?? {}) {
@@ -46,7 +43,8 @@ export function identity(profile, packet, style = profile.values ?? {}) {
   const login = !anonymous && /^[a-z0-9_]{1,25}$/i.test(channel) ? channel.toLowerCase() : "";
   const id = firstText(style["profile-id"], person.id, data.userId);
   const customDate = firstText(style["profile-date"]);
-  const date = accountMonth(customDate || person.createdAt || data.accountCreatedAt || data.userCreatedAt) || customDate;
+  const sourceDate = customDate || person.createdAt || data.accountCreatedAt || data.userCreatedAt;
+  const date = formatProfileDate(sourceDate, style["profile-date-format"], style["profile-time-zone"]) || customDate;
   const image = webURL(style["avatar-url"], true) ||
     webURL(person.profileImageUrl ?? data.profileImageUrl ?? data.avatarUrl, true);
   const link = style["profile-url"]?.trim();
