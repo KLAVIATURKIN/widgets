@@ -48,9 +48,92 @@ Drag the timeline to pause on any frame. Use the play/pause and replay icons or 
 
 ## Send events
 
-**Native** accepts Twitch Follow, Sub, ReSub, Raid, GiftSub, GiftBomb and Cheer. **Action** accepts Streamer.bot broadcasts of type `widgets.alerts`. **Both** is the default. Choose a single source if you forward native events through an Action.
+### Forward multiple triggers with one Action
 
-Use **Add event** to create a named Action profile, for example `Golden Reward`. Up to 16 custom events are available. Names match case-insensitively. An Action can also target a built-in card by name, such as `Raid`. Broadcast this JSON with `CPH.WebsocketBroadcastString` from a Streamer.bot Action.
+1. In Alerts settings, set **Streamer.bot → Event source** to **Action** and copy the updated Browser Source URL into OBS. This prevents a second alert from the native feed. The default **Both** accepts Action packets and native Twitch events. **Native** alone accepts Twitch Follow, Sub, ReSub, Raid, GiftSub, GiftBomb and Cheer.
+2. In Streamer.bot, create one Action and add the events you want to its **Triggers** list. Each trigger runs the same code. Add any sub-actions that supply extra fields before the sender.
+3. Under **Sub-Actions**, add **Core → C# → Execute C# Code**. Replace the editor contents with the code below and click **Save and Compile**.
+
+The sender copies the entire [argument stack](https://docs.streamer.bot/api/csharp/guide/variables) at that point in the run. Trigger variables and arguments added by earlier sub-actions keep their original keys under `args`. Numbers, booleans, arrays and nested objects retain their JSON types. Global variables are included only if you first load them into the Action.
+
+[WebsocketBroadcastString](https://docs.streamer.bot/api/csharp/methods/core/websocket/websocket-broadcast-string) sends the packet to **every connected WebSocket client**. Use a dedicated Action and keep tokens, passwords and private data out of its arguments.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+
+public class CPHInline
+{
+    public bool Execute()
+    {
+        var packet = new
+        {
+            type = "widgets.alerts",
+            eventName = AlertName(),
+            args = new Dictionary<string, object>(args)
+        };
+
+        string json;
+        try
+        {
+            json = JsonConvert.SerializeObject(packet);
+        }
+        catch (JsonException)
+        {
+            CPH.LogWarn("Alerts could not serialize the Action arguments.");
+            return false;
+        }
+
+        // The widget ignores WebSocket frames longer than 65,536 characters.
+        if (json.Length > 65536)
+        {
+            CPH.LogWarn("Alerts packet exceeds 65,536 characters. Check the Action arguments.");
+            return false;
+        }
+
+        CPH.WebsocketBroadcastString(json);
+        return true;
+    }
+
+    private string AlertName()
+    {
+        string source = CPH.GetEventType().ToString();
+        switch (source)
+        {
+            case "TwitchFollow":   return "Follow";
+            case "TwitchSub":      return "Sub";
+            case "TwitchReSub":    return "ReSub";
+            case "TwitchRaid":     return "Raid";
+            case "TwitchGiftSub":  return "Gift";
+            case "TwitchGiftBomb": return "Gift Bomb";
+            case "TwitchCheer":    return "Bits";
+            case "TwitchRewardRedemption":
+                if (CPH.TryGetArg("rewardName", out string reward) &&
+                    !string.IsNullOrWhiteSpace(reward) && reward.Trim().Length <= 64)
+                {
+                    return reward.Trim();
+                }
+                break;
+        }
+        return source;
+    }
+}
+```
+
+### Match the event and bind its fields
+
+With the settings page open, fire one of the configured triggers. Open **Streamer.bot → Event inspector** and find `eventName` and the fields under `args`. Use **{}** next to a setting to bind a field. Action keys can differ from native WebSocket keys, so check existing bindings against a real packet.
+
+- The seven Twitch events in the switch use the built-in cards automatically.
+- For a Twitch reward, use **Add event** and enter its title, for example `Golden Reward`.
+- Other triggers use the [event type](https://docs.streamer.bot/api/csharp/enums/event-type), for example `TwitchStreamOnline`. Copy the received `eventName` into **Add event**. You can add triggers without editing the C# code.
+
+Alerts matches names case-insensitively and supports up to 16 custom events. Enable the matching card and update the OBS URL after changing settings.
+
+### Example packet
+
+This shortened example shows the packet format. A real broadcast includes all arguments available when the code runs. The fields below are examples you can supply in earlier sub-actions.
 
 ```json
 {
