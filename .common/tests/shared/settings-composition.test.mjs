@@ -1,3 +1,4 @@
+import { createClock, previewTiming } from "../../settings/assets/preview/clock.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { numberVariant } from "../../settings/assets/ui/card/type/number/variants.js";
@@ -37,8 +38,8 @@ test("number variants share input behavior without prescribing widget ranges or 
   assert.deepEqual(numberVariant({ id: "port" }), { name: "port", scrub: false, commitOnly: true });
 });
 
-test("the loading preview coalesces triggers, restores hover and cancels stale playback on mode change", () => {
-  for (const switchMode of [false, true]) {
+test("the loading preview coalesces triggers, restores hover and cancels stale playback on reset", () => {
+  for (const reset of [false, true]) {
     const posts = [];
     let ready;
     const preview = createPreviewController({
@@ -53,8 +54,8 @@ test("the loading preview coalesces triggers, restores hover and cancels stale p
     preview.configure("?first", packet, "follow", true);
     preview.configure("?second", packet, "follow");
     preview.highlight("dimming", "follow");
-    if (switchMode) {
-      preview.changeMode("dynamic");
+    if (reset) {
+      preview.cancelPending();
     }
     ready();
     assert.deepEqual(
@@ -65,8 +66,7 @@ test("the loading preview coalesces triggers, restores hover and cancels stale p
           query: "?latest",
           packet,
           profileId: "follow",
-          mode: switchMode ? "dynamic" : "static",
-          trigger: !switchMode
+          trigger: !reset
         }
       ]
     );
@@ -102,4 +102,24 @@ test("editing appearance reuses the socket; endpoint, source and page lifecycle 
     "close",
     "9123/action"
   ]);
+});
+
+test("the shared playhead follows each event duration, pauses on seek and restarts on a trigger", () => {
+  const schema = { previewTimeline: { durationSecondsField: "duration", duration: 3000 } };
+  const timing = seconds => previewTiming(schema, { values: { duration: seconds } });
+  assert.equal(previewTiming({}).duration, 13000);
+  assert.equal(timing(0.5).duration, 500);
+  let frame;
+  const timers = { cancelAnimationFrame() {}, requestAnimationFrame() {} };
+  const clock = createClock(timing(3), (snapshot, duration) => {
+    frame = { ...snapshot, duration };
+  }, timers);
+  clock.seek(1500);
+  clock.configure(timing(1));
+  assert.deepEqual(frame, { time: 500, duration: 1000, playing: false, speed: 1 });
+  clock.halfSpeed();
+  clock.configure(timing(4), true);
+  assert.deepEqual(frame, { time: 0, duration: 4000, playing: true, speed: 0.5 });
+  clock.configure(timing(3), false, true);
+  assert.deepEqual(frame, { time: 1000, duration: 3000, playing: false, speed: 0.5 });
 });

@@ -1,4 +1,4 @@
-import { cellTiming } from "../animation/timeline.js";
+import { cellTiming, hasMessage } from "../animation/timeline.js";
 
 const fallbackImage = "./assets/styles/avatar.svg";
 const sizes = { name: 31, event: 19, label: 14, value: 23, link: 21, meta: 14 };
@@ -20,6 +20,7 @@ export function createContent(shell) {
   const image = shell.querySelector(".face img");
   const link = shell.querySelector(".mark div");
   const meta = shell.querySelector(".mark small");
+  const message = shell.querySelector(".message");
   const cells = Array.from(shell.querySelectorAll(".well"), (box, i) => ({
     box, number: i + 1, title: box.querySelector("span"), value: box.querySelector("b")
   }));
@@ -33,7 +34,7 @@ export function createContent(shell) {
 
   function measure() {
     for (const cell of cells) {
-      if (!cell.box.hidden) {
+      if (!cell.box.hidden && cell.box !== message) {
         cell.value.textContent = cell.full;
         fit(cell.title, 189);
         fit(cell.value, 189);
@@ -65,6 +66,13 @@ export function createContent(shell) {
     link.textContent = user.url.replace("https://", "");
     meta.textContent = user.meta;
     for (const cell of cells) {
+      if (cell.box === message) {
+        cell.box.hidden = !hasMessage(style);
+        cell.value.textContent = style.message;
+        cell.index = Number(style.details);
+        continue;
+      }
+      cell.index = cell.number - 1;
       cell.box.hidden = cell.number > Number(style.details);
       cell.title.textContent = style["title-" + cell.number];
       cell.full = style["value-" + cell.number];
@@ -74,15 +82,17 @@ export function createContent(shell) {
   }
 
   function drawCells(ms, hasProfile) {
-    cells.forEach((cell, index) => {
+    cells.forEach(cell => {
       if (cell.box.hidden) {
         return;
       }
-      const frame = cellTiming(ms, index, hasProfile);
+      const frame = cellTiming(ms, cell.index, hasProfile);
       cell.box.style.opacity = frame.opacity;
       cell.box.style.transform = "translateY(" + frame.y + "px)";
-      cell.title.style.opacity = frame.show;
-      cell.title.style.transform = "translateY(" + 12 * (1 - frame.show) + "px)";
+      if (cell.title) {
+        cell.title.style.opacity = frame.show;
+        cell.title.style.transform = "translateY(" + 12 * (1 - frame.show) + "px)";
+      }
       cell.value.style.opacity = frame.value;
       cell.value.style.transform = "translateY(" + 8 * (1 - frame.value) + "px)";
       if (cell.countable) {

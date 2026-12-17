@@ -83,9 +83,8 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
     return false;
   }
 
-  return (seconds, still = false) => {
-    const time = still ? 0 : seconds;
-    if (waveEntrance && !still && time === 0) {
+  return time => {
+    if (waveEntrance && time === 0) {
       // The circular reveal has not reached any visible pixel yet.
       showedBase = false;
       data.fill(0);
@@ -93,12 +92,12 @@ export function createMotionRenderer(canvas, style, { starts = [], waveDuration 
       return true;
     }
     const active = layers.filter(layer => {
-      const lobes = motionLobes(layer.effect, time, still, layer.start);
+      const lobes = motionLobes(layer.effect, time, layer.start);
       if (!lobes.length) return false;
       fillSwell(layer.signal, lobes, layer.effect.width, time);
       return true;
     });
-    const entrance = waveEntrance && !still && time < waveDuration ? waveEntrance(time / waveDuration) : null;
+    const entrance = waveEntrance && time < waveDuration ? waveEntrance(time / waveDuration) : null;
     if (active.length && paintWasm) {
       showedBase = false;
       context.putImageData(paintWasm(active, entrance), 0, 0);

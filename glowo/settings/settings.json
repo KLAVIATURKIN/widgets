@@ -1,6 +1,10 @@
 {
   "version": 1,
   "name": "glowo",
+  "previewTimeline": {
+    "durationSecondsField": "duration",
+    "duration": 3000
+  },
   "groups": [
     {
       "id": "events",
@@ -78,7 +82,7 @@
               ],
               "variable": false,
               "previewTarget": "glow",
-              "help": "Choose how the glow appears in OBS and Dynamic preview.",
+              "help": "Choose how the glow appears in OBS and the settings preview.",
               "children": {
                 "fields": [
                   {

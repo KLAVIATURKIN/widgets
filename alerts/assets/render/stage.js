@@ -1,4 +1,4 @@
-import { chooseMotion, ease, layout, mix, progress, smooth } from "../animation/timeline.js";
+import { chooseMotion, ease, layout, mix, placement, progress, smooth } from "../animation/timeline.js";
 import { identity } from "../events/identity.js";
 import { createContent } from "./content.js";
 import { createLights } from "./lights.js";
@@ -29,8 +29,10 @@ export function createStage(shell, model) {
 
   function resize() {
     if (current) {
-      const pad = 2 * current.style.padding;
-      scale = Math.min(1, innerWidth / (456 + pad), innerHeight / (340 + pad));
+      const anchor = placement(current.style, innerWidth, innerHeight);
+      scale = anchor.scale;
+      shell.style.top = anchor.top + "px";
+      shell.style.setProperty("--side", anchor.side + "px");
       draw(time);
     }
   }
@@ -47,6 +49,7 @@ export function createStage(shell, model) {
     }
     shell.hidden = false;
     shell.dataset.position = style.position;
+    shell.style.setProperty("--radius", style.radius + "px");
     content.prepare(style, user, model.counters(profile, packet));
     lights.prepare(style, colors.edge);
     qr.prepare(user.url);
@@ -81,7 +84,7 @@ export function createStage(shell, model) {
     panel.classList.toggle("profile", paper === 1);
     panel.style.top = style.padding + 54 * frame.profile + "px";
     panel.style.height = 96 + 126 * frame.profile + "px";
-    panel.style.clipPath = "inset(0 " + 8 * (1 - ease(at(30, 420))) + "% 0 0 round 20px)";
+    panel.style.clipPath = "inset(0 " + 8 * (1 - ease(at(30, 420))) + "% 0 0 round var(--panel-radius))";
     const focus = smooth(at(10, 310));
     const up = toProfile(4100, 1050);
     const sizes = content.scales();

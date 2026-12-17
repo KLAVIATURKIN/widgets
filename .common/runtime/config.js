@@ -18,7 +18,38 @@ export function flatten(groups) {
 const safePath = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/;
 const safeParts = new Set(["__proto__", "prototype", "constructor"]);
 const scalar = v => typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v));
-export const conditionOperators = new Set(["equals","equalsIgnoreCase","contains","containsIgnoreCase","isTrue","isFalse"]);
+const emptyChecks = new Set(["ifEmpty", "ifNotEmpty"]);
+export const unaryOperators = new Set(["isTrue", "isFalse", ...emptyChecks]);
+export const conditionOperators = new Set([
+  "equals", "equalsIgnoreCase", "contains", "containsIgnoreCase", ...unaryOperators
+]);
+
+function isEmpty(value) {
+  return value == null || (typeof value === "string" && !value.trim());
+}
+
+export function decodeCondition(token) {
+  if (typeof token !== "string" || token.length > 720) {
+    return;
+  }
+  try {
+    const rule = JSON.parse(token);
+    if (!Array.isArray(rule)) {
+      return;
+    }
+    const [key, op, value] = rule;
+    const unary = unaryOperators.has(op);
+    if (validKey(key) && conditionOperators.has(op) && (unary || scalar(value))) {
+      return { key, op, ...(unary ? {} : { value }) };
+    }
+  } catch {
+    // Invalid URL rules leave the configured fallback in place.
+  }
+}
+
+export function encodeCondition({ key, op, value }) {
+  return JSON.stringify(unaryOperators.has(op) ? [key, op] : [key, op, value]);
+}
 
 export function evaluateCondition(actual, op, expected) {
   switch (op) {
@@ -28,6 +59,8 @@ export function evaluateCondition(actual, op, expected) {
     case "containsIgnoreCase": return typeof actual === "string" && typeof expected === "string" && actual.toLowerCase().includes(expected.toLowerCase());
     case "isTrue": return actual === true;
     case "isFalse": return actual === false;
+    case "ifEmpty": return isEmpty(actual);
+    case "ifNotEmpty": return scalar(actual) && !isEmpty(actual);
     default: return false;
   }
 }
@@ -50,7 +83,7 @@ export function bindingAllowed(f, value) {
     return scalar(value) && f.options.some(option => option.value === String(value));
   }
   return f.type === "input-field" && f.format === "text" ? scalar(value) :
-    f.type === "checkbox" ? scalar(value) :
+    f.type === "checkbox" ? scalar(value) || value === null :
     f.type === "input-field" && f.format === "number" ? typeof value === "number" : false;
 }
 
@@ -97,13 +130,9 @@ export function decode(fields, params) {
     const token = params.get("bind." + f.id);
     if (!token || token.length > 720) continue;
     if (f.type === "checkbox" && token.startsWith("[")) {
-      let rule;
-      try { rule = JSON.parse(token); } catch { continue; }
-      if (!Array.isArray(rule)) continue;
-      const [key, op, value] = rule;
-      const unary = op === "isTrue" || op === "isFalse";
-      if (validKey(key) && conditionOperators.has(op) && (unary || scalar(value))) {
-        bindings[f.id] = { key, op, ...(unary ? {} : { value }) };
+      const rule = decodeCondition(token);
+      if (rule) {
+        bindings[f.id] = rule;
       }
       continue;
     }
@@ -123,7 +152,7 @@ export function encode(fields, state, base) {
     if (value !== f.default) url.searchParams.set(f.id, String(value));
     const b = state.bindings[f.id];
     if (b && bindable(f)) {
-      const token = b.op ? JSON.stringify([b.key, b.op, b.value]) : "{" + b.key + "}" + (typeof b.equals === "boolean" ? "=" + b.equals : "");
+      const token = b.op ? encodeCondition(b) : "{" + b.key + "}" + (typeof b.equals === "boolean" ? "=" + b.equals : "");
       url.searchParams.set("bind." + f.id, token);
     }
   }
@@ -145,9 +174,11 @@ export function resolve(fields, schema, state, packet) {
     const b = state.bindings[f.id];
     if (b) {
       const received = getVariable(schema, packet, b.key);
-      if (b.op && f.type === "checkbox" && scalar(received)) {
-        result[f.id] = evaluateCondition(received, b.op, b.value);
-      } else if (bindingAllowed(f, received)) {
+      if (b.op && f.type === "checkbox") {
+        const canCheck = scalar(received) || emptyChecks.has(b.op);
+        const matches = canCheck ? evaluateCondition(received, b.op, b.value) : value;
+        result[f.id] = f.conditionGate ? value && canCheck && matches : matches;
+      } else if (received != null && bindingAllowed(f, received) && !(f.fallbackOnEmpty && isEmpty(received))) {
         const bound = f.bindValue || canBindChoice(f) ? String(received) : received;
         result[f.id] = literal(f, typeof b.equals === "boolean" ? bound === b.equals : bound);
       } else {

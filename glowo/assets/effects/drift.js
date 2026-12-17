@@ -1,7 +1,6 @@
 import { TAU, wrap } from "./phase.js";
 
-export function drift(effect, travel, still, start) {
-  const phase = still ? 0.12 : travel;
+export function drift(effect, phase, start) {
   return Array.from({ length:effect.count }, (_, i) => {
     const rate = 1 + 0.12 * Math.sin(i * 2.4);
     const shimmer = 0.74 + 0.26 * Math.cos(TAU * phase + i * 2.1);

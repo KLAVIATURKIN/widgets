@@ -10,7 +10,7 @@ function cornerSamples(radius) {
     for (let x = 0; x < side; x++) {
       const dx = radius - (x + 0.5) / SCALE;
       const dy = radius - (y + 0.5) / SCALE;
-      const r = radius - STROKE / 2;
+      const r = Math.max(0, radius - STROKE / 2);
       const distance = Math.abs(Math.hypot(dx, dy) - r);
       const alpha = Math.min(1, 0.5 + (STROKE / 2 - distance) * SCALE);
       if (alpha > 0) {
@@ -24,7 +24,7 @@ function cornerSamples(radius) {
 function makeBand(context, radius, samples) {
   const { width, height } = context.canvas;
   const image = context.createImageData(width, height);
-  const quarter = Math.PI * (radius - STROKE / 2) / 2;
+  const quarter = Math.PI * Math.max(0, radius - STROKE / 2) / 2;
   const horizontal = width / SCALE - 2 * radius;
   const vertical = height / SCALE - 2 * radius;
   const half = horizontal + vertical + 2 * quarter;
@@ -89,8 +89,8 @@ export function createLights(canvas) {
     canvas.hidden = count === 0;
     if (count > 0) {
       fade = makeFade(edge);
-      if (radius !== 25 + style.padding) {
-        radius = 25 + style.padding;
+      if (radius !== style.radius) {
+        radius = style.radius;
         samples = cornerSamples(radius);
         band = null;
       }

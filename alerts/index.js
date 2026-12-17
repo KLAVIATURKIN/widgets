@@ -1,8 +1,7 @@
 import { createEventProfiles } from "./events.js";
-import { connect, connectionFields, decode } from "./assets/runtime.js";
+import { connect, connectionFields, decode, listenToEditor } from "./assets/runtime.js";
 import { createStage } from "./assets/render/stage.js";
 import { createPlayer } from "./assets/animation/player.js";
-import { startPreview } from "./assets/events/preview.js";
 
 function startLive(model, stage, duration, params) {
   const profiles = model.read(params);
@@ -49,7 +48,19 @@ async function start() {
   const stage = createStage(document.querySelector(".shell"), model);
   const duration = schema.previewTimeline.duration;
   if (params.get("preview") === "1" && parent !== window) {
-    startPreview(model, stage, duration);
+    listenToEditor({
+      onConfigure({ query, profileId, packet, trigger }) {
+        const profiles = model.read(new URLSearchParams(query));
+        const profile = profiles.find(candidate => candidate.id === profileId);
+        if (profile?.enabled && packet) {
+          stage.configure(profile, packet, trigger);
+        } else {
+          stage.hide();
+        }
+      },
+      onSeek: time => stage.draw(Math.min(duration, time)),
+      onHighlight: stage.highlight
+    });
   } else {
     startLive(model, stage, duration, params);
   }

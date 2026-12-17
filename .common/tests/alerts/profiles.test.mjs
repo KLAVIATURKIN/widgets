@@ -164,3 +164,67 @@ test("only numeric quantities count up, leaving codes and user IDs intact", () =
   assert.deepEqual([...model.counters(profile, packet)], [1, 3]);
   assert.equal(model.resolve(profile, packet)["value-2"], "00042");
 });
+
+test("the wide switch and its independent message and visibility bindings survive import", () => {
+  const state = editor("raid.details=4");
+  const raid = state.profileFor("raid");
+  const scope = createFieldScope(raid);
+  const fields = model.fields.map(field => scope.scopeField(field));
+  const details = fields.find(field => field.valueKey === "details");
+  const wide = details.children.fields.find(field => field.valueKey === "wide");
+  const message = wide.children.fields[0];
+  const rule = { key: "event.args.chat.text", op: "ifNotEmpty" };
+  assert.equal(raid.values.wide, false);
+  state.setBinding(wide, rule);
+  assert.equal(raid.values.wide, true);
+  state.setBinding(message, { key: "event.args.chat.text" });
+  scope.setValue(message, "Fallback");
+  const url = state.toURL();
+  assert.equal(url.searchParams.get("bind.raid.wide"), '["event.args.chat.text","ifNotEmpty"]');
+  assert.equal(url.searchParams.get("bind.raid.message"), "event.args.chat.text");
+  state.replace(url.searchParams);
+  const restored = state.profileFor("raid");
+  const resolve = text => model.resolve(restored, action("Raid", { chat: { text } }));
+  assert.deepEqual(model.getBinding(restored, "wide"), rule);
+  assert.equal(resolve("Hello").message, "Hello");
+  assert.equal(resolve("Hello").wide, true);
+  for (const empty of [null, undefined, "", "  \n "]) {
+    assert.equal(resolve(empty).wide, false);
+    assert.equal(resolve(empty).message, "Fallback");
+  }
+  for (const value of [0, false, 10, "text"]) {
+    assert.equal(resolve(value).wide, true);
+    assert.equal(resolve(value).message, String(value));
+  }
+  restored.values.wide = false;
+  assert.equal(resolve("Hello").wide, false);
+  assert.deepEqual(model.getBinding(restored, "wide"), rule);
+  assert.equal(state.profileFor("follow").values.wide, false);
+  restored.values.wide = true;
+  model.setBinding(restored, "wide", { ...rule, op: "ifEmpty" });
+  assert.equal(resolve("").wide, true);
+  assert.equal(resolve("ok").wide, false);
+  model.setBinding(restored, "wide", undefined);
+  assert.equal(state.toURL().searchParams.has("bind.raid.wide"), false);
+});
+
+test("profile conditions reject unsafe paths and unsupported operators", () => {
+  for (const token of ['["event.__proto__.text","ifEmpty"]', '["message","run"]', '["message","equals"]', 'bad']) {
+    const state = editor(new URLSearchParams({ "bind.raid.wide": token }));
+    assert.equal(model.getBinding(state.profileFor("raid"), "wide"), undefined);
+    assert.equal(state.toURL().searchParams.has("bind.raid.wide"), false);
+  }
+});
+
+test("position and radius changes stay local to the configured event", () => {
+  const state = editor("raid.position=top-right&raid.top-offset=17&raid.side-offset=30&raid.radius=0&bind.raid.radius=event.args.rounding");
+  const raid = state.profileFor("raid");
+  assert.equal(raid.values.radius, 0);
+  assert.equal(model.resolve(raid, action("Raid", { rounding: 80 })).radius, 48);
+  assert.equal(state.profileFor("follow").values.radius, 34);
+  state.replace(state.toURL().searchParams);
+  const values = state.profileFor("raid").values;
+  assert.equal(values.position, "top-right");
+  assert.equal(values["top-offset"], 17);
+  assert.equal(values["side-offset"], 30);
+});

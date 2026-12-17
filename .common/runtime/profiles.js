@@ -1,4 +1,4 @@
-import { canBindChoice, canBindColor, flatten, literal, resolve, validKey } from "./config.js";
+import { canBindChoice, canBindColor, decodeCondition, encodeCondition, flatten, literal, resolve, validKey } from "./config.js";
 import { createEventProtocol, isObject, MAX_NAME, validName } from "./streamer-bot.js";
 
 const PARAM = "eventProfiles";
@@ -7,7 +7,8 @@ const CUSTOM_ID = /^custom-[1-9]\d{0,3}$/;
 const normalized = name => name.trim().toLowerCase();
 
 function supportsBinding(field) {
-  return canBindColor(field) || canBindChoice(field) || field.bindValue ||
+  return (field.type === "checkbox" && field.variable === true) ||
+    canBindColor(field) || canBindChoice(field) || field.bindValue ||
     (field.type === "input-field" && field.format === "number" && field.variable === true);
 }
 
@@ -32,6 +33,9 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
   const byId = new Map(builtIn.map(profile => [profile.id, profile]));
   const valueFields = flatten([{ fields }]);
   const bindingKeys = new Set(valueFields.filter(supportsBinding).map(field => field.id));
+  const conditions = new Set(valueFields.filter(field =>
+    field.type === "checkbox" && supportsBinding(field)
+  ).map(field => field.id));
   const ownedKeys = new Set(["name", "enabled", ...legacyKeys, ...valueFields.map(field => field.id)]);
   const defaults = Object.fromEntries(valueFields.map(field => [field.id, field.default]));
 
@@ -74,7 +78,12 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
     for (const field of bindingKeys) {
       const legacy = field === "color" ? saved?.bindColor : undefined;
       const key = params.get("bind." + prefix + field) ?? legacy ?? fallback[field];
-      if (validKey(key)) {
+      if (conditions.has(field)) {
+        const condition = decodeCondition(key);
+        if (condition) {
+          bindings[field] = condition;
+        }
+      } else if (validKey(key)) {
         bindings[field] = { key };
       }
     }
@@ -155,7 +164,8 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
       effectList?.write(params, prefix, profile.effects);
       const fallback = initialBindings(spec);
       for (const field of bindingKeys) {
-        const key = profile.bindings[field]?.key;
+        const binding = profile.bindings[field];
+        const key = binding?.op ? encodeCondition(binding) : binding?.key;
         if (key !== fallback[field]) {
           // Explicitly clearing a default binding must survive copying the URL.
           params.set("bind." + prefix + field, key ?? "");
@@ -210,7 +220,12 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
     if (!bindingKeys.has(field)) {
       return effectList?.setBinding(profile, field, binding);
     }
-    if (validKey(binding?.key)) {
+    if (conditions.has(field) && binding) {
+      const rule = decodeCondition(encodeCondition(binding));
+      if (rule) {
+        profile.bindings[field] = rule;
+      }
+    } else if (validKey(binding?.key)) {
       profile.bindings[field] = { key: binding.key };
     } else {
       delete profile.bindings[field];

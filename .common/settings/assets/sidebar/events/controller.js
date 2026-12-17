@@ -1,11 +1,8 @@
 // The inspector follows every packet; a disabled event must not replace the active preview.
-export function createEventController({ model, samples, schema }, state, { inspect, sync, cancelPending }) {
+export function createEventController({ model, samples }, state, { inspect, sync, cancelPending }) {
   function initialProfile() {
     const profiles = state.getProfiles();
-    if (schema?.previewTimeline && profiles) {
-      return profiles.find(profile => profile.enabled) ?? profiles[0];
-    }
-    return profiles?.[0];
+    return profiles?.find(profile => profile.enabled) ?? profiles?.[0];
   }
   let selected = initialProfile()?.id;
   let displayed = model?.sample(state.profileFor(selected));
@@ -45,7 +42,7 @@ export function createEventController({ model, samples, schema }, state, { inspe
     sync(true);
   }
 
-  // Imports and deletion of the active profile discard stale triggers, not preview mode.
+  // Imports and deletion of the active profile discard stale triggers.
   function reset() {
     cancelPending();
     if (model) {

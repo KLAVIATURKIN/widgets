@@ -1,13 +1,20 @@
-// The editor owns preview time. A seek never edits the OBS URL or sends an event.
-export function createClock({ duration, initial }, update, frames = window) {
-  let time = initial;
+// Fixed-length alerts and per-event durations share one millisecond clock.
+export function previewTiming(schema, profile) {
+  const { durationSecondsField, duration = 13000, initial } = schema.previewTimeline ?? {};
+  const seconds = profile?.values[durationSecondsField];
+  const length = seconds > 0 ? Math.round(seconds * 1000) : duration;
+  return { duration: length, initial: Math.min(initial ?? length / 3, length) };
+}
+
+export function createClock(options, update, frames = window) {
+  let { duration, initial: time } = options;
   let playing = false;
   let speed = 1;
   let previous;
   let request;
 
   function publish() {
-    update({ time, playing, speed });
+    update({ time, playing, speed }, duration);
   }
 
   function tick(now) {
@@ -44,5 +51,18 @@ export function createClock({ duration, initial }, update, frames = window) {
     publish();
   }
 
-  return { seek, restart, halfSpeed, toggle: () => play(!playing), publish };
+  function configure(timing, trigger = false, reset = false) {
+    // Preserve the playhead's relative position when a duration changes.
+    time *= timing.duration / duration;
+    duration = timing.duration;
+    if (reset) {
+      seek(timing.initial);
+    } else if (trigger) {
+      restart();
+    } else {
+      publish();
+    }
+  }
+
+  return { seek, restart, halfSpeed, toggle: () => play(!playing), publish, configure };
 }

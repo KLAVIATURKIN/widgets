@@ -30,7 +30,8 @@ export function createDependentSettings(
     children.forEach((child, index) => {
       if (Object.hasOwn(child, "showWhenParentValue")) {
         // A bound choice can activate any branch on the next event.
-        details.group.children[index].hidden = !boundChoice && value !== child.showWhenParentValue;
+        const choices = [child.showWhenParentValue].flat();
+        details.group.children[index].hidden = !boundChoice && !choices.includes(value);
       }
     });
   }

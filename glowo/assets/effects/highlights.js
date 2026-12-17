@@ -9,15 +9,15 @@ export function randomizeMotionStarts(effects, random = Math.random) {
   return effects.map(() => random());
 }
 
-export function motionLobes(effect, seconds, still = false, start = 0) {
+export function motionLobes(effect, seconds, start = 0) {
   const travel = seconds * effect.speed;
   switch (effect.type) {
     case "drift":
-      return drift(effect, travel, still, start);
+      return drift(effect, travel, start);
     case "wave":
-      return wave(effect, travel, still, start);
+      return wave(effect, travel, start);
     case "sweep":
-      return sweep(effect, travel, still, start);
+      return sweep(effect, travel, start);
     default:
       return [];
   }

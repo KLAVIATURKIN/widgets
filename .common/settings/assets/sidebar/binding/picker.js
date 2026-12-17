@@ -24,7 +24,7 @@ function bindingHint(field) {
     return "Select a field to insert its variable at the cursor.";
   }
   if (field.type === "checkbox") {
-    return "Select a field, then build a visibility condition.";
+    return "Select a field and a condition. Empty includes missing, null and blank text. Zero and false count as values.";
   }
   if (field.format === "number" && field.variable !== false) {
     return "Select a number to bind it to this field.";
@@ -111,7 +111,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
 
   function openPicker(field, input, card) {
     const condition = field.type === "checkbox";
-    const saved = condition ? getBinding(field.id) : undefined;
+    const saved = condition ? getBinding(field) : undefined;
     activePick = {
       field,
       input,
@@ -121,7 +121,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     };
     $("pickTitle").textContent = field.label + " · Event data";
     $("pickHint").textContent = bindingHint(field);
-    composer.reset(condition, saved);
+    composer.reset(condition, saved, field.defaultCondition);
     fillTree(activePick);
     if (!picker.open) {
       picker.show();

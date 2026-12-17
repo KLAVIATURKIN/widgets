@@ -1,6 +1,5 @@
-import { connect, connectionFields, decode } from "./assets/runtime.js";
+import { connect, connectionFields, decode, listenToEditor } from "./assets/runtime.js";
 import { createEventProfiles } from "./assets/events/profiles.js";
-import { listenToEditor } from "./assets/preview/bridge.js";
 import { createStage } from "./assets/render/stage.js";
 import { createMotionPrep, peakMotionDepth } from "./assets/render/geometry/motion-prep.js";
 import { loadGlowWasm, warmGlowWasm } from "./assets/render/wasm/painter.js";
@@ -26,7 +25,7 @@ async function start() {
 
   const player = createPlayer(model, document.querySelector("#effect"));
   if (preview) {
-    startPreview(model, profiles, player);
+    startPreview(model, player);
   } else {
     startLive(model, profiles, player, decode(connectionFields, params).values);
   }
@@ -77,26 +76,17 @@ function startLive(
   player.warmBase(profiles);
 }
 
-// Show the first profile until the editor sends its selection.
-function startPreview(model, profiles, player) {
-  let previewMode;
-  player.show(profiles[0], undefined, true);
-
+function startPreview(model, player) {
   listenToEditor({
     onHighlight: player.highlight,
-    // Static previews reflect every edit; Dynamic previews wait for an enabled trigger.
-    onConfigure({ mode, trigger, query, profileId, packet }) {
-      if (mode !== previewMode) {
+    onSeek: player.seek,
+    onConfigure({ trigger, query, profileId, packet }) {
+      const profiles = model.read(new URLSearchParams(query));
+      const profile = profiles.find(candidate => candidate.id === profileId);
+      if (profile?.enabled) {
+        player.preview(profile, packet, trigger);
+      } else {
         player.reset();
-        previewMode = mode;
-      }
-
-      const updated = model.read(new URLSearchParams(query));
-      const profile = updated.find(candidate => candidate.id === profileId) ?? updated[0];
-      if (mode !== "dynamic") {
-        player.show(profile, packet, true);
-      } else if (trigger && profile?.enabled) {
-        player.show(profile, packet);
       }
     }
   });
@@ -109,6 +99,9 @@ function createPlayer(model, layer) {
   const geometry = createMotionPrep();
   let activation = 0;
   let animation;
+  let previewTime = 0;
+  let previewId;
+  let starts = [];
 
   // Size the geometry for the viewport and the maximum reach of the glow and its effects.
   function prepare(style) {
@@ -120,42 +113,52 @@ function createPlayer(model, layer) {
   }
 
   // Resolve event bindings and let only the latest request reach the screen.
-  function show(profile, packet, still = false) {
+  function show(profile, packet) {
     const version = ++activation;
     const style = model.resolve(profile, packet);
-    const needsGeometry = !still && style.brightness > 0 && style.effects.length;
+    const needsGeometry = style.brightness > 0 && style.effects.length;
     const prepared = needsGeometry ? prepare(style) : undefined;
 
     // Keep the previous glow running until the newest event is ready.
     if (prepared instanceof Promise) {
       prepared.then(field => {
         if (version === activation) {
-          present(profile.id, style, still, field);
+          present(profile.id, style, false, field);
         }
       });
     } else {
-      present(profile.id, style, still, prepared);
+      present(profile.id, style, false, prepared);
     }
   }
 
-  // Replace the current glow with a still frame or a timed entrance, hold and fade-out.
-  function present(
-    profileId,
-    style,
-    still,
-    prepared
-  ) {
+  // Scrubbing and ordinary edits keep the same motion origins. Only an event
+  // or a new selection samples another set of starting positions.
+  function preview(profile, packet, trigger) {
+    const style = model.resolve(profile, packet);
+    if (trigger || previewId !== profile.id) {
+      starts = [];
+      previewId = profile.id;
+    }
+    if (trigger) {
+      previewTime = 0;
+    }
+    starts = style.effects.map((_, index) => starts[index] ?? Math.random());
+    present(profile.id, style, true);
+  }
+
+  function seek(time) {
+    previewTime = time;
+    if (animation) {
+      animation.currentTime = time;
+      playback.seek(time);
+    }
+  }
+
+  function present(profileId, style, controlled, prepared) {
     playback.stop();
-    const startOpacity = Number(getComputedStyle(layer).opacity);
+    const startOpacity = controlled ? 0 : Number(getComputedStyle(layer).opacity);
     animation?.cancel();
     const box = stage.showBase(profileId, style);
-
-    // Static preview freezes the effects and skips both transitions.
-    if (still) {
-      playback.play(style, box, { still: true, starts: [], waveDuration: 0 });
-      layer.style.opacity = "1";
-      return;
-    }
 
     // Entrance: Wave reveals the pixels and dimming mask; Fade uses opacity.
     const duration = style.duration * 1000;
@@ -165,8 +168,9 @@ function createPlayer(model, layer) {
 
     // Drift, Wave and Sweep start with the entrance and share one halo.
     playback.play(style, box, {
-      still: false,
-      starts: randomizeMotionStarts(style.effects),
+      preview: controlled,
+      time: previewTime,
+      starts: controlled ? starts : randomizeMotionStarts(style.effects),
       waveDuration: wave ? attack / 1000 : 0,
       prepared
     });
@@ -176,8 +180,13 @@ function createPlayer(model, layer) {
     const fade = layer.animate([
       ...entranceFrames(wave ? 1 : startOpacity, attack, duration),
       ...fadeOutFrames(release, duration)
-    ], { duration });
+    ], { duration, fill: controlled ? "both" : "none" });
     animation = fade;
+    if (controlled) {
+      fade.pause();
+      fade.currentTime = previewTime;
+      return;
+    }
     // A previous fade must not stop a newer event.
     fade.onfinish = () => {
       if (animation === fade) {
@@ -186,10 +195,11 @@ function createPlayer(model, layer) {
     };
   }
 
-  // Cancel playback and invalidate pending work when the preview mode changes.
+  // Hide a disabled selection without leaving a paused animation on screen.
   function reset() {
     activation++;
     animation?.cancel();
+    animation = undefined;
     playback.stop();
     layer.style.opacity = "";
   }
@@ -236,6 +246,8 @@ function createPlayer(model, layer) {
 
   return {
     show,
+    preview,
+    seek,
     reset,
     warmMotion,
     warmBase,

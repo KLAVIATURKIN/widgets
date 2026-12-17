@@ -38,13 +38,12 @@ test("the animation timeline holds at full opacity and fades from the interrupte
 });
 
 test("sweep crosses the top seam continuously and respects direction and its sampled phase", () => {
-  const phase = (effect, seconds, still, start) => motionLobes(effect, seconds, still, start)[0].position;
+  const phase = (effect, seconds, start) => motionLobes(effect, seconds, start)[0].position;
   assert.equal(phase(sweep, 1), 0.25);
   assert.equal(phase({ ...sweep, direction:"counterclockwise" }, 1), 0.75);
-  assert.equal(phase(sweep, 1, false, 0.5), 0.75);
-  assert.ok(phase(sweep, 0.02, false, 359 / 360) < 0.01);
+  assert.equal(phase(sweep, 1, 0.5), 0.75);
+  assert.ok(phase(sweep, 0.02, 359 / 360) < 0.01);
   assert.deepEqual(motionLobes(sweep, 4), []);
-  assert.equal(phase(sweep, 0, true), phase(sweep, 10, true));
 });
 
 test("waves split in two and fade when they meet; drift has the selected count", () => {
@@ -127,13 +126,16 @@ test("the swell moves progressively around a corner in both directions", () => {
   }
 });
 
-test("static preview freezes the swell and its tint", () => {
+test("scrubbing back restores the same swell and tint", () => {
   const canvas = fakeCanvas();
   const draw = createMotionRenderer(canvas, { ...base, effects:[{ ...sweep, "highlight-color":"#ff6633" }] });
-  draw(0, true);
+  draw(0.52);
   const first = canvas.data.slice();
-  draw(12, true);
-  assert.deepEqual(canvas.data, first);
+  draw(12);
+  assert.notDeepEqual(canvas.data, first);
+  draw(0.52);
+  // RGB bytes beneath fully transparent pixels are intentionally skipped by the painter.
+  assert.ok(canvas.data.every((v, i) => v === first[i] || (i % 4 !== 3 && !first[i | 3])));
 });
 
 test("each activation samples a separate phase for Drift, Wave, and Sweep", () => {
@@ -142,8 +144,8 @@ test("each activation samples a separate phase for Drift, Wave, and Sweep", () =
   const a = randomizeMotionStarts(effects, () => samples.shift());
   const b = randomizeMotionStarts(effects, () => samples.shift());
   for (const [i, effect] of effects.entries()) {
-    assert.equal(motionLobes(effect, 0, false, a[i])[0].position, a[i]);
-    assert.equal(motionLobes(effect, 0, false, b[i])[0].position, b[i]);
+    assert.equal(motionLobes(effect, 0, a[i])[0].position, a[i]);
+    assert.equal(motionLobes(effect, 0, b[i])[0].position, b[i]);
     assert.ok(!Object.hasOwn(effect, "start"));
   }
 });

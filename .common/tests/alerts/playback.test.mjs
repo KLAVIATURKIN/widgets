@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createClock } from "../../settings/assets/preview/clock.js";
 import { createPlayer } from "../../../alerts/assets/animation/player.js";
-import { cellTiming, layout, chooseMotion } from "../../../alerts/assets/animation/timeline.js";
+import { cellTiming, layout, chooseMotion, placement, hasMessage } from "../../../alerts/assets/animation/timeline.js";
 import { profileMatrix } from "../../../alerts/assets/render/qr-matrix.js";
 
 function frames() {
@@ -126,4 +126,34 @@ test("QR modules match the version 4-Q byte-mode reference with mask 0", () => {
   const hash = createHash("sha256").update(Buffer.from(matrix.flat())).digest("hex");
   assert.equal(hash, "928c287d233c66192e623fccd8594d6edeae93e188cea6e6f7b7d63fbb8d34a3");
   assert.throws(() => profileMatrix("a".repeat(47)), RangeError);
+});
+
+test("a nonempty wide message adds exactly one bottom row before the profile transition", () => {
+  for (const details of ["2", "4"]) {
+    const style = {
+      details, padding: 9, direction: "top", position: "top-left", wide: true, message: "Thanks!"
+    };
+    const height = details === "2" ? 208 : 292;
+    assert.equal(layout(2800, style, true).height, height + 84);
+    assert.equal(layout(7200, style, true).height, 358);
+    assert.equal(layout(7200, style, false).height, height + 84);
+    for (const hidden of [{ ...style, wide: false }, { ...style, message: "  " }]) {
+      assert.equal(hasMessage(hidden), false);
+      assert.equal(layout(2800, hidden, true).height, height);
+    }
+  }
+});
+
+test("center ignores stored side offsets and the maximum layout fits a small source", () => {
+  const style = {
+    details: "4", wide: true, message: "Hello", padding: 9, "top-offset": 20, "side-offset": 46
+  };
+  for (const position of ["top-center", "top-left", "top-right"]) {
+    const current = { ...style, position };
+    const side = position === "top-center" ? 0 : 46;
+    assert.deepEqual(placement(current, 1920, 1080), { scale: 1, top: 20, side });
+    const small = placement(current, 320, 180);
+    assert.ok(small.top + 376 * small.scale <= 180);
+    assert.ok(small.side + 474 * small.scale <= 320);
+  }
 });

@@ -126,7 +126,7 @@ test("Wave dimming restores the solid fill on both completion and interruption",
     const playback = createPlayback(stage);
     const style = { ...base, "dimming-color":"#336699", duration:5, effects:[] };
     for (const interrupted of [false, true]) {
-      playback.play(style, { width:160, height:90 }, { waveDuration:1, starts:[], still:false });
+      playback.play(style, { width:160, height:90 }, { waveDuration:1, starts:[] });
       tick(performance.now() + 400);
       assert.equal(stage.dimming.style.backgroundColor, "transparent");
       assert.match(stage.dimming.style.backgroundImage, /rgb\(51 102 153 \/ 0.5\)/);
@@ -163,4 +163,23 @@ test("the last effect changes visible pixels on Wave and hold, even after reusin
       assert.deepEqual(draw(limit - 1, time), before);
     }
   }
+});
+
+test("editor time drives the Wave and dimming mask in both directions without a live frame loop", () => {
+  const stage = { motion: canvas(160, 90), dimming: { style: {} } };
+  const playback = createPlayback(stage);
+  const style = { ...base, "dimming-color": "#336699", duration: 5, effects: [] };
+  playback.play(style, { width: 160, height: 90 }, { waveDuration: 1, starts: [], preview: true, time: 400 });
+  const first = stage.motion.data.slice();
+  const mask = stage.dimming.style.backgroundImage;
+  assert.match(mask, /radial-gradient/);
+  playback.seek(2000);
+  assert.equal(stage.motion.hidden, true);
+  assert.equal(stage.dimming.style.backgroundImage, "");
+  playback.seek(0);
+  assert.equal(stage.motion.hidden, false);
+  assert.equal(stage.motion.data.some(value => value > 0), false);
+  playback.seek(400);
+  assert.equal(stage.dimming.style.backgroundImage, mask);
+  assert.ok(stage.motion.data.every((v, i) => v === first[i]));
 });

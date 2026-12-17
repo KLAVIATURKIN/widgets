@@ -8,7 +8,7 @@ import { createEventView } from "../sidebar/binding/picker.js";
 import { createEventProfilesView } from "../sidebar/events/profiles.js";
 import { createEventController } from "../sidebar/events/controller.js";
 import { createPreviewView } from "../preview/frame.js";
-import { createPreviewMode } from "../preview/mode.js";
+import { previewTiming } from "../preview/clock.js";
 import { createPreviewController } from "../preview/controller.js";
 import { createWebSocketEndpoint } from "../sidebar/connection/endpoint.js";
 import { createConnection } from "../sidebar/connection/streamer-bot.js";
@@ -23,7 +23,7 @@ export function createEditor() {
     async open(href) {
       const settings = await loadSettings(href);
       const state = createSettingsState(settings, new URL(href).searchParams);
-      const timeline = settings.schema.previewTimeline && createTimeline(frame, settings.schema.previewTimeline);
+      const timeline = createTimeline(frame, previewTiming(settings.schema));
       mountEditor(settings, state, sidebar, createPreviewController(frame), timeline);
     },
     showError() {
@@ -54,7 +54,10 @@ function mountEditor(settings, state, sidebar, preview, timeline) {
     schema,
     inspector: sidebar.element,
     getPacket: events.getPacket,
-    getBinding: state.getBinding,
+    getBinding(field) {
+      const profile = state.profileFor(field.profileId);
+      return profile ? model.getBinding(profile, field.valueKey) : state.getBinding(field.id);
+    },
     tell: sidebar.tell,
     onBinding(field, binding) {
       state.setBinding(field, binding);
@@ -81,43 +84,23 @@ function mountEditor(settings, state, sidebar, preview, timeline) {
   });
   document.body.prepend(links.element);
   document.body.append(links.importer);
-  if (!timeline) {
-    sidebar.addPreviewMode(
-      createPreviewMode({
-        getValue: preview.getMode,
-        onChange(mode) {
-          if (preview.changeMode(mode)) {
-            sync();
-          }
-        }
-      })
-    );
-  }
-
   // Use one serialized URL for both OBS and the iframe. Only events trigger playback.
-  function sync(trigger = false) {
+  function sync(trigger = false, reset = false) {
     const url = state.toURL();
     if (model) {
       sidebar.events.setPreviewEvents(state.getProfiles(), events.selectedId(), events.play);
     }
     links.setURL(url);
     preview.configure(url.search, events.displayedPacket(), events.selectedId(), trigger);
-    if (timeline) {
-      if (trigger) {
-        timeline.restart();
-      } else {
-        timeline.publish();
-      }
-    }
+    const profile = state.profileFor(events.selectedId());
+    timeline.configure(previewTiming(schema, profile), trigger, reset);
   }
 
-  // Import and reset share the same state replacement and socket reconciliation.
   function replace(params) {
     state.replace(params);
     events.reset();
-    timeline?.seek(schema.previewTimeline.initial);
     form.render();
-    sync();
+    sync(false, true);
     connection.sync();
   }
 
@@ -134,7 +117,7 @@ function mountEditor(settings, state, sidebar, preview, timeline) {
 }
 
 // Ordinary groups, event profiles and the shared endpoint use the same typed controls.
-function createForm({ model, groups, schema }, state, sidebar, { picker, events, sync, highlight, syncSocket }) {
+function createForm({ model, groups }, state, sidebar, { picker, events, sync, highlight, syncSocket }) {
   const { getValue, getBinding, getProfiles } = state;
   const openPicker = picker.open;
 
@@ -167,7 +150,7 @@ function createForm({ model, groups, schema }, state, sidebar, { picker, events,
       getProfiles,
       onChange: sync,
       onRename: events.rename,
-      onExpand: schema.previewTimeline ? events.focus : undefined,
+      onExpand: events.focus,
       onRemove: events.remove,
       highlight,
       openPicker,

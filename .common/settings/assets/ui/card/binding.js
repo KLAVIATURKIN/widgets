@@ -52,7 +52,7 @@ export function attachBinding(
         })
       );
       input.disabled = Boolean(binding) && field.format === "number";
-      if (binding && (field.type === "checkbox" || choiceBinding || field.bindValue)) {
+      if (binding && !field.conditionGate && (field.type === "checkbox" || choiceBinding || field.bindValue)) {
         input.setAttribute("aria-label", field.label + " fallback");
       }
       if (input.disabled) {

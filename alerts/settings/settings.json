@@ -29,7 +29,8 @@
           "value-1": "followedAt",
           "value-2": "broadcaster.name",
           "value-3": "channel",
-          "value-4": "userId"
+          "value-4": "userId",
+          "message": "message"
         },
         "sampleArgs": {
           "followedAt": "18:32",
@@ -50,7 +51,8 @@
           "value-1": "durationMonths",
           "value-2": "subTier",
           "value-3": "channel",
-          "value-4": "userId"
+          "value-4": "userId",
+          "message": "message"
         },
         "sampleArgs": {
           "durationMonths": 1,
@@ -69,7 +71,8 @@
           "value-1": "cumulativeMonths",
           "value-2": "subTier",
           "value-3": "channel",
-          "value-4": "userId"
+          "value-4": "userId",
+          "message": "message"
         },
         "sampleArgs": {
           "cumulativeMonths": 12,
@@ -88,7 +91,8 @@
           "value-1": "viewers",
           "value-2": "category",
           "value-3": "channel",
-          "value-4": "userId"
+          "value-4": "userId",
+          "message": "message"
         },
         "sampleArgs": {
           "viewers": 128,
@@ -107,7 +111,8 @@
           "value-1": "recipient.name",
           "value-2": "subTier",
           "value-3": "channel",
-          "value-4": "userId"
+          "value-4": "userId",
+          "message": "message"
         },
         "sampleArgs": {
           "recipient": {
@@ -128,7 +133,8 @@
           "value-1": "total",
           "value-2": "cumulativeTotal",
           "value-3": "channel",
-          "value-4": "userId"
+          "value-4": "userId",
+          "message": "message"
         },
         "sampleArgs": {
           "total": 10,
@@ -147,7 +153,8 @@
           "value-1": "bits",
           "value-2": "text",
           "value-3": "channel",
-          "value-4": "userId"
+          "value-4": "userId",
+          "message": "message"
         },
         "sampleArgs": {
           "bits": 10000,
@@ -171,7 +178,8 @@
       "value-1": "event.args.amount",
       "value-2": "event.args.message",
       "value-3": "channel",
-      "value-4": "userId"
+      "value-4": "userId",
+      "message": "message"
     },
     "fields": [
       {
@@ -239,6 +247,21 @@
               "variable": true,
               "previewTarget": "inner",
               "help": "Space between the outer edge and the inner panels. Panel gaps stay fixed."
+            },
+            {
+              "id": "radius",
+              "label": "Corner radius",
+              "type": "input-field",
+              "format": "number",
+              "default": 34,
+              "min": 0,
+              "max": 48,
+              "step": 1,
+              "unit": "px",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Round the outer card, panels, detail cells and event badge together. Use 0 for square corners."
             },
             {
               "id": "outside",
@@ -463,7 +486,45 @@
         ],
         "variable": true,
         "previewTarget": "card",
-        "help": "Pin the top of the card to this point through every stage."
+        "help": "Pin the top of the card to this point through every stage.",
+        "children": {
+          "fields": [
+            {
+              "id": "top-offset",
+              "label": "Top offset",
+              "type": "input-field",
+              "format": "number",
+              "default": 0,
+              "min": 0,
+              "max": 2160,
+              "step": 1,
+              "unit": "px",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Distance from the top of the source to the top of the alert."
+            },
+            {
+              "id": "side-offset",
+              "label": "Side offset",
+              "type": "input-field",
+              "format": "number",
+              "default": 0,
+              "min": 0,
+              "max": 3840,
+              "step": 1,
+              "unit": "px",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Distance from the selected left or right edge. Centered alerts ignore this value.",
+              "showWhenParentValue": [
+                "top-left",
+                "top-right"
+              ]
+            }
+          ]
+        }
       },
       {
         "id": "details",
@@ -572,6 +633,33 @@
               "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
               "bindValue": true,
               "showWhenParentValue": "4"
+            },
+            {
+              "id": "wide",
+              "label": "Wide message",
+              "type": "checkbox",
+              "default": false,
+              "variable": true,
+              "conditionGate": true,
+              "defaultCondition": "ifNotEmpty",
+              "previewTarget": "message",
+              "help": "Show a full-width message below the detail cells. Use {} to set a visibility condition. Switching off always hides it.",
+              "children": {
+                "fields": [
+                  {
+                    "id": "message",
+                    "label": "Message",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "",
+                    "variable": true,
+                    "bindValue": true,
+                    "fallbackOnEmpty": true,
+                    "previewTarget": "message",
+                    "help": "Bind the message with {}. Type fallback text for a missing or blank value. Empty messages take up no space."
+                  }
+                ]
+              }
             }
           ]
         }
@@ -608,6 +696,9 @@
         },
         "subTier": {
           "path": "subTier"
+        },
+        "message": {
+          "path": "message"
         }
       }
     },
@@ -624,6 +715,9 @@
         },
         "subTier": {
           "path": "subTier"
+        },
+        "message": {
+          "path": "message"
         }
       }
     },
@@ -688,6 +782,9 @@
         },
         "text": {
           "path": "text"
+        },
+        "message": {
+          "path": "text"
         }
       }
     },
@@ -734,6 +831,9 @@
         },
         "text": {
           "path": "args.text"
+        },
+        "message": {
+          "path": "args.message"
         }
       }
     }

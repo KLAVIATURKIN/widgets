@@ -29,9 +29,28 @@ function move(t) {
   return t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
 }
 
+export function hasMessage(style) {
+  return Boolean(style.wide && style.message?.trim());
+}
+
+function extraHeight(style) {
+  const rows = (style.details === "4" ? 1 : 0) + Number(hasMessage(style));
+  return rows * 84;
+}
+
+// Fit the full sequence once. The top anchor must not shift as panels resize.
+export function placement(style, width, height) {
+  const top = style["top-offset"];
+  const side = style.position === "top-center" ? 0 : style["side-offset"];
+  const maxHeight = Math.max(340, 190 + extraHeight(style));
+  const pad = 2 * style.padding;
+  const scale = Math.min(1, width / (456 + pad + side), height / (maxHeight + pad + top));
+  return { scale, top: top * scale, side: side * scale };
+}
+
 export function layout(ms, style, hasProfile, motion) {
   const pad = style.padding;
-  const extra = style.details === "4" ? 84 : 0;
+  const extra = extraHeight(style);
   const opening = move(progress(ms, 1060, 730));
   const profile = hasProfile ? move(progress(ms, 4150, 1160)) : 0;
   const narrowing = hasProfile ? smooth(progress(ms, 4240, 1050)) : 0;
