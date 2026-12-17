@@ -56,7 +56,7 @@ Drag the timeline to pause on any frame. Use the play/pause and replay icons or 
 
 The sender copies the entire [argument stack](https://docs.streamer.bot/api/csharp/guide/variables) at that point in the run. Trigger variables and arguments added by earlier sub-actions keep their original keys under `args`. Numbers, booleans, arrays and nested objects retain their JSON types. Global variables are included only if you first load them into the Action.
 
-[WebsocketBroadcastString](https://docs.streamer.bot/api/csharp/methods/core/websocket/websocket-broadcast-string) sends the packet to **every connected WebSocket client**. Use a dedicated Action and keep tokens, passwords and private data out of its arguments.
+Streamer.bot sends [custom broadcasts](https://streamerbot.github.io/client/guide/custom-events) through `General.Custom`. The editor and OBS source subscribe automatically in **Action** and **Both** modes. Other WebSocket clients can receive these arguments too. Use a dedicated Action and keep tokens, passwords and private data out of its arguments.
 
 ```csharp
 using System;
@@ -124,6 +124,10 @@ public class CPHInline
 ### Match the event and bind its fields
 
 With the settings page open, fire one of the configured triggers. Open **Streamer.bot → Event inspector** and find `eventName` and the fields under `args`. Use **{}** next to a setting to bind a field. Action keys can differ from native WebSocket keys, so check existing bindings against a real packet.
+
+For a quick check, use **Test Trigger** on Twitch Follow. The inspector should show **Action / widgets.alerts** with `eventName` set to `Follow`. It displays the decoded packet from `General.Custom`. Both `CPH.WebsocketBroadcastString(json)` and `CPH.WebsocketBroadcastJson(json)` work. Call only one per alert. If the inspector still shows a sample after updating, reload the settings page without cache and check the WebSocket endpoint and **Event source**. Copy the current URL into OBS and refresh the Browser Source.
+
+When a Follow packet includes `args.user` and `args.userName`, Alerts can use them for the display name and Twitch login. If the default detail cells are empty, try binding **Channel** to `args.broadcastUser` and a cell titled **Queued at** to `args.actionQueuedAt` when present. Queue time can differ from the actual follow time.
 
 - The seven Twitch events in the switch use the built-in cards automatically.
 - For a Twitch reward, use **Add event** and enter its title, for example `Golden Reward`.

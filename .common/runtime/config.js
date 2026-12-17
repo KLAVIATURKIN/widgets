@@ -198,6 +198,42 @@ export function resolve(fields, schema, state, packet) {
   return result;
 }
 
+// Both C# broadcast methods use General.Custom. Subscribe separately from
+// Twitch so an Action-only connection never requests the native event too.
+function subscriptionEvents(nativeEvents, source) {
+  const events = source === "action" ? {} : { ...nativeEvents };
+  if (source !== "native") {
+    events.General = ["Custom"];
+  }
+  return events;
+}
+
+function receivePacket(protocol, frame, source) {
+  if (frame?.event?.source !== "General" || frame.event.type !== "Custom") {
+    return protocol.normalize(frame, source);
+  }
+  if (source === "native") {
+    return null;
+  }
+
+  // BroadcastJson carries an object. BroadcastString can put the JSON
+  // text in data.data. Only unwrap this known envelope, never user args.
+  let payload = frame.data;
+  if (payload && Object.hasOwn(payload, "data") && Object.keys(payload).length === 1) {
+    payload = payload.data;
+  }
+  if (typeof payload === "string") {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      // Other Actions can broadcast arbitrary text on the same connection.
+      return null;
+    }
+  }
+  // A custom broadcast must pass the widget's Action checks even in Both mode.
+  return protocol.normalize(payload, "action");
+}
+
 export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus, protocol }, Socket = globalThis.WebSocket) {
   const address = ipv4(host) ?? "127.0.0.1";
   const endpointPort = Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8080;
@@ -213,16 +249,15 @@ export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus, 
       if (stopped || attempt !== generation) return;
       retry = 1000;
       onStatus("Connected");
-      if (source !== "action") {
-        current.send(JSON.stringify({ request: "Subscribe", id: protocol.id, events: protocol.subscriptions }));
-      }
+      const events = subscriptionEvents(protocol.subscriptions, source);
+      current.send(JSON.stringify({ request: "Subscribe", id: protocol.id, events }));
     });
     current.addEventListener("message", evt => {
       if (stopped || attempt !== generation || typeof evt.data !== "string" || evt.data.length > 65536) return;
       let frame;
       try { frame = JSON.parse(evt.data); } catch { return; }
       if (frame?.id === protocol.id && frame.status === "error") onStatus("Subscription rejected");
-      const packet = protocol.normalize(frame, source);
+      const packet = receivePacket(protocol, frame, source);
       if (packet) onPacket(packet);
     });
     current.addEventListener("close", () => {
