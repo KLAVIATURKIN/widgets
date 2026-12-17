@@ -1,6 +1,6 @@
 import { iconButton } from "../../ui/button/button.js";
 import { createPlacement } from "./placement.js";
-import { canBindColor } from "../../../../runtime/config.js";
+import { canBindChoice, canBindColor } from "../../../../runtime/config.js";
 import { el, fromMarkup } from "../../ui/dom.js";
 import { createConditionComposer } from "./condition-composer.js";
 import { createEventTree } from "./event-tree.js";
@@ -14,14 +14,23 @@ const markup = `
 
 // Hints describe the same binding choices as the event tree.
 function bindingHint(field) {
+  if (field.variable === false) {
+    return "This control uses a fixed value. The event data is shown for reference.";
+  }
+  if (field.bindValue) {
+    return "Select text, a number or a boolean. The typed value is used if the field is missing.";
+  }
   if (field.format === "text") {
     return "Select a field to insert its variable at the cursor.";
   }
   if (field.type === "checkbox") {
-    return "Select a field, then build a visibility condition.";
+    return "Select a field and a condition. Empty includes missing, null and blank text. Zero and false count as values.";
   }
   if (field.format === "number" && field.variable !== false) {
     return "Select a number to bind it to this field.";
+  }
+  if (canBindChoice(field)) {
+    return "Select a value matching one of the available options. The current choice is the fallback.";
   }
   if (canBindColor(field)) {
     return "Select a #RRGGBB value to bind it. The chosen color remains the fallback.";
@@ -102,7 +111,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
 
   function openPicker(field, input, card) {
     const condition = field.type === "checkbox";
-    const saved = condition ? getBinding(field.id) : undefined;
+    const saved = condition ? getBinding(field) : undefined;
     activePick = {
       field,
       input,
@@ -112,7 +121,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     };
     $("pickTitle").textContent = field.label + " · Event data";
     $("pickHint").textContent = bindingHint(field);
-    composer.reset(condition, saved);
+    composer.reset(condition, saved, field.defaultCondition);
     fillTree(activePick);
     if (!picker.open) {
       picker.show();
@@ -143,7 +152,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
 
   function applyParameter(choice, key, observed) {
     const { field, input, start, end } = choice;
-    if (field.format === "text") {
+    if (field.format === "text" && !field.bindValue) {
       const token = "{" + key + "}";
       const value = input.value;
       const pos = start ?? value.length;

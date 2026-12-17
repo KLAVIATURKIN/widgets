@@ -1,6 +1,5 @@
 // Queue a single trigger while the iframe loads and restore the active help target on ready.
 export function createPreviewController(frame) {
-  let mode = "static";
   let ready = false;
   let pending = false;
   let currentTarget;
@@ -18,7 +17,6 @@ export function createPreviewController(frame) {
     frame.post({
       kind: "configure",
       query,
-      mode,
       trigger,
       packet,
       ...(profileId ? { profileId } : {})
@@ -34,21 +32,10 @@ export function createPreviewController(frame) {
     });
   }
 
-  function changeMode(next) {
-    if (mode === next) {
-      return false;
-    }
-    mode = next;
-    pending = false;
-    return true;
-  }
-
   return {
     load,
     configure,
     highlight,
-    changeMode,
-    getMode: () => mode,
     cancelPending() {
       pending = false;
     }

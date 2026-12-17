@@ -5,9 +5,10 @@ const FRAME_INTERVAL = 1000 / 30 - 2;
 
 export function createPlayback(stage) {
   const { motion: canvas, dimming, layer } = stage;
-  let style, starts, still, waveDuration;
+  let style, starts, waveDuration, preview;
   let animationFrame, startedAt, lastFrame;
   let render, waveGeometry;
+  let time = 0;
 
   function clearDimmingWave() {
     if (dimming.style.backgroundImage) {
@@ -22,82 +23,87 @@ export function createPlayback(stage) {
     animationFrame = undefined;
     canvas.hidden = true;
     clearDimmingWave();
+    style = undefined;
+    render = undefined;
   }
 
-  function draw(now) {
-    const seconds = Math.max(0, now - startedAt) / 1000;
+  function draw(ms) {
+    const seconds = ms / 1000;
     const entering = seconds < waveDuration;
-    if ((!render && !entering) || (!still && seconds >= style.duration) ||
-        (!style.effects.length && !entering)) {
-      stop();
-      return;
+    // Keep the geometry after the wave ends so a backward seek can reveal it again.
+    if (!dimming.hidden && entering) {
+      if (!dimming.style.backgroundImage) {
+        dimming.style.willChange = "opacity";
+        dimming.style.backgroundColor = "transparent";
+      }
+      dimming.style.backgroundImage = waveDimmingMask(
+        waveGeometry, seconds / waveDuration, style["dimming-color"]
+      );
+    } else {
+      clearDimmingWave();
     }
+    canvas.hidden = !render || (!entering && !style.effects.length);
+    if (canvas.hidden) {
+      return entering;
+    }
+    if (preview || entering || ms - lastFrame >= FRAME_INTERVAL) {
+      lastFrame = ms;
+      return render(seconds);
+    }
+    return true;
+  }
 
-    if (!dimming.hidden && waveGeometry) {
-      if (entering) {
-        // Paint the tinted gradient once instead of masking a second full-size
-        // surface. Keep opacity separate until the wave becomes a solid fill.
-        if (!dimming.style.backgroundImage) {
-          dimming.style.willChange = "opacity";
-          dimming.style.backgroundColor = "transparent";
-        }
-        dimming.style.backgroundImage = waveDimmingMask(waveGeometry, seconds / waveDuration, style["dimming-color"]);
-      } else {
-        clearDimmingWave();
-        waveGeometry = undefined;
-      }
-    }
-    if (render && (entering || now - lastFrame >= FRAME_INTERVAL || still)) {
-      const moving = render(seconds, still);
-      lastFrame = now;
+  function tick(now) {
+    const ms = Math.max(0, now - startedAt);
+    if (ms >= style.duration * 1000) {
+      stop();
+    } else if (draw(ms)) {
+      animationFrame = requestAnimationFrame(tick);
+    } else {
       // The final halo can stay on the canvas while the layer fades out.
-      if (!moving) {
-        animationFrame = undefined;
-        return;
-      }
-    }
-    if (!still) {
-      animationFrame = requestAnimationFrame(draw);
+      cancelAnimationFrame(animationFrame);
+      animationFrame = undefined;
     }
   }
 
-  function refresh(box, resizing, prepared) {
+  function seek(ms) {
+    if (preview && style) {
+      time = ms;
+      draw(ms);
+    }
+  }
+
+  function refresh(box, prepared) {
     waveGeometry = waveDuration && createWaveGeometry(
-      box.width,
-      box.height,
-      style["entrance-origin"],
-      style.depth
+      box.width, box.height, style["entrance-origin"], style.depth
     );
     render = createMotionRenderer(canvas, style, { starts, waveDuration, waveGeometry, prepared, box });
-    canvas.hidden = !render;
-    if (!resizing) {
-      startedAt = performance.now();
-    }
     lastFrame = -Infinity;
-    draw(resizing ? performance.now() : startedAt);
+    if (preview) {
+      draw(time);
+    } else {
+      tick(performance.now());
+    }
   }
 
   function play(current, box, options) {
     style = current;
-    still = options.still;
+    preview = options.preview;
     starts = options.starts;
     waveDuration = options.waveDuration;
-    refresh(box, false, options.prepared);
+    time = options.time ?? 0;
+    startedAt = performance.now();
+    refresh(box, options.prepared);
   }
 
   function resize() {
-    if (!style) {
-      return;
+    if (style) {
+      const box = layer.getBoundingClientRect();
+      stage.drawBase(style, box, true);
+      cancelAnimationFrame(animationFrame);
+      refresh(box);
     }
-    const box = layer.getBoundingClientRect();
-    stage.drawBase(style, box, true);
-    if (canvas.hidden && !animationFrame) {
-      return;
-    }
-    // Preserve the activation clock and all randomized starts across resizes.
-    cancelAnimationFrame(animationFrame);
-    refresh(box, true);
   }
 
-  return { play, stop, resize };
+  return { play, stop, resize, seek };
 }

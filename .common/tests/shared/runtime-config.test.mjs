@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { settingsGroups } from "../../settings/assets/model/schema.js";
-import { decode, encode, evaluateCondition, flatten, ipv4 } from "../../runtime/config.js";
+import { decode, encode, evaluateCondition, flatten, ipv4, resolve } from "../../runtime/config.js";
 
 test("checkbox conditions use typed comparisons without evaluating expressions", () => {
   const cases = [
@@ -41,4 +41,19 @@ test("each widget shares the same WebSocket endpoint defaults and validates impo
   const url = encode(fields, edited, base);
   assert.equal(url.searchParams.get("host"), "192.168.1.25");
   assert.deepEqual(decode(fields, url.searchParams), edited);
+});
+
+test("empty checks apply to ordinary checkboxes and round-trip without a comparison operand", () => {
+  const field = { id: "flag", type: "checkbox", default: false };
+  for (const op of ["ifEmpty", "ifNotEmpty"]) {
+    const binding = { key: "event.caption", op };
+    const url = encode([field], { values: {}, bindings: { flag: binding } }, "https://example.test/");
+    const state = decode([field], url.searchParams);
+    assert.deepEqual(state.bindings.flag, binding);
+    for (const caption of [null, undefined, "", " \n ", 0, false, "0", "Message"]) {
+      const expected = [null, undefined, "", " \n "].includes(caption);
+      const actual = resolve([field], {}, state, { data: { caption } }).flag;
+      assert.equal(actual, op === "ifEmpty" ? expected : !expected);
+    }
+  }
 });

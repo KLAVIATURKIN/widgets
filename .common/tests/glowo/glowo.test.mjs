@@ -215,7 +215,7 @@ test("glow and dimming bindings round-trip and fall back independently", () => {
   assert.equal(params.get("bind.raid.color"), "event.args.glowColor");
 });
 
-test("glowo WebSocket subscribes to its four events and not the demo protocol", () => {
+test("glowo WebSocket subscribes to its four native events and custom broadcasts in Both mode", () => {
   let socket;
   class MockSocket extends EventTarget {
     constructor(url) { super(); this.url = url; socket = this; }
@@ -226,7 +226,7 @@ test("glowo WebSocket subscribes to its four events and not the demo protocol", 
   const stop = connect({ source:"both", protocol:model.protocol, onStatus() {}, onPacket:packet => received.push(packet) }, MockSocket);
   socket.dispatchEvent(new Event("open"));
   assert.equal(socket.url, "ws://127.0.0.1:8080/");
-  assert.deepEqual(socket.subscription.events, { Twitch:["Follow", "Sub", "ReSub", "Raid"] });
+  assert.deepEqual(socket.subscription.events, { Twitch:["Follow", "Sub", "ReSub", "Raid"], General:["Custom"] });
   socket.dispatchEvent(new MessageEvent("message", { data:JSON.stringify({ type:"widgets.glowo", eventName:"Raid", args:{} }) }));
   assert.equal(received[0].eventName, "Raid");
   stop();

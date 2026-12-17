@@ -8,14 +8,11 @@ A transparent OBS Browser Source with a soft, rounded glow and optional moving h
 2. Open `http://127.0.0.1:7474/widgets/glowo/settings/index.html` (adjust for your HTTP server). Copy the Browser Source URL from the top of the editor. In OBS, give the source the same width and height as the canvas, then align it to the full canvas. Leave **Local file** off.
 3. Enable the separate Streamer.bot WebSocket server. Set **IP**, **Port** and **Event source** at the bottom of the settings panel. Use loopback when OBS and Streamer.bot share the same PC. No WebSocket password is stored in the URL or supported by this widget.
 
-Open **Streamer.bot → Preview mode** to control how the settings preview behaves:
+The shared settings preview starts paused on the first enabled event. Use the play/pause and replay icons, drag the timeline to inspect a frame, or select **0.5×**. The timeline follows the selected event's **Duration**. Changing the duration keeps the same relative position. Scrubbing back restores the entrance, dimming mask and motion at that instant. The checkerboard belongs to the editor only.
 
-- **Static** (default) starts with Follow and keeps the selected glow visible while you edit. Motion is shown at a fixed point. Entrance and exit timing are ignored.
-- **Dynamic** waits for an enabled event, then uses the OBS entrance, duration, and fade out. Editing a setting does not replay the event.
+An enabled event received from Streamer.bot applies to the preview and updates the **Event inspector**. A disabled event can still be inspected but does not play. Click an enabled event by name in the inspector to preview it with sample JSON. This sends nothing to Twitch, OBS or Streamer.bot. The preview clock stays out of the OBS URL.
 
-An enabled event received from Streamer.bot applies to the preview and updates the **Event inspector**. A disabled event can still be inspected but does not play. Click an enabled event by name in the inspector to preview it with sample JSON. This sends nothing to Twitch, OBS or Streamer.bot. Preview mode is not included in the OBS URL.
-
-Each event has a **Dimming** switch. By default, it adds a black layer at 15% opacity behind the glow. Use the pencil on **Dimming** to set its opacity and color. The layer follows the entrance in Dynamic preview and OBS: **Fade** fades it in, while **Wave** reveals it inside the expanding circle. It fades out with the glow. Only changed values are stored in the URL (for example, `raid.dimming=false&raid.dimming-opacity=25`).
+Each event has a **Dimming** switch. By default, it adds a black layer at 15% opacity behind the glow. Use the pencil on **Dimming** to set its opacity and color. The layer follows the entrance in the preview and OBS. **Fade** fades it in, while **Wave** reveals it inside the expanding circle. It fades out with the glow. Only changed values are stored in the URL (for example, `raid.dimming=false&raid.dimming-opacity=25`).
 
 ## Choose an entrance
 
@@ -37,7 +34,7 @@ Each swell changes the halo’s brightness and depth as it passes. The leading e
 
 Each effect inherits the glow color until you set or bind a different **Highlight color**. That color blends with the base glow and with other effects where they overlap. Use **Use glow color** to clear the manual override.
 
-Each motion layer picks a random place to start around the perimeter every time its event plays. The two halves of the Wave effect share one starting point. Speed is measured in laps per second; a short event can end before a long pass completes. Use **Dynamic** preview to see timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.
+Each motion layer picks a random place to start around the perimeter every time its event plays. The two halves of the Wave effect share one starting point. Speed is measured in laps per second; a short event can end before a long pass completes. Use the timeline to check timing and speed. The settings stay readable in the URL, e.g. `raid.effect.1.type=sweep&raid.effect.1.direction=counterclockwise`.
 
 ## Use events
 
@@ -61,6 +58,8 @@ public class CPHInline
     }
 }
 ```
+
+In **Action** and **Both** modes the editor and OBS source subscribe to [General.Custom](https://streamerbot.github.io/client/guide/custom-events). Use **Test Trigger** and check **Event inspector** for **Action / widgets.glowo**. The sender can use either `CPH.WebsocketBroadcastString` or `CPH.WebsocketBroadcastJson`. Glowo only accepts Action packets with `type` set to `widgets.glowo`. When reusing the Alerts sender, change the type for the Glowo broadcast.
 
 Open an event card, then right-click **Color**, **Dimming color**, or the **Highlight color** inside an effect and select a hexadecimal value in the packet (for the example above, `args.color`). Each color can bind to a different value. The binding menu shows the same packet as the Event inspector. Use a matching event or test button to inspect the fields that event provides. The binding only accepts `#RRGGBB`; the color you set in the card is the fallback for missing or invalid values. Custom cards, their settings, and bindings are saved as separate URL parameters, for example `raid.color=%23ffd28c&raid.depth=18&bind.raid.color=event.args.color&custom-1.name=Golden+Reward`. The widget reads these parameters and resolves bindings itself. Unchanged values and captured payloads are not included. Older URLs with an `eventProfiles` parameter still work and are rewritten in the readable format when copied from settings.
 

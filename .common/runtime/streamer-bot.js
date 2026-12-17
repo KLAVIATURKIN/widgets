@@ -24,7 +24,8 @@ export function createEventProtocol({ actionType, builtIn, sampleArgs }) {
     }
   };
   function sample(profile) {
-    return actionPacket(profile.name, { ...sampleArgs }, "Sample · Action");
+    const spec = builtIn.find(event => event.id === profile.id);
+    return actionPacket(profile.name, { ...sampleArgs, ...spec?.sampleArgs }, "Sample · Action");
   }
 
   return { protocol, sample };

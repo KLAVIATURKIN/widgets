@@ -1,0 +1,1089 @@
+{
+  "version": 1,
+  "name": "alerts",
+  "previewTimeline": {
+    "duration": 13000,
+    "initial": 2800
+  },
+  "groups": [
+    {
+      "id": "events",
+      "label": "Events",
+      "fields": []
+    }
+  ],
+  "eventProfiles": {
+    "actionType": "widgets.alerts",
+    "previewTarget": "card",
+    "builtIn": [
+      {
+        "id": "follow",
+        "label": "Follow",
+        "native": "Follow",
+        "defaults": {
+          "title-1": "Followed at",
+          "title-2": "Channel",
+          "title-3": "Login"
+        },
+        "bindings": {
+          "value-1": "followedAt",
+          "value-2": "broadcaster.name",
+          "value-3": "channel",
+          "value-4": "userId",
+          "message": "message"
+        },
+        "sampleArgs": {
+          "followedAt": "18:32",
+          "broadcaster": {
+            "name": "Streamer"
+          }
+        }
+      },
+      {
+        "id": "sub",
+        "label": "Sub",
+        "native": "Sub",
+        "defaults": {
+          "title-1": "Months",
+          "title-2": "Tier"
+        },
+        "bindings": {
+          "value-1": "durationMonths",
+          "value-2": "subTier",
+          "value-3": "channel",
+          "value-4": "userId",
+          "message": "message"
+        },
+        "sampleArgs": {
+          "durationMonths": 1,
+          "subTier": "Tier 1"
+        }
+      },
+      {
+        "id": "resub",
+        "label": "ReSub",
+        "native": "ReSub",
+        "defaults": {
+          "title-1": "Months",
+          "title-2": "Tier"
+        },
+        "bindings": {
+          "value-1": "cumulativeMonths",
+          "value-2": "subTier",
+          "value-3": "channel",
+          "value-4": "userId",
+          "message": "message"
+        },
+        "sampleArgs": {
+          "cumulativeMonths": 12,
+          "subTier": "Tier 1"
+        }
+      },
+      {
+        "id": "raid",
+        "label": "Raid",
+        "native": "Raid",
+        "defaults": {
+          "title-1": "Viewers",
+          "title-2": "Category"
+        },
+        "bindings": {
+          "value-1": "viewers",
+          "value-2": "category",
+          "value-3": "channel",
+          "value-4": "userId",
+          "message": "message"
+        },
+        "sampleArgs": {
+          "viewers": 128,
+          "category": "Just Chatting"
+        }
+      },
+      {
+        "id": "gift",
+        "label": "Gift",
+        "native": "GiftSub",
+        "defaults": {
+          "title-1": "Recipient",
+          "title-2": "Tier"
+        },
+        "bindings": {
+          "value-1": "recipient.name",
+          "value-2": "subTier",
+          "value-3": "channel",
+          "value-4": "userId",
+          "message": "message"
+        },
+        "sampleArgs": {
+          "recipient": {
+            "name": "Viewer"
+          },
+          "subTier": "Tier 1"
+        }
+      },
+      {
+        "id": "gift-bomb",
+        "label": "Gift Bomb",
+        "native": "GiftBomb",
+        "defaults": {
+          "title-1": "Gifted subs",
+          "title-2": "Total gifted"
+        },
+        "bindings": {
+          "value-1": "total",
+          "value-2": "cumulativeTotal",
+          "value-3": "channel",
+          "value-4": "userId",
+          "message": "message"
+        },
+        "sampleArgs": {
+          "total": 10,
+          "cumulativeTotal": 36
+        }
+      },
+      {
+        "id": "bits",
+        "label": "Bits",
+        "native": "Cheer",
+        "defaults": {
+          "title-1": "Bits",
+          "title-2": "Message"
+        },
+        "bindings": {
+          "value-1": "bits",
+          "value-2": "text",
+          "value-3": "channel",
+          "value-4": "userId",
+          "message": "message"
+        },
+        "sampleArgs": {
+          "bits": 10000,
+          "text": "Great stream!"
+        }
+      }
+    ],
+    "sampleArgs": {
+      "login": "twitch",
+      "displayName": "Twitch",
+      "userId": "12874632",
+      "accountCreatedAt": "2018-05-17",
+      "createdAt": "2018-05-17T18:33:04Z",
+      "targetPreviousActive": "2026-12-16T22:17:15.766979+01:00",
+      "color": "#d1bbff",
+      "amount": 42,
+      "message": "Thank you!",
+      "theme": "lilac",
+      "size": 100,
+      "position": "top-center"
+    },
+    "bindings": {
+      "value-1": "event.args.amount",
+      "value-2": "event.args.message",
+      "value-3": "channel",
+      "value-4": "userId",
+      "message": "message"
+    },
+    "fields": [
+      {
+        "id": "theme",
+        "label": "Theme",
+        "type": "select",
+        "default": "lilac",
+        "options": [
+          {
+            "value": "lilac",
+            "label": "Lilac",
+            "color": "#b895fa"
+          },
+          {
+            "value": "board",
+            "label": "Scoreboard",
+            "color": "#d8ff3b"
+          },
+          {
+            "value": "porcelain",
+            "label": "Porcelain",
+            "color": "#79b8ff"
+          },
+          {
+            "value": "bubble",
+            "label": "Bubblegum",
+            "color": "#ff8299"
+          }
+        ],
+        "variable": true,
+        "previewTarget": "card",
+        "help": "Choose a palette and the way the accent is applied to the card.",
+        "children": {
+          "fields": [
+            {
+              "id": "material",
+              "label": "Material",
+              "type": "select",
+              "default": "night",
+              "options": [
+                {
+                  "value": "original",
+                  "label": "Original"
+                },
+                {
+                  "value": "night",
+                  "label": "Night glass"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Choose the original finish or a darker glass surface."
+            },
+            {
+              "id": "padding",
+              "label": "Edge inset",
+              "type": "input-field",
+              "format": "number",
+              "default": 9,
+              "min": 0,
+              "max": 24,
+              "step": 1,
+              "unit": "px",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "inner",
+              "help": "Space between the outer edge and the inner panels. Panel gaps stay fixed."
+            },
+            {
+              "id": "radius",
+              "label": "Corner radius",
+              "type": "input-field",
+              "format": "number",
+              "default": 34,
+              "min": 0,
+              "max": 48,
+              "step": 1,
+              "unit": "px",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Round the outer card, panels, detail cells and event badge together. Use 0 for square corners."
+            },
+            {
+              "id": "outside",
+              "label": "Outer transparency",
+              "type": "input-field",
+              "format": "number",
+              "default": 18,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "unit": "%",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Fade the outer surface only."
+            },
+            {
+              "id": "inside",
+              "label": "Inner transparency",
+              "type": "input-field",
+              "format": "number",
+              "default": 0,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "unit": "%",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "inner",
+              "help": "Fade the inner surfaces. Text, the avatar, badge and QR stay opaque."
+            },
+            {
+              "id": "direction",
+              "label": "Entrance and exit",
+              "type": "select",
+              "default": "bottom",
+              "options": [
+                {
+                  "value": "bottom",
+                  "label": "Bottom"
+                },
+                {
+                  "value": "right",
+                  "label": "Right"
+                },
+                {
+                  "value": "left",
+                  "label": "Left"
+                },
+                {
+                  "value": "top",
+                  "label": "Top"
+                },
+                {
+                  "value": "random",
+                  "label": "Random"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Slide in and out on the same side. Random picks a side once per alert."
+            },
+            {
+              "id": "rim",
+              "label": "Edge lights",
+              "type": "select",
+              "default": "2",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "One"
+                },
+                {
+                  "value": "2",
+                  "label": "Two"
+                },
+                {
+                  "value": "0",
+                  "label": "Off"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "rim",
+              "help": "Rotate one or two soft highlights along the card edge."
+            }
+          ]
+        }
+      },
+      {
+        "id": "color",
+        "label": "Accent",
+        "type": "color",
+        "default": null,
+        "inherit": "theme",
+        "inheritProperty": "color",
+        "resetLabel": "Use theme color",
+        "help": "Use the theme accent, choose a color or bind a #RRGGBB event value. Reset to follow the theme again.",
+        "previewTarget": "card"
+      },
+      {
+        "id": "font",
+        "label": "Font",
+        "type": "font",
+        "default": "Manrope",
+        "options": [
+          {
+            "value": "Manrope",
+            "label": "Manrope"
+          },
+          {
+            "value": "Inter",
+            "label": "Inter"
+          },
+          {
+            "value": "Nunito",
+            "label": "Nunito"
+          },
+          {
+            "value": "Lora",
+            "label": "Lora"
+          }
+        ],
+        "variable": true,
+        "previewTarget": "text",
+        "help": "Choose the typeface for this alert.",
+        "children": {
+          "fields": [
+            {
+              "id": "size",
+              "label": "Text size",
+              "type": "input-field",
+              "format": "number",
+              "default": 100,
+              "min": 75,
+              "max": 130,
+              "step": 1,
+              "unit": "%",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "text",
+              "help": "Scale all text. Long names and values fit automatically."
+            },
+            {
+              "id": "weight",
+              "label": "Weight",
+              "type": "select",
+              "default": "700",
+              "options": [
+                {
+                  "value": "400",
+                  "label": "Regular"
+                },
+                {
+                  "value": "600",
+                  "label": "Semibold"
+                },
+                {
+                  "value": "700",
+                  "label": "Bold"
+                },
+                {
+                  "value": "800",
+                  "label": "Extra bold"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "text",
+              "help": "Choose the text weight. The profile name has a little more emphasis."
+            }
+          ]
+        }
+      },
+      {
+        "id": "position",
+        "label": "Position",
+        "type": "select",
+        "default": "top-center",
+        "options": [
+          {
+            "value": "top-center",
+            "label": "Top center"
+          },
+          {
+            "value": "top-right",
+            "label": "Top right"
+          },
+          {
+            "value": "top-left",
+            "label": "Top left"
+          }
+        ],
+        "variable": true,
+        "previewTarget": "card",
+        "help": "Pin the top of the card to this point through every stage.",
+        "children": {
+          "fields": [
+            {
+              "id": "top-offset",
+              "label": "Top offset",
+              "type": "input-field",
+              "format": "number",
+              "default": 0,
+              "min": 0,
+              "max": 2160,
+              "step": 1,
+              "unit": "px",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Distance from the top of the source to the top of the alert."
+            },
+            {
+              "id": "side-offset",
+              "label": "Side offset",
+              "type": "input-field",
+              "format": "number",
+              "default": 0,
+              "min": 0,
+              "max": 3840,
+              "step": 1,
+              "unit": "px",
+              "slider": true,
+              "variable": true,
+              "previewTarget": "card",
+              "help": "Distance from the selected left or right edge. Centered alerts ignore this value.",
+              "showWhenParentValue": [
+                "top-left",
+                "top-right"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "show-event",
+        "label": "Event",
+        "type": "checkbox",
+        "default": true,
+        "variable": true,
+        "conditionGate": true,
+        "defaultCondition": "ifNotEmpty",
+        "previewTarget": "card-event",
+        "help": "Start with the compact event card. Switch off to skip this stage while preserving its settings.",
+        "children": {
+          "fields": [
+            {
+              "id": "avatar-url",
+              "label": "Avatar URL",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "avatar",
+              "help": "Use an HTTPS image or bind a URL. Empty uses the event avatar or the default Twitch avatar. Shared across this event’s cards.",
+              "placeholder": "Automatic",
+              "shared": true,
+              "validate": "link"
+            },
+            {
+              "id": "nickname",
+              "label": "Nickname",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "nickname",
+              "help": "Enter a name or bind an event field. Empty uses the event name or login. Shared across this event’s cards.",
+              "placeholder": "Automatic",
+              "shared": true
+            },
+            {
+              "id": "event-width",
+              "label": "Width",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 474,
+              "min": 240,
+              "max": 1280,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-event",
+              "help": "Outer width in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "event-height",
+              "label": "Height",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 114,
+              "min": 80,
+              "max": 960,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-event",
+              "help": "Outer height in pixels, including the edge inset. Clear the value to size this card automatically."
+            }
+          ]
+        }
+      },
+      {
+        "id": "show-details",
+        "label": "Details",
+        "type": "checkbox",
+        "default": true,
+        "variable": true,
+        "conditionGate": true,
+        "defaultCondition": "ifNotEmpty",
+        "previewTarget": "card-details",
+        "help": "Show the expanded card with detail cells and an optional wide message. Switch off to skip this stage while preserving its settings.",
+        "children": {
+          "fields": [
+            {
+              "id": "details-avatar-url",
+              "sharedField": "avatar-url"
+            },
+            {
+              "id": "details-nickname",
+              "sharedField": "nickname"
+            },
+            {
+              "id": "details-width",
+              "label": "Width",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 474,
+              "min": 240,
+              "max": 1280,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-details",
+              "help": "Outer width in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "details-height",
+              "label": "Height",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 208,
+              "min": 150,
+              "max": 960,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-details",
+              "help": "Outer height in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "details",
+              "label": "Detail cells",
+              "type": "select",
+              "default": "2",
+              "options": [
+                {
+                  "value": "2",
+                  "label": "2 cells"
+                },
+                {
+                  "value": "4",
+                  "label": "4 cells"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "details",
+              "help": "Choose one or two rows. Hidden cells keep their titles and bindings.",
+              "children": {
+                "fields": [
+                  {
+                    "id": "title-1",
+                    "label": "1 · Title",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "Amount",
+                    "variable": false,
+                    "previewTarget": "cell-1",
+                    "help": "Enter the heading for this cell."
+                  },
+                  {
+                    "id": "value-1",
+                    "label": "1 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
+                    "variable": true,
+                    "previewTarget": "cell-1",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
+                    "bindValue": true
+                  },
+                  {
+                    "id": "title-2",
+                    "label": "2 · Title",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "Message",
+                    "variable": false,
+                    "previewTarget": "cell-2",
+                    "help": "Enter the heading for this cell."
+                  },
+                  {
+                    "id": "value-2",
+                    "label": "2 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
+                    "variable": true,
+                    "previewTarget": "cell-2",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
+                    "bindValue": true
+                  },
+                  {
+                    "id": "title-3",
+                    "label": "3 · Title",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "Channel",
+                    "variable": false,
+                    "previewTarget": "cell-3",
+                    "help": "Enter the heading for this cell.",
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "value-3",
+                    "label": "3 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
+                    "variable": true,
+                    "previewTarget": "cell-3",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
+                    "bindValue": true,
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "title-4",
+                    "label": "4 · Title",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "User ID",
+                    "variable": false,
+                    "previewTarget": "cell-4",
+                    "help": "Enter the heading for this cell.",
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "value-4",
+                    "label": "4 · Value",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "—",
+                    "variable": true,
+                    "previewTarget": "cell-4",
+                    "help": "Choose an event field with {}. Type the fallback shown when it is missing, or remove the binding to use fixed text.",
+                    "bindValue": true,
+                    "showWhenParentValue": "4"
+                  },
+                  {
+                    "id": "wide",
+                    "label": "Wide message",
+                    "type": "checkbox",
+                    "default": false,
+                    "variable": true,
+                    "conditionGate": true,
+                    "defaultCondition": "ifNotEmpty",
+                    "previewTarget": "message",
+                    "help": "Show a full-width message below the detail cells. Use {} to set a visibility condition. Switching off always hides it.",
+                    "children": {
+                      "fields": [
+                        {
+                          "id": "message",
+                          "label": "Message",
+                          "type": "input-field",
+                          "format": "text",
+                          "default": "",
+                          "variable": true,
+                          "bindValue": true,
+                          "fallbackOnEmpty": true,
+                          "previewTarget": "message",
+                          "help": "Bind the message with {}. Type fallback text for a missing or blank value. Empty messages take up no space."
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "show-profile",
+        "label": "QR profile",
+        "type": "checkbox",
+        "default": true,
+        "variable": true,
+        "conditionGate": true,
+        "defaultCondition": "ifNotEmpty",
+        "previewTarget": "card-profile",
+        "help": "Show a scannable link and optional account details. Requires a valid link or Twitch login. Switch off to skip this stage while preserving its settings.",
+        "children": {
+          "fields": [
+            {
+              "id": "profile-avatar-url",
+              "sharedField": "avatar-url"
+            },
+            {
+              "id": "profile-nickname",
+              "sharedField": "nickname"
+            },
+            {
+              "id": "profile-width",
+              "label": "Width",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 240,
+              "min": 180,
+              "max": 1280,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-profile",
+              "help": "Outer width in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "profile-height",
+              "label": "Height",
+              "type": "input-field",
+              "format": "number",
+              "default": null,
+              "auto": 358,
+              "min": 230,
+              "max": 960,
+              "step": 1,
+              "unit": "px",
+              "variable": true,
+              "previewTarget": "card-profile",
+              "help": "Outer height in pixels, including the edge inset. Clear the value to size this card automatically."
+            },
+            {
+              "id": "qr",
+              "label": "QR reveal",
+              "type": "select",
+              "default": "wave",
+              "options": [
+                {
+                  "value": "wave",
+                  "label": "Wave"
+                },
+                {
+                  "value": "diagonal",
+                  "label": "Diagonal"
+                },
+                {
+                  "value": "center",
+                  "label": "From center"
+                },
+                {
+                  "value": "mosaic",
+                  "label": "Mosaic"
+                },
+                {
+                  "value": "random",
+                  "label": "Random"
+                }
+              ],
+              "variable": true,
+              "previewTarget": "qr",
+              "help": "Reveal the QR code during the profile stage."
+            },
+            {
+              "id": "profile-url",
+              "label": "QR link",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "qr",
+              "help": "Enter or bind a full HTTP or HTTPS link. Empty uses the Twitch login. An invalid link skips the QR card.",
+              "placeholder": "Twitch profile",
+              "validate": "link"
+            },
+            {
+              "id": "profile-date",
+              "label": "Date",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "meta",
+              "help": "Enter or bind a date. Expand to set the format and time zone. Empty uses the account creation date when available.",
+              "placeholder": "Account date",
+              "children": {
+                "fields": [
+                  {
+                    "id": "profile-date-format",
+                    "label": "Date format",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "MM.YYYY",
+                    "placeholder": "MM.YYYY",
+                    "variable": false,
+                    "previewTarget": "meta",
+                    "help": "Try YYYY-MM-DD HH:mm:ss or DD.MM.YY. MM is the month, mm the minutes, ss the seconds and SSS the milliseconds. Clear to restore MM.YYYY."
+                  },
+                  {
+                    "id": "profile-time-zone",
+                    "label": "Time zone",
+                    "type": "input-field",
+                    "format": "text",
+                    "default": "",
+                    "placeholder": "Original time",
+                    "variable": false,
+                    "previewTarget": "meta",
+                    "help": "Enter Europe/Warsaw, UTC or an offset such as +01:00. Empty or unknown zones keep the original time. Only timestamps with Z or an offset are converted."
+                  }
+                ]
+              }
+            },
+            {
+              "id": "profile-id",
+              "label": "ID",
+              "type": "input-field",
+              "format": "text",
+              "default": "",
+              "variable": true,
+              "bindValue": true,
+              "fallbackOnEmpty": true,
+              "previewTarget": "meta",
+              "help": "Enter or bind the ID shown below the URL. Empty uses the account ID when available.",
+              "placeholder": "User ID"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "events": {
+    "Twitch.Follow": {
+      "variables": {
+        "channel": {
+          "path": "targetUser.login"
+        },
+        "userId": {
+          "path": "targetUser.id"
+        },
+        "followedAt": {
+          "path": "followedAt"
+        },
+        "broadcaster.name": {
+          "path": "broadcaster.name"
+        }
+      }
+    },
+    "Twitch.Sub": {
+      "variables": {
+        "channel": {
+          "path": "user.login"
+        },
+        "userId": {
+          "path": "user.id"
+        },
+        "durationMonths": {
+          "path": "durationMonths"
+        },
+        "subTier": {
+          "path": "subTier"
+        },
+        "message": {
+          "path": "message"
+        }
+      }
+    },
+    "Twitch.ReSub": {
+      "variables": {
+        "channel": {
+          "path": "user.login"
+        },
+        "userId": {
+          "path": "user.id"
+        },
+        "cumulativeMonths": {
+          "path": "cumulativeMonths"
+        },
+        "subTier": {
+          "path": "subTier"
+        },
+        "message": {
+          "path": "message"
+        }
+      }
+    },
+    "Twitch.Raid": {
+      "variables": {
+        "channel": {
+          "path": "raider.login"
+        },
+        "userId": {
+          "path": "raider.id"
+        },
+        "viewers": {
+          "path": "viewers"
+        },
+        "category": {
+          "path": "category"
+        }
+      }
+    },
+    "Twitch.GiftSub": {
+      "variables": {
+        "channel": {
+          "path": "user.login"
+        },
+        "userId": {
+          "path": "user.id"
+        },
+        "recipient.name": {
+          "path": "recipient.name"
+        },
+        "subTier": {
+          "path": "subTier"
+        }
+      }
+    },
+    "Twitch.GiftBomb": {
+      "variables": {
+        "channel": {
+          "path": "user.login"
+        },
+        "userId": {
+          "path": "user.id"
+        },
+        "total": {
+          "path": "total"
+        },
+        "cumulativeTotal": {
+          "path": "cumulativeTotal"
+        }
+      }
+    },
+    "Twitch.Cheer": {
+      "variables": {
+        "channel": {
+          "path": "user.login"
+        },
+        "userId": {
+          "path": "user.id"
+        },
+        "bits": {
+          "path": "bits"
+        },
+        "text": {
+          "path": "text"
+        },
+        "message": {
+          "path": "text"
+        }
+      }
+    },
+    "widgets.alerts": {
+      "variables": {
+        "channel": {
+          "path": "args.login"
+        },
+        "userId": {
+          "path": "args.userId"
+        },
+        "followedAt": {
+          "path": "args.followedAt"
+        },
+        "broadcaster.name": {
+          "path": "args.broadcaster.name"
+        },
+        "durationMonths": {
+          "path": "args.durationMonths"
+        },
+        "subTier": {
+          "path": "args.subTier"
+        },
+        "cumulativeMonths": {
+          "path": "args.cumulativeMonths"
+        },
+        "viewers": {
+          "path": "args.viewers"
+        },
+        "category": {
+          "path": "args.category"
+        },
+        "recipient.name": {
+          "path": "args.recipient.name"
+        },
+        "total": {
+          "path": "args.total"
+        },
+        "cumulativeTotal": {
+          "path": "args.cumulativeTotal"
+        },
+        "bits": {
+          "path": "args.bits"
+        },
+        "text": {
+          "path": "args.text"
+        },
+        "message": {
+          "path": "args.message"
+        }
+      }
+    }
+  }
+}

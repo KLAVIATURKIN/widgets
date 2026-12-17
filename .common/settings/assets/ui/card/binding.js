@@ -1,5 +1,5 @@
 import { button, iconButton } from "../button/button.js";
-import { canBindColor } from "../../../../runtime/config.js";
+import { canBindChoice, canBindColor } from "../../../../runtime/config.js";
 import { el } from "../dom.js";
 
 function bindingText(binding) {
@@ -31,16 +31,17 @@ export function attachBinding(
     open();
   });
   const colorBinding = canBindColor(field);
+  const choiceBinding = canBindChoice(field);
   const supported =
     field.variable !== false &&
-    (field.type === "checkbox" || field.type === "input-field" || colorBinding);
+    (field.type === "checkbox" || field.type === "input-field" || colorBinding || choiceBinding);
   if (supported) {
     controls.append(
       iconButton("{}", "Event parameters", open, {
         ariaLabel: "Event parameters for " + field.label
       })
     );
-    if (field.type === "checkbox" || field.format === "number" || colorBinding) {
+    if (field.type === "checkbox" || field.format === "number" || colorBinding || choiceBinding || field.bindValue) {
       const binding = getBinding(field.id);
       const line = el("div", { className: "binding", hidden: !binding });
       line.append(
@@ -50,8 +51,8 @@ export function attachBinding(
           document.getElementById(input.id)?.focus();
         })
       );
-      input.disabled = Boolean(binding) && field.type !== "checkbox" && !colorBinding;
-      if (binding && field.type === "checkbox") {
+      input.disabled = Boolean(binding) && field.format === "number";
+      if (binding && !field.conditionGate && (field.type === "checkbox" || choiceBinding || field.bindValue)) {
         input.setAttribute("aria-label", field.label + " fallback");
       }
       if (input.disabled) {

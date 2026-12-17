@@ -76,12 +76,14 @@ test("WebSocket subscribes to Follow and delivers both message shapes", () => {
   const ws=TestSocket.socket;
   ws.dispatchEvent(new Event("open"));
   assert.equal(ws.url,"ws://192.168.1.25:9080/");
-  assert.deepEqual(ws.sent.events,{Twitch:["Follow"]});
+  assert.deepEqual(ws.sent.events,{Twitch:["Follow"],General:["Custom"]});
+  const action = { type: "widgets.demo", args: { viewerName: "Ada" } };
   for (const data of ["invalid", JSON.stringify({event:{source:"Twitch",type:"Follow"}, data:{isTest:true}}),
-    JSON.stringify({type:"widgets.demo",args:{viewerName:"Ada"}})]) {
+    JSON.stringify(action), JSON.stringify({event:{source:"General",type:"Custom"}, data:{data:JSON.stringify(action)}})]) {
     ws.dispatchEvent(new MessageEvent("message",{data}));
   }
-  assert.deepEqual(packets.map(p=>p.source),["Native","Action"]);
+  assert.deepEqual(packets.map(p=>p.source),["Native","Action","Action"]);
+  assert.deepEqual(packets[2], packets[1]);
   stop();
   assert.equal(ws.closed,true);
   assert.deepEqual(status,["Connecting","Connected"]);

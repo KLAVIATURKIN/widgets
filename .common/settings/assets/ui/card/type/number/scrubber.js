@@ -3,6 +3,7 @@ import { el } from "../../../dom.js";
 // Dragging and arrow keys use the same schema step and committed value as typing.
 export function attachScrubber(input, field, { getValue, onChange }) {
   // Vanilla DOM port of the BeautifulUI Fine-tune Card's scrub field.
+  const current = () => getValue() ?? field.auto;
   const handle = el("span", {
     className: "scrub-handle",
     textContent: "↔",
@@ -12,7 +13,7 @@ export function attachScrubber(input, field, { getValue, onChange }) {
   handle.setAttribute("role", "slider");
   for (const [k, v] of Object.entries({
     label: field.label + " adjustment",
-    valuenow: getValue(),
+    valuenow: current(),
     valuemin: field.min,
     valuemax: field.max
   })) {
@@ -31,7 +32,7 @@ export function attachScrubber(input, field, { getValue, onChange }) {
       return;
     }
     handle.setPointerCapture?.(event.pointerId);
-    drag = { x: event.clientX, v: getValue() };
+    drag = { x: event.clientX, v: current() };
   });
   handle.addEventListener("pointermove", (event) => {
     if (drag) {
@@ -49,7 +50,7 @@ export function attachScrubber(input, field, { getValue, onChange }) {
       return;
     }
     event.preventDefault();
-    setNumber(getValue() + direction * step * (event.shiftKey ? 10 : 1));
+    setNumber(current() + direction * step * (event.shiftKey ? 10 : 1));
   });
   const element = el("div", { className: "scrub-field" });
   element.append(handle, input);
@@ -59,7 +60,7 @@ export function attachScrubber(input, field, { getValue, onChange }) {
   return {
     input,
     element,
-    refresh: () => handle.setAttribute("aria-valuenow", getValue()),
+    refresh: () => handle.setAttribute("aria-valuenow", current()),
     disableHandle() {
       handle.tabIndex = -1;
       handle.setAttribute("aria-disabled", "true");

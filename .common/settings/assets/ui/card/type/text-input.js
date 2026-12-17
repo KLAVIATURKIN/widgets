@@ -6,11 +6,19 @@ export function createTextInput(field, { getValue, onChange, onCommit }) {
   const input = el("input", {
     type: "text",
     value: getValue(),
+    placeholder: field.placeholder ?? "",
     maxLength: field.validate === "ipv4" ? 15 : 360
   });
   if (field.validate !== "ipv4") {
     input.addEventListener("input", () => onChange(input.value));
-    return { input };
+    return {
+      input,
+      refresh() {
+        if (input.value !== getValue()) {
+          input.value = getValue();
+        }
+      }
+    };
   }
   input.inputMode = "decimal";
   input.spellcheck = false;

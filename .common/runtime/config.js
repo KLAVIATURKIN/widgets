@@ -18,7 +18,38 @@ export function flatten(groups) {
 const safePath = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/;
 const safeParts = new Set(["__proto__", "prototype", "constructor"]);
 const scalar = v => typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v));
-export const conditionOperators = new Set(["equals","equalsIgnoreCase","contains","containsIgnoreCase","isTrue","isFalse"]);
+const emptyChecks = new Set(["ifEmpty", "ifNotEmpty"]);
+export const unaryOperators = new Set(["isTrue", "isFalse", ...emptyChecks]);
+export const conditionOperators = new Set([
+  "equals", "equalsIgnoreCase", "contains", "containsIgnoreCase", ...unaryOperators
+]);
+
+function isEmpty(value) {
+  return value == null || (typeof value === "string" && !value.trim());
+}
+
+export function decodeCondition(token) {
+  if (typeof token !== "string" || token.length > 720) {
+    return;
+  }
+  try {
+    const rule = JSON.parse(token);
+    if (!Array.isArray(rule)) {
+      return;
+    }
+    const [key, op, value] = rule;
+    const unary = unaryOperators.has(op);
+    if (validKey(key) && conditionOperators.has(op) && (unary || scalar(value))) {
+      return { key, op, ...(unary ? {} : { value }) };
+    }
+  } catch {
+    // Invalid URL rules leave the configured fallback in place.
+  }
+}
+
+export function encodeCondition({ key, op, value }) {
+  return JSON.stringify(unaryOperators.has(op) ? [key, op] : [key, op, value]);
+}
 
 export function evaluateCondition(actual, op, expected) {
   switch (op) {
@@ -28,6 +59,8 @@ export function evaluateCondition(actual, op, expected) {
     case "containsIgnoreCase": return typeof actual === "string" && typeof expected === "string" && actual.toLowerCase().includes(expected.toLowerCase());
     case "isTrue": return actual === true;
     case "isFalse": return actual === false;
+    case "ifEmpty": return isEmpty(actual);
+    case "ifNotEmpty": return scalar(actual) && !isEmpty(actual);
     default: return false;
   }
 }
@@ -37,14 +70,20 @@ export function validKey(key) {
 }
 
 export const canBindColor = field => field.type === "color" && field.variable !== false;
+export function canBindChoice(field) {
+  return field.variable === true && (field.type === "select" || field.type === "font");
+}
 const hexColor = value => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 const bindable = f => f.variable !== false && (f.type === "checkbox" ||
   (f.type === "input-field" && f.format === "number") || canBindColor(f));
 export function bindingAllowed(f, value) {
   if (f.variable === false) return false;
   if (canBindColor(f)) return hexColor(value);
+  if (canBindChoice(f)) {
+    return scalar(value) && f.options.some(option => option.value === String(value));
+  }
   return f.type === "input-field" && f.format === "text" ? scalar(value) :
-    f.type === "checkbox" ? scalar(value) :
+    f.type === "checkbox" ? scalar(value) || value === null :
     f.type === "input-field" && f.format === "number" ? typeof value === "number" : false;
 }
 
@@ -78,6 +117,10 @@ export function literal(f, value) {
   } else if (f.options) {
     if (f.options.some(option => option.value === value)) return value;
   } else if (typeof value === "string") {
+    // A clipped URL could point at a different destination.
+    if (f.validate === "link" && value.length > 360) {
+      return f.default;
+    }
     return value.slice(0, 360);
   }
   return f.default;
@@ -91,13 +134,9 @@ export function decode(fields, params) {
     const token = params.get("bind." + f.id);
     if (!token || token.length > 720) continue;
     if (f.type === "checkbox" && token.startsWith("[")) {
-      let rule;
-      try { rule = JSON.parse(token); } catch { continue; }
-      if (!Array.isArray(rule)) continue;
-      const [key, op, value] = rule;
-      const unary = op === "isTrue" || op === "isFalse";
-      if (validKey(key) && conditionOperators.has(op) && (unary || scalar(value))) {
-        bindings[f.id] = { key, op, ...(unary ? {} : { value }) };
+      const rule = decodeCondition(token);
+      if (rule) {
+        bindings[f.id] = rule;
       }
       continue;
     }
@@ -117,7 +156,7 @@ export function encode(fields, state, base) {
     if (value !== f.default) url.searchParams.set(f.id, String(value));
     const b = state.bindings[f.id];
     if (b && bindable(f)) {
-      const token = b.op ? JSON.stringify([b.key, b.op, b.value]) : "{" + b.key + "}" + (typeof b.equals === "boolean" ? "=" + b.equals : "");
+      const token = b.op ? encodeCondition(b) : "{" + b.key + "}" + (typeof b.equals === "boolean" ? "=" + b.equals : "");
       url.searchParams.set("bind." + f.id, token);
     }
   }
@@ -139,12 +178,17 @@ export function resolve(fields, schema, state, packet) {
     const b = state.bindings[f.id];
     if (b) {
       const received = getVariable(schema, packet, b.key);
-      result[f.id] = b.op && f.type === "checkbox" && scalar(received)
-        ? evaluateCondition(received, b.op, b.value)
-        : bindingAllowed(f, received)
-          ? literal(f, typeof b.equals === "boolean" ? received === b.equals : received)
-          : value;
-    } else if (f.type === "input-field" && f.format === "text") {
+      if (b.op && f.type === "checkbox") {
+        const canCheck = scalar(received) || emptyChecks.has(b.op);
+        const matches = canCheck ? evaluateCondition(received, b.op, b.value) : value;
+        result[f.id] = f.conditionGate ? value && canCheck && matches : matches;
+      } else if (received != null && bindingAllowed(f, received) && !(f.fallbackOnEmpty && isEmpty(received))) {
+        const bound = f.bindValue || canBindChoice(f) ? String(received) : received;
+        result[f.id] = literal(f, typeof b.equals === "boolean" ? bound === b.equals : bound);
+      } else {
+        result[f.id] = value;
+      }
+    } else if (f.type === "input-field" && f.format === "text" && f.variable !== false && !f.bindValue) {
       result[f.id] = value.replace(/\{([A-Za-z0-9_.-]+)\}/g, (token, key) => {
         const received = getVariable(schema, packet, key);
         return scalar(received) ? String(received).slice(0, 160) : token;
@@ -152,6 +196,42 @@ export function resolve(fields, schema, state, packet) {
     } else result[f.id] = value;
   }
   return result;
+}
+
+// Both C# broadcast methods use General.Custom. Subscribe separately from
+// Twitch so an Action-only connection never requests the native event too.
+function subscriptionEvents(nativeEvents, source) {
+  const events = source === "action" ? {} : { ...nativeEvents };
+  if (source !== "native") {
+    events.General = ["Custom"];
+  }
+  return events;
+}
+
+function receivePacket(protocol, frame, source) {
+  if (frame?.event?.source !== "General" || frame.event.type !== "Custom") {
+    return protocol.normalize(frame, source);
+  }
+  if (source === "native") {
+    return null;
+  }
+
+  // BroadcastJson carries an object. BroadcastString can put the JSON
+  // text in data.data. Only unwrap this known envelope, never user args.
+  let payload = frame.data;
+  if (payload && Object.hasOwn(payload, "data") && Object.keys(payload).length === 1) {
+    payload = payload.data;
+  }
+  if (typeof payload === "string") {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      // Other Actions can broadcast arbitrary text on the same connection.
+      return null;
+    }
+  }
+  // A custom broadcast must pass the widget's Action checks even in Both mode.
+  return protocol.normalize(payload, "action");
 }
 
 export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus, protocol }, Socket = globalThis.WebSocket) {
@@ -169,16 +249,15 @@ export function connect({ host = "127.0.0.1", port, source, onPacket, onStatus, 
       if (stopped || attempt !== generation) return;
       retry = 1000;
       onStatus("Connected");
-      if (source !== "action") {
-        current.send(JSON.stringify({ request: "Subscribe", id: protocol.id, events: protocol.subscriptions }));
-      }
+      const events = subscriptionEvents(protocol.subscriptions, source);
+      current.send(JSON.stringify({ request: "Subscribe", id: protocol.id, events }));
     });
     current.addEventListener("message", evt => {
       if (stopped || attempt !== generation || typeof evt.data !== "string" || evt.data.length > 65536) return;
       let frame;
       try { frame = JSON.parse(evt.data); } catch { return; }
       if (frame?.id === protocol.id && frame.status === "error") onStatus("Subscription rejected");
-      const packet = protocol.normalize(frame, source);
+      const packet = receivePacket(protocol, frame, source);
       if (packet) onPacket(packet);
     });
     current.addEventListener("close", () => {
