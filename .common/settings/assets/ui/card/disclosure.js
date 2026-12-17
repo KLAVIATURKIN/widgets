@@ -2,7 +2,7 @@ import { iconButton } from "../button/button.js";
 import { el } from "../dom.js";
 
 // Share the pencil, row hit area and expanded state across event and ordinary cards.
-export function createDisclosure({ id, label, bodyId, expanded, row }) {
+export function createDisclosure({ id, label, bodyId, expanded, row, onExpand }) {
   const body = el("div", { className: "fine-tune", id: bodyId });
   const group = el("div", { className: "fine-tune-body" });
   const pencil = iconButton("✎", "Fine-tune " + label, toggle);
@@ -23,6 +23,7 @@ export function createDisclosure({ id, label, bodyId, expanded, row }) {
       expanded.delete(id);
     } else {
       expanded.add(id);
+      onExpand?.();
     }
     refresh();
   }

@@ -37,12 +37,18 @@ export function validKey(key) {
 }
 
 export const canBindColor = field => field.type === "color" && field.variable !== false;
+export function canBindChoice(field) {
+  return field.variable === true && (field.type === "select" || field.type === "font");
+}
 const hexColor = value => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 const bindable = f => f.variable !== false && (f.type === "checkbox" ||
   (f.type === "input-field" && f.format === "number") || canBindColor(f));
 export function bindingAllowed(f, value) {
   if (f.variable === false) return false;
   if (canBindColor(f)) return hexColor(value);
+  if (canBindChoice(f)) {
+    return scalar(value) && f.options.some(option => option.value === String(value));
+  }
   return f.type === "input-field" && f.format === "text" ? scalar(value) :
     f.type === "checkbox" ? scalar(value) :
     f.type === "input-field" && f.format === "number" ? typeof value === "number" : false;
@@ -139,12 +145,15 @@ export function resolve(fields, schema, state, packet) {
     const b = state.bindings[f.id];
     if (b) {
       const received = getVariable(schema, packet, b.key);
-      result[f.id] = b.op && f.type === "checkbox" && scalar(received)
-        ? evaluateCondition(received, b.op, b.value)
-        : bindingAllowed(f, received)
-          ? literal(f, typeof b.equals === "boolean" ? received === b.equals : received)
-          : value;
-    } else if (f.type === "input-field" && f.format === "text") {
+      if (b.op && f.type === "checkbox" && scalar(received)) {
+        result[f.id] = evaluateCondition(received, b.op, b.value);
+      } else if (bindingAllowed(f, received)) {
+        const bound = f.bindValue || canBindChoice(f) ? String(received) : received;
+        result[f.id] = literal(f, typeof b.equals === "boolean" ? bound === b.equals : bound);
+      } else {
+        result[f.id] = value;
+      }
+    } else if (f.type === "input-field" && f.format === "text" && f.variable !== false && !f.bindValue) {
       result[f.id] = value.replace(/\{([A-Za-z0-9_.-]+)\}/g, (token, key) => {
         const received = getVariable(schema, packet, key);
         return scalar(received) ? String(received).slice(0, 160) : token;

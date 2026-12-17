@@ -1,6 +1,13 @@
 // The inspector follows every packet; a disabled event must not replace the active preview.
-export function createEventController({ model, samples }, state, { inspect, sync, cancelPending }) {
-  let selected = state.getProfiles()?.[0]?.id;
+export function createEventController({ model, samples, schema }, state, { inspect, sync, cancelPending }) {
+  function initialProfile() {
+    const profiles = state.getProfiles();
+    if (schema?.previewTimeline && profiles) {
+      return profiles.find(profile => profile.enabled) ?? profiles[0];
+    }
+    return profiles?.[0];
+  }
+  let selected = initialProfile()?.id;
   let displayed = model?.sample(state.profileFor(selected));
   let packet = displayed ?? samples?.native;
 
@@ -42,7 +49,7 @@ export function createEventController({ model, samples }, state, { inspect, sync
   function reset() {
     cancelPending();
     if (model) {
-      select(state.getProfiles()[0]);
+      select(initialProfile());
     }
   }
 
@@ -62,6 +69,12 @@ export function createEventController({ model, samples }, state, { inspect, sync
   return {
     receive,
     play,
+    focus(profile) {
+      if (profile.enabled && profile.id !== selected) {
+        select(profile);
+        sync();
+      }
+    },
     reset,
     remove,
     rename,

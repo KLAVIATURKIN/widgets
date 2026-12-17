@@ -1,3 +1,4 @@
+import { canBindChoice } from "../../../../runtime/config.js";
 import { iconButton } from "../button/button.js";
 import { el } from "../dom.js";
 import { createInput } from "./type/index.js";
@@ -49,7 +50,7 @@ export function createFieldRenderer({
     }
     controls.append(element);
     if (field.inherit && isInherited) {
-      reset = iconButton("↶", "Use glow color", () => changeValue(field, field.default, refresh), {
+      reset = iconButton("↶", field.resetLabel ?? "Use glow color", () => changeValue(field, field.default, refresh), {
         hidden: isInherited(field)
       });
       controls.append(reset);
@@ -72,6 +73,7 @@ export function createFieldRenderer({
       controls,
       expanded,
       getValue: value,
+      boundChoice: canBindChoice(field) && Boolean(getBinding(field.id)),
       renderField,
       renderExtra
     });

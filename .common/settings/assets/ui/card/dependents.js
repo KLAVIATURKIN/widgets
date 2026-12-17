@@ -3,7 +3,7 @@ import { createDisclosure } from "./disclosure.js";
 // A dependent card keeps its expansion choice while a parent value temporarily hides it.
 export function createDependentSettings(
   field,
-  { card, row, controls, expanded, getValue, renderField, renderExtra }
+  { card, row, controls, expanded, getValue, boundChoice, renderField, renderExtra }
 ) {
   if (!field.children) {
     return;
@@ -29,7 +29,8 @@ export function createDependentSettings(
     details.refresh(field.children.showWhen !== "notEmpty" || String(value).trim() !== "");
     children.forEach((child, index) => {
       if (Object.hasOwn(child, "showWhenParentValue")) {
-        details.group.children[index].hidden = value !== child.showWhenParentValue;
+        // A bound choice can activate any branch on the next event.
+        details.group.children[index].hidden = !boundChoice && value !== child.showWhenParentValue;
       }
     });
   }

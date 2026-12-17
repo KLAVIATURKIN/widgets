@@ -81,7 +81,7 @@ test("the common HTTP alias works without exposing the dot-prefixed URL", () => 
 });
 
 test("settings.json holds the full pretty-printed schema for each widget", async () => {
-  for (const widget of ["demo", "glowo"]) {
+  for (const widget of ["demo", "glowo", "alerts"]) {
     const path = new URL("../../../" + widget + "/settings/settings.json", import.meta.url);
     const raw = await readFile(path, "utf8");
     const schema = JSON.parse(raw);

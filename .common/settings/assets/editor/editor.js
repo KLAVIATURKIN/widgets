@@ -1,3 +1,4 @@
+import { createTimeline } from "../preview/timeline.js";
 import { loadSettings } from "../model/schema.js";
 import { createSettingsState } from "../model/state.js";
 import { createLeftSide } from "../sidebar/sidebar.js";
@@ -22,7 +23,8 @@ export function createEditor() {
     async open(href) {
       const settings = await loadSettings(href);
       const state = createSettingsState(settings, new URL(href).searchParams);
-      mountEditor(settings, state, sidebar, createPreviewController(frame));
+      const timeline = settings.schema.previewTimeline && createTimeline(frame, settings.schema.previewTimeline);
+      mountEditor(settings, state, sidebar, createPreviewController(frame), timeline);
     },
     showError() {
       sidebar.showError();
@@ -32,7 +34,7 @@ export function createEditor() {
 }
 
 // Wire the inspector, form, URL and preview once. Rerenders replace only the field cards.
-function mountEditor(settings, state, sidebar, preview) {
+function mountEditor(settings, state, sidebar, preview, timeline) {
   const { widgetURL, schema, model, protocol, samples } = settings;
   const events = createEventController(settings, state, {
     inspect(packet) {
@@ -79,16 +81,18 @@ function mountEditor(settings, state, sidebar, preview) {
   });
   document.body.prepend(links.element);
   document.body.append(links.importer);
-  sidebar.addPreviewMode(
-    createPreviewMode({
-      getValue: preview.getMode,
-      onChange(mode) {
-        if (preview.changeMode(mode)) {
-          sync();
+  if (!timeline) {
+    sidebar.addPreviewMode(
+      createPreviewMode({
+        getValue: preview.getMode,
+        onChange(mode) {
+          if (preview.changeMode(mode)) {
+            sync();
+          }
         }
-      }
-    })
-  );
+      })
+    );
+  }
 
   // Use one serialized URL for both OBS and the iframe. Only events trigger playback.
   function sync(trigger = false) {
@@ -98,12 +102,20 @@ function mountEditor(settings, state, sidebar, preview) {
     }
     links.setURL(url);
     preview.configure(url.search, events.displayedPacket(), events.selectedId(), trigger);
+    if (timeline) {
+      if (trigger) {
+        timeline.restart();
+      } else {
+        timeline.publish();
+      }
+    }
   }
 
   // Import and reset share the same state replacement and socket reconciliation.
   function replace(params) {
     state.replace(params);
     events.reset();
+    timeline?.seek(schema.previewTimeline.initial);
     form.render();
     sync();
     connection.sync();
@@ -122,7 +134,7 @@ function mountEditor(settings, state, sidebar, preview) {
 }
 
 // Ordinary groups, event profiles and the shared endpoint use the same typed controls.
-function createForm({ model, groups }, state, sidebar, { picker, events, sync, highlight, syncSocket }) {
+function createForm({ model, groups, schema }, state, sidebar, { picker, events, sync, highlight, syncSocket }) {
   const { getValue, getBinding, getProfiles } = state;
   const openPicker = picker.open;
 
@@ -155,6 +167,7 @@ function createForm({ model, groups }, state, sidebar, { picker, events, sync, h
       getProfiles,
       onChange: sync,
       onRename: events.rename,
+      onExpand: schema.previewTimeline ? events.focus : undefined,
       onRemove: events.remove,
       highlight,
       openPicker,

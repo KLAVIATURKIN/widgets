@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import * as alerts from "../../../alerts/events.js";
+import { identity } from "../../../alerts/assets/events/identity.js";
+import { connect } from "../../runtime/config.js";
+import { describeSettings } from "../../settings/assets/model/schema.js";
+import { createSettingsState } from "../../settings/assets/model/state.js";
+import { createEventController } from "../../settings/assets/sidebar/events/controller.js";
+import { createFieldScope } from "../../settings/assets/sidebar/events/profile/field-scope.js";
+
+const widgetURL = new URL("http://127.0.0.1:7474/widgets/alerts/index.html");
+const schema = JSON.parse(await readFile(new URL("../../../alerts/settings/settings.json", import.meta.url)));
+const settings = { widgetURL, ...describeSettings(schema, alerts) };
+const { model, protocol } = settings;
+
+function editor(query = "") {
+  return createSettingsState(settings, new URLSearchParams(query));
+}
+
+function action(eventName, args) {
+  return protocol.normalize({ type: "widgets.alerts", eventName, args }, "both");
+}
+
+test("all built-in previews resolve all four cells and match their respective Twitch events", () => {
+  const state = editor();
+  assert.equal(state.toURL().href, widgetURL.href);
+  for (const spec of schema.eventProfiles.builtIn) {
+    const profile = state.profileFor(spec.id);
+    const sample = model.sample(profile);
+    const values = model.resolve(profile, sample);
+    for (let i = 1; i <= 4; i++) {
+      assert.notEqual(values["value-" + i], "—", spec.label + " cell " + i);
+    }
+    const packet = protocol.normalize({ event: { source: "Twitch", type: spec.native }, data: {} }, "native");
+    assert.equal(model.match(state.getProfiles(), packet), profile);
+    assert.equal(model.match(state.getProfiles(), sample), profile);
+  }
+});
+
+test("inherited color follows the theme until overridden, bound or reset, per event", () => {
+  const state = editor();
+  const raid = state.profileFor("raid");
+  const scope = createFieldScope(raid);
+  const fields = model.fields.map(field => scope.scopeField(field));
+  const color = fields.find(field => field.valueKey === "color");
+  const theme = fields.find(field => field.valueKey === "theme");
+  assert.equal(scope.getValue(color.id), "#b895fa");
+  scope.setValue(theme, "board");
+  assert.equal(scope.getValue(color.id), "#d8ff3b");
+  scope.setValue(color, "#123456");
+  scope.setValue(theme, "bubble");
+  assert.equal(scope.getValue(color.id), "#123456");
+  state.setBinding(color, { key: "event.args.tint" });
+  assert.equal(model.resolve(raid, action("Raid", { tint: "#abcdef" })).color, "#abcdef");
+  assert.equal(model.resolve(raid, action("Raid", { tint: "invalid" })).color, "#123456");
+  scope.setValue(color, color.default);
+  assert.equal(scope.getValue(color.id), "#ff8299");
+  assert.equal(state.toURL().searchParams.has("raid.color"), false);
+  assert.equal(state.profileFor("follow").values.color, null);
+});
+
+test("custom event preserves literal headings, nested values, cleared bindings and dormant cells", () => {
+  const state = editor();
+  const profile = model.add(state.getProfiles());
+  profile.name = "Golden reward";
+  Object.assign(profile.values, {
+    details: "4", "title-1": "{channel}", "value-2": "Fixed", "title-4": "Bonus", "value-4": "No bonus"
+  });
+  model.setBinding(profile, "title-1", { key: "event.args.amount" });
+  model.setBinding(profile, "value-2", undefined);
+  model.setBinding(profile, "value-4", { key: "event.args.prizes.0.bonus" });
+  profile.values.details = "2";
+  const url = state.toURL();
+  assert.equal(url.searchParams.get("bind.custom-1.value-2"), "");
+  assert.equal(url.searchParams.has("bind.custom-1.title-1"), false);
+  state.replace(url.searchParams);
+  const packet = action("golden REWARD", { amount: 0, message: "ignored", prizes: [{ bonus: false }] });
+  const restored = model.match(state.getProfiles(), packet);
+  assert.equal(restored.values.details, "2");
+  restored.values.details = "4";
+  const style = model.resolve(restored, packet);
+  assert.equal(style["title-1"], "{channel}");
+  assert.equal(style["value-1"], "0");
+  assert.equal(style["value-2"], "Fixed");
+  assert.equal(style["title-4"], "Bonus");
+  assert.equal(style["value-4"], "false");
+  assert.equal(model.resolve(restored, action(profile.name, {}))["value-4"], "No bonus");
+  assert.equal(state.profileFor("raid").bindings["value-1"].key, "viewers");
+});
+
+test("binding a choice accepts only available options and clamps numeric settings", () => {
+  const state = editor("bind.sub.details=event.args.count&bind.sub.padding=event.args.pad&bind.sub.theme=event.args.theme");
+  const profile = state.profileFor("sub");
+  const style = model.resolve(profile, action("Sub", { count: 4, pad: 999, theme: "board" }));
+  assert.equal(style.details, "4");
+  assert.equal(style.padding, 24);
+  assert.equal(style.theme, "board");
+  const fallback = model.resolve(profile, action("Sub", { count: 3, pad: "abc", theme: "unknown" }));
+  assert.equal(fallback.details, "2");
+  assert.equal(fallback.padding, 9);
+  assert.equal(fallback.theme, "lilac");
+});
+
+test("the shared socket routes native and Action frames without playing disabled events", () => {
+  const state = editor("follow.enabled=false");
+  const changes = [];
+  const events = createEventController(settings, state, {
+    inspect() {},
+    sync(trigger = false) {
+      changes.push([events.selectedId(), trigger]);
+    }
+  });
+  assert.equal(events.selectedId(), "sub");
+  events.focus(state.profileFor("raid"));
+  let socket;
+  class Socket extends EventTarget {
+    constructor(url) {
+      super();
+      assert.equal(url, "ws://127.0.0.1:8080/");
+      socket = this;
+    }
+    send(message) {
+      assert.deepEqual(JSON.parse(message).events.Twitch, schema.eventProfiles.builtIn.map(spec => spec.native));
+    }
+    receive(packet) {
+      this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(packet) }));
+    }
+    close() {}
+  }
+  const stop = connect({ protocol, source: "both", onPacket: events.receive, onStatus() {} }, Socket);
+  socket.dispatchEvent(new Event("open"));
+  socket.receive({ event: { source: "Twitch", type: "Raid" }, data: {
+    raider: { name: "Viewer", login: "viewer_1" }, viewers: 813
+  } });
+  const packet = events.displayedPacket();
+  assert.equal(model.resolve(state.profileFor("raid"), packet)["value-1"], "813");
+  assert.equal(identity(state.profileFor("raid"), packet).url, "https://twitch.tv/viewer_1");
+  socket.receive({ type: "widgets.alerts", eventName: "Follow", args: {} });
+  assert.equal(events.getPacket().eventName, "Follow");
+  assert.equal(events.displayedPacket(), packet);
+  socket.receive({ type: "widgets.alerts", eventName: "Bits", args: { bits: 5 } });
+  stop();
+  socket.receive({ type: "widgets.alerts", eventName: "Sub", args: {} });
+  assert.deepEqual(changes, [["raid", false], ["raid", true], ["bits", true]]);
+  assert.equal(state.toURL().search, "?follow.enabled=false");
+});
+
+test("anonymous or unusable accounts have no QR destination", () => {
+  const bits = editor().profileFor("bits");
+  const anonymous = identity(bits, action("Bits", { isAnonymous: true, login: "test", userId: 7 }));
+  assert.equal(anonymous.name, "Anonymous");
+  assert.equal(anonymous.url, "");
+  assert.equal(anonymous.meta, "");
+  assert.equal(identity(bits, action("Bits", { login: "bad/path" })).url, "");
+  assert.equal(identity(bits, action("Bits", { displayName: "Nickname" })).url, "");
+  assert.equal(identity(bits, action("Bits", { avatarUrl: "file:///test" })).avatar, "");
+});
+
+test("only numeric quantities count up, leaving codes and user IDs intact", () => {
+  const state = editor("custom-1.name=Bonus&bind.custom-1.value-3=event.args.score");
+  const profile = state.profileFor("custom-1");
+  const packet = action("Bonus", { amount: 75, message: "00042", score: 850, userId: 1234 });
+  assert.deepEqual([...model.counters(profile, packet)], [1, 3]);
+  assert.equal(model.resolve(profile, packet)["value-2"], "00042");
+});

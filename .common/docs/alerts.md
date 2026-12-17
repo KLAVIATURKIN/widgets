@@ -1,0 +1,63 @@
+# alerts
+
+Alerts is a transparent OBS Browser Source. Each enabled event plays a 13-second sequence with a name and event badge, two or four details, then a Twitch profile link and QR code. If there is no valid login or the event is anonymous, the details stay on screen until the alert exits. A new enabled event replaces the active alert.
+
+## Set up
+
+1. Map `widgets/alerts` to the repository's `alerts` folder and `widgets/common` to `.common` on the Streamer.bot HTTP Server.
+2. Open [the settings page](http://127.0.0.1:7474/widgets/alerts/settings/index.html) using the host and port of your HTTP server.
+3. Enable the Streamer.bot WebSocket server. In **Streamer.bot**, set **IP**, **Port** and **Event source**. The default endpoint is `ws://127.0.0.1:8080/`. The shared connection does not support a password.
+4. Copy the Browser Source URL from the top of the editor into OBS. Leave **Local file** off and size the source to the scene. The widget is hidden until an enabled event arrives.
+
+For a local preview without Streamer.bot, run `python -m http.server 7474 --bind 127.0.0.1` from the repository root and open [the local settings page](http://127.0.0.1:7474/alerts/settings/index.html). The preview, fonts and QR generator work offline.
+
+## Configure an event
+
+Open an event card with its pencil. Each event stores its own settings.
+
+- **Theme** controls how the card uses the accent. Expand it for the material, edge inset, separate outer and inner transparency, entrance and exit direction, QR reveal and edge lights. Surface transparency leaves text, the event badge, avatar and QR opaque.
+- **Accent** follows the selected theme until you choose a color. Use **Use theme color** to restore inheritance. An event binding takes priority when the packet contains a valid `#RRGGBB` value. Otherwise the manual color or theme applies.
+- Expand **Font** to change size and weight. The four typefaces are bundled with the widget.
+- **Position** pins the top left, center or right of the outer card while it changes size.
+- Expand **Details** to configure **2 cells** or **4 cells**. Each cell has a literal **Title** and a **Value**. Click **{}** next to a value or right-click its setting to pick a field from the latest event. A string, number or boolean can supply the value. The text you type is the fallback for a missing or incompatible field. Choose **Remove binding** for fixed text.
+
+Switching back to two cells preserves the second row's settings. When the count itself is bound, the editor exposes both rows so you can prepare either layout. Other settings with **{}** also support bindings. Choice values must match the option keys in [settings.json](../../alerts/settings/settings.json), such as `top-right`, `porcelain` or `4`.
+
+## Preview
+
+The preview starts paused on the details. Open an enabled event card to inspect its sample, or click its name in **Streamer.bot → Event inspector** to play it from the start. The inspector also shows incoming packets, including disabled events. Only enabled events trigger playback.
+
+Drag the timeline to pause on any frame. Use **Play**, **Pause**, **Replay** and **0.5×** to review transitions. Editing a setting preserves the current time. The editor loops the preview and sends no test events to OBS. The copied URL contains only settings and binding keys. The clock, sample data and incoming packets stay in the editor.
+
+## Send events
+
+**Native** accepts Twitch Follow, Sub, ReSub, Raid, GiftSub, GiftBomb and Cheer. **Action** accepts Streamer.bot broadcasts of type `widgets.alerts`. **Both** is the default. Choose a single source if you forward native events through an Action.
+
+Use **Add event** to create a named Action profile, for example `Golden Reward`. Up to 16 custom events are available. Names match case-insensitively. An Action can also target a built-in card by name, such as `Raid`. Broadcast this JSON with `CPH.WebsocketBroadcastString` from a Streamer.bot Action.
+
+```json
+{
+  "type": "widgets.alerts",
+  "eventName": "Golden Reward",
+  "args": {
+    "login": "twitch",
+    "displayName": "Twitch",
+    "userId": "12874632",
+    "amount": 125,
+    "message": "Bonus round",
+    "color": "#FFD28C",
+    "reward": {
+      "streak": 7,
+      "level": "Gold"
+    }
+  }
+}
+```
+
+The first two custom values use `args.amount` and `args.message` by default. To try four cells, choose **4 cells**, set the last two titles to **Streak** and **Level**, then bind the values to `args.reward.streak` and `args.reward.level`. Bind **Accent** to `args.color`. The resulting URL includes parameters such as `custom-1.details=4` and `bind.custom-1.value-3=event.args.reward.streak`.
+
+The QR points to the Twitch channel identified by `login`. To include a profile image or the month the account was created, supply an HTTPS `profileImageUrl` or an ISO `accountCreatedAt` in `args`. Missing images use the bundled avatar. Missing profile metadata is omitted.
+
+## Tests
+
+From the repository root run `npm --prefix .common test`. The tests cover event routing, settings URLs, JSON bindings, playback, geometry and QR encoding. No build step is required.

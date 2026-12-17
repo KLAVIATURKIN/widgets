@@ -13,10 +13,12 @@ for (const path of [
   "demo/settings/index.html",
   "glowo/index.html",
   "glowo/settings/index.html",
+  "alerts/index.html",
+  "alerts/settings/index.html",
   ".common/settings/assets/editor/index.html"
 ]) {
   test(path + " uses static-server-compatible script and favicon URLs", async () => {
-    const browserSource = path === "demo/index.html" || path === "glowo/index.html";
+    const browserSource = ["demo/index.html", "glowo/index.html", "alerts/index.html"].includes(path);
     const page = new URL(path, root);
     const html = await readFile(page, "utf8");
     assert.match(html, /<link rel="icon" href="data:,"/);
@@ -70,12 +72,15 @@ for (const path of [
       loading.delete(target.href);
     }
     for (const ref of refs) await checkScript(new URL(ref[1], page));
-    if (path === "glowo/index.html") {
+    if (path === "glowo/index.html" || path === "alerts/index.html") {
       const assets = new URL("assets/", page);
       const files = await readdir(assets, { recursive: true });
       const scripts = files.filter((file) => file.endsWith(".js"));
       const expected = new Set([
         new URL("index.js", page).href,
+        ...(path === "alerts/index.html" ? [new URL("events.js", page).href] : []),
+        new URL(".common/runtime/profiles.js", root).href,
+        new URL(".common/runtime/streamer-bot.js", root).href,
         new URL(".common/runtime/config.js", root).href,
         ...scripts.map((file) => new URL(file, assets).href)
       ]);
