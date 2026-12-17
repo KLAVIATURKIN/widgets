@@ -23,10 +23,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .inner>.surface{background:var(--panel);box-shadow:inset 0 1px 1px #ffffff50,inset 0 -1px 1px #fff2,0 4px 10px #0002;opacity:var(--ia)}
 .inner.profile{border-radius:min(var(--panel-radius),14%)}
 .inner.profile>.surface{display:none}
-.face{width:64px;height:64px;background:#9146ff;z-index:4;border-radius:50%}
-.id{z-index:3;white-space:nowrap;letter-spacing:-.04em;font-size:var(--name-size);width:max-content;line-height:1.26}
-.id span{display:block;padding:2px 3px;background:linear-gradient(110deg,var(--flowcolors)) var(--flow) 50% / 270% 100% no-repeat;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-stroke:calc(.012em + var(--stroke)) transparent}
-.id.up span{background-image:linear-gradient(110deg,var(--upcolors));-webkit-text-stroke:calc(.045em + var(--stroke)) transparent}
+.face{left:0;top:0;width:64px;height:64px;background:#9146ff;z-index:4;border-radius:50%}
+.id{left:0;top:0;z-index:3;white-space:nowrap;letter-spacing:-.04em;font-size:var(--name-size);width:max-content;line-height:1.26}
+.id span{display:block;padding:2px 3px;background:linear-gradient(110deg,var(--nickname)) var(--flow) 50% / 270% 100% no-repeat;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-stroke:calc(.012em + .033em * var(--blend) + var(--stroke)) transparent}
 .event{height:44px;top:50%;transform-origin:right center;width:max-content;display:flex;align-items:center;gap:8px;white-space:nowrap;border-radius:calc(var(--radius) * 22 / 34);padding:0 16px;font-size:var(--event-size);background:var(--pill);color:var(--badge)}
 .event svg{width:21px;height:21px;fill:currentColor}
 .info{left:calc(var(--pad) + 1px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 0;gap:8px;white-space:nowrap}
@@ -37,7 +36,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .well span,.well b{position:relative;display:block;width:max-content;line-height:1.25}
 .well span{font-size:var(--label-size)}
 .well b{font-size:var(--value-size);font-weight:inherit;font-variant-numeric:tabular-nums}
-.qr{inset:0;width:100%;height:100%;opacity:var(--profile)}
+.qr{inset:0;width:100%;height:100%;opacity:0}
 .mark{left:50%;transform:translateX(-50%);text-align:center;letter-spacing:-.03em;color:var(--link);font-size:var(--link-size);line-height:1.24}
 .mark div{-webkit-text-stroke:calc(.018em + var(--stroke))}
 .mark small{display:block;font-size:var(--meta-size);margin-top:3px;letter-spacing:.01em}
@@ -53,10 +52,17 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .mark div,.mark small{width:max-content;margin-inline:auto}
 /* Only add contrast shadows when a surface has been faded out. */
 .clear-inner .well,.clear-outer .mark{text-shadow:0 1px 3px #000b,0 0 2px #000a}
-.clear-inner .id:not(.up),.clear-outer .id.up{filter:drop-shadow(0 1px 2px #0009) drop-shadow(0 0 1px #0009)}
 .clear-inner.dark-info .well,.clear-outer.dark-link .mark{text-shadow:0 0 2px #fffd,0 1px 4px #fffa}
-.clear-inner.dark-name .id:not(.up),.clear-outer.dark-link .id.up{filter:drop-shadow(0 0 1px #fffd) drop-shadow(0 1px 2px #fffa)}
 
+.id{--blend:0;--from-shadow:transparent;--to-shadow:transparent}
+.clear-inner .id{--from-shadow:#0009}
+.clear-outer .id{--to-shadow:#0009}
+.clear-inner.dark-name .id{--from-shadow:#fffd}
+.clear-outer.dark-link .id{--to-shadow:#fffd}
+:is(.clear-inner,.clear-outer) .id{
+  --shade:color-mix(in srgb,var(--from-shadow),var(--to-shadow) calc(100% * var(--blend)));
+  filter:drop-shadow(0 1px 2px var(--shade)) drop-shadow(0 0 1px var(--shade))
+}
 .shell{left:50%;transform-origin:top center}
 .shell[data-position="top-left"]{left:var(--side);transform-origin:top left}
 .shell[data-position="top-right"]{left:auto;right:var(--side);transform-origin:top right}
@@ -89,3 +95,21 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
   outline:2px solid #77b7ff;outline-offset:-2px
 }
 .rim{border-radius:inherit}
+
+/* One clockwise band. Each side clips a fixed-size strip at the next bend. */
+.rim .bend,.rim>div,.rim .strip{position:absolute}
+.rim .bend{width:var(--bend);height:var(--bend)}
+.rim .tl{top:0;left:0}
+.rim .tr{top:0;right:0;transform:scaleX(-1)}
+.rim .br{bottom:0;right:0;transform:rotate(180deg)}
+.rim .bl{bottom:0;left:0;transform:scaleY(-1)}
+.rim>div{overflow:hidden}
+.rim .north,.rim .south{left:var(--bend);right:var(--bend);height:3px;
+  clip-path:inset(0 max(0px,3px - var(--bend)))}
+.rim .east,.rim .west{top:var(--bend);bottom:var(--bend);width:3px}
+.rim .north{top:0}
+.rim .east{right:0}
+.rim .south{bottom:0;transform:rotate(180deg)}
+.rim .west{left:0;transform:rotate(180deg)}
+.rim .strip{top:0;left:0;height:3px}
+.rim :is(.east,.west) .strip{transform-origin:0 0;transform:translateX(3px) rotate(90deg)}

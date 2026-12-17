@@ -55,6 +55,7 @@ export function layout(ms, style, sequence, motion, cards = cardGeometry(style),
   const avatarY = mix(pad + header / 2, cards.code.center, travel);
   const phase = Math.min(progress(ms, 60, 710), 1 - progress(ms, exitStart, 710));
   const offset = (1 - phase) ** 3;
+  const qrTime = elapsed - (onlyProfile ? 120 : 890);
   const [dx, dy] = offsets[style.direction === "random" ? motion.direction : style.direction];
   return {
     width, height, opening, headerScale, startWidth, header, travel, avatarX, avatarY,
@@ -64,7 +65,15 @@ export function layout(ms, style, sequence, motion, cards = cardGeometry(style),
     up: onlyProfile ? 1 : smooth(progress(elapsed, -50, 1050)),
     exit: onlyProfile ? 1 : smooth(progress(elapsed, -400, 390)),
     paper: onlyProfile ? 1 : smooth(progress(elapsed, 160, 730)),
-    qrTime: elapsed - (onlyProfile ? 120 : 890),
+    qrTime,
+    reveal: smooth(progress(qrTime, 470, 530)),
+    meta: smooth(progress(qrTime, 700, 490)),
+    clip: 8 * (1 - ease(progress(ms, 30, 420))),
+    slide: progress(ms, 10, 330),
+    focus: smooth(progress(ms, 10, 310)),
+    avatarScale: mix(headerScale, 26 / 64 * cards.code.scale, travel) * (0.9 + 0.1 * ease(progress(ms, 0, 440))),
+    sheen: smooth(progress(ms, 430, 930)) - smooth(progress(ms, 1580, 1800)) +
+      smooth(progress(elapsed, -100, 1330)) - smooth(progress(ms, exitStart - 530, 1000)),
     dx: dx * offset, dy: dy * offset,
     opacity: smooth(Math.min(1, phase * 1.65)),
     qr: style.qr === "random" ? motion.qr : style.qr

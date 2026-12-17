@@ -26,11 +26,20 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path></path></svg>
           <span></span>
         </div>
-        <canvas class="qr" width="592" height="592"></canvas>
+        <canvas class="qr" width="1" height="1"></canvas>
       </div>
       <div class="face"><img src="./assets/styles/avatar.svg" alt="" referrerpolicy="no-referrer"></div>
       <div class="id"><span></span></div>
-      <canvas class="rim" aria-hidden="true"></canvas>
+      <div class="rim" aria-hidden="true">
+        <canvas class="bend tl" width="1" height="1"></canvas>
+        <canvas class="bend tr" width="1" height="1"></canvas>
+        <canvas class="bend br" width="1" height="1"></canvas>
+        <canvas class="bend bl" width="1" height="1"></canvas>
+        <div class="north"><canvas class="strip" width="1" height="1"></canvas></div>
+        <div class="east"><canvas class="strip" width="1" height="1"></canvas></div>
+        <div class="south"><canvas class="strip" width="1" height="1"></canvas></div>
+        <div class="west"><canvas class="strip" width="1" height="1"></canvas></div>
+      </div>
     </div>
   </main>
 </body>

@@ -7,15 +7,6 @@ const sizes = { name: 31, event: 19, label: 14, value: 23, link: 21, meta: 14 };
 const limits = { label: 18, value: 29, link: 25, meta: 16, event: 24 };
 const stroke = { 400: 0, 600: 0.027, 700: 0, 800: 0.032 };
 
-function fit(element, maxWidth) {
-  element.style.fontSize = "";
-  const width = element.scrollWidth;
-  if (width > maxWidth) {
-    const size = parseFloat(getComputedStyle(element).fontSize);
-    element.style.fontSize = Math.min(size, Math.max(Math.min(11, maxWidth / 12), size * maxWidth / width)) + "px";
-  }
-}
-
 export function createContent(shell) {
   const nickname = shell.querySelector(".id");
   const badge = shell.querySelector(".event");
@@ -37,23 +28,40 @@ export function createContent(shell) {
   });
 
   function measure() {
+    // Batch the font resets, layout reads and final writes. Interleaving
+    // them would force the browser to lay out the card once per label.
+    const space = geometry.profile.width - 33 * geometry.code.scale;
+    const items = [[link, space], [meta, space]];
+    const cellSpace = (geometry.grid.width - 8) / 2 - 34 * geometry.grid.scale;
     for (const cell of cells) {
       if (!cell.box.hidden && cell.box !== message) {
         cell.value.textContent = cell.full;
-        const space = (geometry.grid.width - 8) / 2 - 34 * geometry.grid.scale;
-        fit(cell.title, space);
-        fit(cell.value, space);
+        cell.previous = undefined;
+        items.push([cell.title, cellSpace], [cell.value, cellSpace]);
       }
+    }
+    for (const [element] of items) {
+      element.style.fontSize = "";
     }
     const width = Math.max(1, nickname.offsetWidth);
     const height = Math.max(1, nickname.offsetHeight);
-    const space = geometry.profile.width - 33 * geometry.code.scale;
-    fit(link, space);
-    fit(meta, space);
+    const badgeWidth = badge.offsetWidth;
+    const changes = [];
+    for (const [element, limit] of items) {
+      const actual = element.scrollWidth;
+      if (actual > limit) {
+        const size = parseFloat(getComputedStyle(element).fontSize);
+        const fitted = Math.max(Math.min(11, limit / 12), size * limit / actual);
+        changes.push([element, Math.min(size, fitted)]);
+      }
+    }
+    for (const [element, size] of changes) {
+      element.style.fontSize = size + "px";
+    }
     const { scale, nameOffset } = geometry.code;
     const profile = Math.min(0.73 * scale, (space - 2 * nameOffset) / width, 41 * scale / height);
     scales = {
-      width, height, badge: badge.offsetWidth, profile,
+      width, height, badge: badgeWidth, profile,
       avatarOffset: nameOffset ? (width * profile + 10 * scale) / 2 : 0
     };
   }
@@ -82,6 +90,11 @@ export function createContent(shell) {
     link.textContent = user.url.replace(/^https?:\/\//i, "");
     meta.textContent = user.meta;
     for (const cell of cells) {
+      if (!counters) {
+        cell.box.hidden = true;
+        continue;
+      }
+      cell.previous = undefined;
       if (cell.box === message) {
         cell.box.hidden = !hasMessage(style);
         cell.value.textContent = style.message;
@@ -103,15 +116,21 @@ export function createContent(shell) {
         return;
       }
       const frame = cellTiming(ms, cell.index, sequence);
-      cell.box.style.opacity = frame.opacity;
-      cell.box.style.transform = "translateY(" + frame.y + "px)";
-      if (cell.title) {
+      const previous = cell.previous;
+      cell.previous = frame;
+      if (frame.opacity !== previous?.opacity || frame.y !== previous?.y) {
+        cell.box.style.opacity = frame.opacity;
+        cell.box.style.transform = "translateY(" + frame.y + "px)";
+      }
+      if (cell.title && frame.show !== previous?.show) {
         cell.title.style.opacity = frame.show;
         cell.title.style.transform = "translateY(" + 12 * (1 - frame.show) + "px)";
       }
-      cell.value.style.opacity = frame.value;
-      cell.value.style.transform = "translateY(" + 8 * (1 - frame.value) + "px)";
-      if (cell.countable) {
+      if (frame.value !== previous?.value) {
+        cell.value.style.opacity = frame.value;
+        cell.value.style.transform = "translateY(" + 8 * (1 - frame.value) + "px)";
+      }
+      if (cell.countable && frame.count !== previous?.count) {
         const value = String(Math.round(Number(cell.full) * frame.count));
         if (cell.value.textContent !== value) {
           cell.value.textContent = value;

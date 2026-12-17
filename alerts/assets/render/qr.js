@@ -1,4 +1,4 @@
-import { profileMatrix } from "./qr-matrix.js";
+import { hasCenterPatterns, profileMatrix } from "./qr-matrix.js";
 
 function delay(mode, x, y, size) {
   const last = size - 1;
@@ -14,91 +14,162 @@ function delay(mode, x, y, size) {
   }
 }
 
-export function createQR(canvas) {
-  const context = canvas.getContext("2d");
-  let previousURL;
-  let matrix;
-  let margin;
-  let lastFrame;
+// Keep only dark data cells and their reveal times. The three large
+// position markers use their own rounded paths.
+function collectModules(matrix, mode) {
+  const size = matrix.length;
+  const end = size - 7;
+  const modules = new Float32Array(size * size * 3);
+  let length = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (!matrix[y][x] || (x < 7 && (y < 7 || y >= end)) || (x >= end && y < 7)) {
+        continue;
+      }
+      modules[length++] = x;
+      modules[length++] = y;
+      modules[length++] = 0.78 * delay(mode, x, y, size);
+    }
+  }
+  return modules.subarray(0, length);
+}
 
-  function prepare(url) {
+export function createQR(canvas) {
+  let context, ink, previousURL, bytes, modules, previousMode, margin, lastFrame;
+  let size, pending;
+
+  function cancelPending() {
+    if (pending !== undefined) {
+      cancelIdleCallback(pending);
+      pending = undefined;
+    }
+  }
+
+  function build(mode) {
+    const matrix = profileMatrix(bytes);
+    size = matrix.length;
+    modules = collectModules(matrix, mode);
+    previousMode = mode;
+  }
+
+  function prepare(url, mode) {
+    cancelPending();
+    if (!url && canvas.width > 1) {
+      canvas.width = canvas.height = 1;
+    }
     if (previousURL !== url) {
       previousURL = url;
-      matrix = url ? profileMatrix(url) : null;
-      if (matrix) {
-        // Keep module boundaries on whole canvas pixels for every QR version.
-        margin = matrix.length > 53 ? 4 : 2;
-        const side = matrix.length + 2 * margin;
-        const pixels = side * Math.ceil(592 / side);
-        if (canvas.width !== pixels) {
-          canvas.width = canvas.height = pixels;
-        }
-      }
+      bytes = url ? new TextEncoder().encode(url) : null;
+      modules = undefined;
     }
+    ink = undefined;
     lastFrame = undefined;
-    // From version 7 on, alignment patterns may occupy the center.
-    return Boolean(matrix && matrix.length >= 45);
+    // Feed the encoder during idle time before the QR appears. A seek or
+    // QR-only event can still request the exact frame synchronously.
+    if (bytes && (!modules || previousMode !== mode) && typeof requestIdleCallback === "function") {
+      pending = requestIdleCallback(() => {
+        pending = undefined;
+        build(mode);
+      });
+    }
+    return Boolean(bytes && hasCenterPatterns(bytes));
+  }
+
+  function setup(size, colors) {
+    // Defer allocating the drawing surface until the QR is visible.
+    margin = size > 53 ? 4 : 2;
+    const side = size + 2 * margin;
+    const pixels = side * Math.ceil(592 / side);
+    if (canvas.width !== pixels) {
+      canvas.width = canvas.height = pixels;
+    }
+    context ??= canvas.getContext("2d");
+    const unit = pixels / side;
+    context.setTransform(unit, 0, 0, unit, 0, 0);
+    ink = context.createLinearGradient(0, 0, size, size);
+    ink.addColorStop(0, colors.ink);
+    ink.addColorStop(1, colors.mid);
   }
 
   function square(x, y, width, radius, progress) {
     const offset = margin + (1 - progress) * width / 2;
     const side = width * progress;
-    context.beginPath();
     context.roundRect(x + offset, y + offset, side, side, radius * progress);
-    context.fill();
+  }
+
+  function reveal(time, start) {
+    const t = Math.min(1, Math.max(0, (time - start) / 0.22));
+    return t * t * (3 - 2 * t);
   }
 
   function draw(time, mode, colors) {
-    if (!matrix || time === lastFrame) {
+    if (!bytes || (time === lastFrame && mode === previousMode)) {
       return;
     }
+    if (!modules || mode !== previousMode) {
+      cancelPending();
+      build(mode);
+    }
+    if (!ink) {
+      setup(size, colors);
+    }
     lastFrame = time;
-    const size = matrix.length;
-    const unit = canvas.width / (size + 2 * margin);
-    context.setTransform(unit, 0, 0, unit, 0, 0);
     context.fillStyle = colors.paper;
     context.fillRect(0, 0, size + 2 * margin, size + 2 * margin);
     if (time <= 0) {
       return;
     }
-    const ink = context.createLinearGradient(0, 0, size, size);
-    ink.addColorStop(0, colors.ink);
-    ink.addColorStop(1, colors.mid);
 
-    function reveal(x, y) {
-      if (time === 1) {
-        return 1;
+    // Batch the paths by paint so a dense link never creates thousands of
+    // individual gradient fills. Only the wave has a second paint.
+    const wave = mode === "wave" && time < 1;
+    for (let pass = 0; pass <= Number(wave); pass++) {
+      context.fillStyle = pass ? colors.tone : ink;
+      context.beginPath();
+      for (let i = 0; i < modules.length; i += 3) {
+        const start = modules[i + 2];
+        const done = time >= start + 0.22;
+        if (time <= start || (wave && done === Boolean(pass))) {
+          continue;
+        }
+        const amount = done ? 1 : reveal(time, start);
+        const x = modules[i];
+        const y = modules[i + 1] + (pass ? 0.85 * (1 - amount) : 0);
+        // At this density the former rounding was a fraction of a
+        // display pixel. Square modules keep the path cheap and legible.
+        if (size > 53) {
+          const offset = margin + (1 - amount) / 2;
+          let width = amount;
+          // Adjacent, fully revealed modules form a single scanline run.
+          while (done && modules[i + 3] === x + width && modules[i + 4] === y && time >= modules[i + 5] + 0.22) {
+            i += 3;
+            width++;
+          }
+          context.rect(x + offset, y + offset, width, amount);
+        } else {
+          square(x, y, 1, 0.28, amount);
+        }
       }
-      const t = Math.min(1, Math.max(0, (time - 0.78 * delay(mode, x, y, size)) / 0.22));
-      return t * t * (3 - 2 * t);
+      context.fill();
     }
 
     const end = size - 7;
-    matrix.forEach((row, y) => {
-      row.forEach((dark, x) => {
-        if (!dark || (x < 7 && (y < 7 || y >= end)) || (x >= end && y < 7)) {
-          return;
-        }
-        const amount = reveal(x, y);
-        if (amount > 0) {
-          const wave = mode === "wave" && amount < 1;
-          context.fillStyle = wave ? colors.tone : ink;
-          square(x, y + (wave ? 0.85 * (1 - amount) : 0), 1, size > 53 ? 0.1 : 0.28, amount);
-        }
-      });
-    });
     for (const [x, y] of [[0, 0], [end, 0], [0, end]]) {
-      const amount = reveal(x + 3, y + 3);
+      const amount = reveal(time, 0.78 * delay(mode, x + 3, y + 3, size));
       if (amount > 0) {
         context.fillStyle = ink;
+        context.beginPath();
         square(x, y, 7, 1.56, amount);
-        context.fillStyle = colors.paper;
         square(x + 1, y + 1, 5, 1.05, amount);
-        context.fillStyle = ink;
         square(x + 2, y + 2, 3, 0.78, amount);
+        context.fill("evenodd");
       }
     }
   }
 
-  return { prepare, draw };
+  function release() {
+    prepare("");
+  }
+
+  return { prepare, draw, release };
 }

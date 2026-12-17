@@ -159,13 +159,22 @@ function fixedPatterns(version) {
   return grid;
 }
 
-export function profileMatrix(url) {
-  const bytes = new TextEncoder().encode(url);
+function versionFor(bytes) {
   const index = levels.findIndex(([length], i) => bytes.length + (i < 6 ? 2 : 3) <= length);
   if (index < 0) {
     throw new RangeError("Profile URL is too long");
   }
-  const version = index + 4;
+  return index + 4;
+}
+
+// The layout needs the center of the code before the renderer needs its pixels.
+export function hasCenterPatterns(bytes) {
+  return versionFor(bytes) >= 7;
+}
+
+export function profileMatrix(url) {
+  const bytes = typeof url === "string" ? new TextEncoder().encode(url) : url;
+  const version = versionFor(bytes);
   const words = codewords(bytes, version);
   const grid = fixedPatterns(version);
   const size = grid.length;

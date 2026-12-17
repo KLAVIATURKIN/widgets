@@ -82,12 +82,16 @@ export function applyPalette(shell, style, themeColor) {
     const stops = light
       ? [hue(0, 79), hue(-46, 74), tint(0.89), hue(0, 73), hue(43, 75), tint(0.93), hue(0, 79)]
       : [hue(0, 22), hue(-43, 37), hue(0, 19), hue(42, 38), hue(0, 20), hue(-35, 38), hue(0, 22)];
-    return stops.join(",");
+    return stops;
   }
 
   const lightName = night || !(board || porcelain);
-  colors.flowcolors = shimmer(lightName);
-  colors.upcolors = shimmer(night || board);
+  const start = shimmer(lightName);
+  const end = shimmer(night || board);
+  // Resolve --blend on the nickname itself, where the timeline updates it.
+  const nickname = start.map((color, i) => color === end[i] ? color :
+    "color-mix(in srgb," + color + "," + end[i] + " calc(100% * var(--blend)))"
+  ).join(",");
   colors.oa = 1 - style.outside / 100;
   colors.ia = 1 - style.inside / 100;
   colors.pad = style.padding + "px";
@@ -100,5 +104,5 @@ export function applyPalette(shell, style, themeColor) {
   shell.classList.toggle("dark-info", !night && (porcelain || bubble));
   shell.classList.toggle("dark-name", !lightName);
   shell.classList.toggle("dark-link", !night && !board);
-  return { tone, paper, ink: dark, mid: shade(0.62), edge: rgb(night || board ? tint(0.21) : shade(0.32)) };
+  return { nickname, tone, paper, ink: dark, mid: shade(0.62), edge: rgb(night || board ? tint(0.21) : shade(0.32)) };
 }

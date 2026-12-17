@@ -78,3 +78,9 @@ By default, the QR points to the Twitch channel identified by `login`. To includ
 ## Tests
 
 From the repository root run `npm --prefix .common test`. The tests cover event routing, settings URLs, JSON bindings, playback, geometry and QR encoding. No build step is required.
+
+### Check frame pacing
+
+With the HTTP server running, open the [timing test](http://127.0.0.1:7474/widgets/common/tests/alerts/benchmark.html) in a separate OBS Browser Source at your scene size and frame rate. For the repository-root HTTP server use [this local path](http://127.0.0.1:7474/.common/tests/alerts/benchmark.html). Keep the source visible while the three 13-second samples run. Reload to repeat. The test reuses the renderer and sample data without opening a WebSocket. The normal widget and settings page load no profiling code.
+
+The results show the mean rate of animation callbacks, the 95th percentile of intervals and synchronous draw times, gaps over 25 ms, and one-time setup cost. At 60 fps a frame lasts about 16.7 ms. The callback rate depends on the host. Draw time excludes asynchronous painting, compositing and encoding. Use OBS Stats to check actual output under your usual scene load.
