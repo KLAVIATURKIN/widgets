@@ -115,3 +115,14 @@ test("the demo can bind any color card without an explicit opt-in", () => {
   const url = encode(fields, state, "http://127.0.0.1/demo/");
   assert.equal(url.searchParams.get("bind.accent"), "{event.args.accent}");
 });
+
+test("inline date tokens in ordinary messages keep independent formats across URL imports", () => {
+  const state = defaults();
+  state.values.message = "{viewerName} · {event.args.createdAt|DD.MM.YYYY} at {event.args.createdAt|HH:mm|Europe/Warsaw}";
+  const saved = decode(fields, encode(fields, state, base).searchParams);
+  const packet = samples.action;
+  assert.equal(resolve(fields, schema, saved, packet).message, "Morgan Lee · 04.02.2023 at 19:33");
+  saved.values.message = "{event.args.createdAt} {event.args.constructor|YYYY} {event.args.createdAt|YYYY|UTC|bad}";
+  assert.equal(resolve(fields, schema, saved, packet).message,
+    "2023-02-04T18:33:04Z {event.args.constructor|YYYY} {event.args.createdAt|YYYY|UTC|bad}");
+});

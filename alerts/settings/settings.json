@@ -181,7 +181,8 @@
       "value-2": "event.args.message",
       "value-3": "channel",
       "value-4": "userId",
-      "message": "message"
+      "message": "message",
+      "profile-date": "event.args.createdAt"
     },
     "fields": [
       {
@@ -647,9 +648,11 @@
                     "type": "input-field",
                     "format": "text",
                     "default": "Amount",
-                    "variable": false,
+                    "variable": true,
                     "previewTarget": "cell-1",
-                    "help": "Enter the heading for this cell."
+                    "help": "Type a heading or bind it with {}. The typed heading is used when the field is missing.",
+                    "bindValue": true,
+                    "fallbackOnEmpty": true
                   },
                   {
                     "id": "value-1",
@@ -668,9 +671,11 @@
                     "type": "input-field",
                     "format": "text",
                     "default": "Message",
-                    "variable": false,
+                    "variable": true,
                     "previewTarget": "cell-2",
-                    "help": "Enter the heading for this cell."
+                    "help": "Type a heading or bind it with {}. The typed heading is used when the field is missing.",
+                    "bindValue": true,
+                    "fallbackOnEmpty": true
                   },
                   {
                     "id": "value-2",
@@ -689,10 +694,12 @@
                     "type": "input-field",
                     "format": "text",
                     "default": "Channel",
-                    "variable": false,
+                    "variable": true,
                     "previewTarget": "cell-3",
-                    "help": "Enter the heading for this cell.",
-                    "showWhenParentValue": "4"
+                    "help": "Type a heading or bind it with {}. The typed heading is used when the field is missing.",
+                    "showWhenParentValue": "4",
+                    "bindValue": true,
+                    "fallbackOnEmpty": true
                   },
                   {
                     "id": "value-3",
@@ -712,10 +719,12 @@
                     "type": "input-field",
                     "format": "text",
                     "default": "User ID",
-                    "variable": false,
+                    "variable": true,
                     "previewTarget": "cell-4",
-                    "help": "Enter the heading for this cell.",
-                    "showWhenParentValue": "4"
+                    "help": "Type a heading or bind it with {}. The typed heading is used when the field is missing.",
+                    "showWhenParentValue": "4",
+                    "bindValue": true,
+                    "fallbackOnEmpty": true
                   },
                   {
                     "id": "value-4",
@@ -867,34 +876,9 @@
               "bindValue": true,
               "fallbackOnEmpty": true,
               "previewTarget": "meta",
-              "help": "Enter or bind a date. Expand to set the format and time zone. Empty uses the account creation date when available.",
+              "help": "Bind a date with {} to choose its format and time zone. Defaults to args.createdAt. Missing values use the typed fallback or the account creation date.",
               "placeholder": "Account date",
-              "children": {
-                "fields": [
-                  {
-                    "id": "profile-date-format",
-                    "label": "Date format",
-                    "type": "input-field",
-                    "format": "text",
-                    "default": "MM.YYYY",
-                    "placeholder": "MM.YYYY",
-                    "variable": false,
-                    "previewTarget": "meta",
-                    "help": "Try YYYY-MM-DD HH:mm:ss or DD.MM.YY. MM is the month, mm the minutes, ss the seconds and SSS the milliseconds. Clear to restore MM.YYYY."
-                  },
-                  {
-                    "id": "profile-time-zone",
-                    "label": "Time zone",
-                    "type": "input-field",
-                    "format": "text",
-                    "default": "",
-                    "placeholder": "Original time",
-                    "variable": false,
-                    "previewTarget": "meta",
-                    "help": "Enter Europe/Warsaw, UTC or an offset such as +01:00. Empty or unknown zones keep the original time. Only timestamps with Z or an offset are converted."
-                  }
-                ]
-              }
+              "defaultDateFormat": "MM.YYYY"
             },
             {
               "id": "profile-id",

@@ -1,5 +1,6 @@
 import { button } from "../../ui/button/button.js";
-import { bindingAllowed } from "../../../../runtime/config.js";
+import { bindingAllowed, validKey } from "../../../../runtime/config.js";
+import { isDateValue } from "../../../../runtime/date.js";
 import { el, fromMarkup } from "../../ui/dom.js";
 
 const headMarkup = `
@@ -36,29 +37,29 @@ export function createEventTree() {
           return;
         }
         line(depth, prefix + (array ? "[" : "{"));
-        const all = Object.entries(node),
-          entries = all.slice(0, 60);
-        entries.forEach(([key, value], index) =>
+        // A Streamer.bot lookup can append dates after dozens of trigger arguments.
+        // Share the existing line budget across the tree instead of capping each object.
+        const entries = Object.entries(node);
+        for (const [index, [key, value]] of entries.entries()) {
+          if (tree.childElementCount > 300) {
+            line(depth + 1, "…");
+            break;
+          }
           walk(
             value,
             depth + 1,
             [...keys, key],
             array ? "" : JSON.stringify(key) + ": ",
-            index < all.length - 1 ? "," : ""
-          )
-        );
-        if (all.length > entries.length) {
-          line(depth + 1, "…");
+            index < entries.length - 1 ? "," : ""
+          );
         }
         line(depth, (array ? "]" : "}") + suffix);
       } else {
         const path = keys.join(".");
         const alias = Object.entries(schemaVars).find(([, v]) => v.path === path)?.[0];
-        const safe = keys.every(
-          (key) =>
-            /^[A-Za-z0-9_-]+$/.test(key) && !["__proto__", "prototype", "constructor"].includes(key)
-        );
         const key = alias ?? "event." + path;
+        const safe = validKey(key) && !keys.some(part => part.includes("."));
+        const date = isDateValue(node);
         const row = line(depth, "");
         const shown = (JSON.stringify(node) ?? "null").slice(0, 240);
         if (safe && bindingAllowed(field, node)) {
@@ -78,7 +79,7 @@ export function createEventTree() {
             },
             {
               title: "Use {" + key + "}",
-              className: "json-" + (typeof node === "boolean" ? "bool" : typeof node)
+              className: date ? "json-date" : "json-" + (typeof node === "boolean" ? "bool" : typeof node)
             }
           );
           b.addEventListener("pointerdown", (event) => {
@@ -89,6 +90,8 @@ export function createEventTree() {
           });
           b.setAttribute("aria-label", "Use " + path + " as {" + key + "}");
           row.append(b);
+        } else if (date) {
+          row.append(el("span", { className: "json-date", textContent: prefix + shown }));
         } else {
           row.append(document.createTextNode(prefix + shown));
         }

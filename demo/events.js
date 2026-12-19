@@ -11,7 +11,11 @@ export function normalizePacket(obj, mode = "both") {
 
 export const samples = {
   native: { type: "Twitch.Follow", source: "Sample · Native", data: { targetUser: { name: "Alex Rivera", login: "alexrivera" }, isTest: true } },
-  action: { type: "widgets.demo", source: "Sample · Action", data: { args: { viewerName: "Morgan Lee", isTest: false, points: 250 } } }
+  action: {
+    type: "widgets.demo",
+    source: "Sample · Action",
+    data: { args: { viewerName: "Morgan Lee", isTest: false, points: 250, createdAt: "2023-02-04T18:33:04Z" } }
+  }
 };
 
 export const protocol = { id:"widgets-demo", subscriptions:{ Twitch:["Follow"] }, normalize:normalizePacket };

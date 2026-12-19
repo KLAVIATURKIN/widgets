@@ -1,0 +1,11 @@
+.date-composer{margin:6px 0 9px;padding:9px;border:1px solid #40675c;border-radius:7px;background:#1a2421;display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
+.date-composer code,.date-composer output{font:12px var(--mono);color:#76e3bc;overflow-wrap:anywhere}
+.date-fields{display:grid;grid-template-columns:1.2fr 1fr;gap:8px}
+.date-fields label{min-width:0;font-size:12px}
+.date-fields input{display:block;width:100%;margin-top:3px;font:12px var(--mono)}
+.date-fields input:focus{border-color:var(--blue)}
+.date-fields input[aria-invalid=true]{border-color:#d08075}
+.date-composer p{font-size:11px;margin:0}
+.date-composer output{margin-right:auto;min-width:0}
+.date-composer:has([aria-invalid=true]) output{color:#ffb6ac}
+@media(max-width:420px){.date-fields{grid-template-columns:1fr}.date-composer output{flex-basis:100%}}

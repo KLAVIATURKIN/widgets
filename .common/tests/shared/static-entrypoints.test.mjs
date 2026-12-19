@@ -83,6 +83,7 @@ for (const path of [
         new URL(".common/runtime/profiles.js", root).href,
         new URL(".common/runtime/streamer-bot.js", root).href,
         new URL(".common/runtime/config.js", root).href,
+        new URL(".common/runtime/date.js", root).href,
         ...scripts.map((file) => new URL(file, assets).href)
       ]);
       assert.deepEqual(
@@ -110,12 +111,14 @@ for (const path of [
       const scripts = files.filter((file) => file.endsWith(".js"));
       const expected = new Set([
         new URL(".common/runtime/config.js", root).href,
+        new URL(".common/runtime/date.js", root).href,
         ...scripts.map((file) => new URL(file, folder).href)
       ]);
       assert.deepEqual(seen, expected, "The editor entry point must reach every editor module");
     } else {
       assert.ok(seen.has(new URL(".common/runtime/preview.js", root).href));
-      assert.equal(seen.size, 4);
+      assert.ok(seen.has(new URL(".common/runtime/date.js", root).href));
+      assert.equal(seen.size, 5);
     }
   });
 }

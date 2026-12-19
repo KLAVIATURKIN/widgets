@@ -68,6 +68,7 @@ test("custom event preserves literal headings, nested values, cleared bindings a
     details: "4", "title-1": "{channel}", "value-2": "Fixed", "title-4": "Bonus", "value-4": "No bonus"
   });
   model.setBinding(profile, "title-1", { key: "event.args.amount" });
+  model.setBinding(profile, "title-1", undefined);
   model.setBinding(profile, "value-2", undefined);
   model.setBinding(profile, "value-4", { key: "event.args.prizes.0.bonus" });
   profile.values.details = "2";
@@ -320,28 +321,24 @@ test("QR date formatting stays with the event and survives sharing the OBS URL",
   const scope = createFieldScope(follow);
   const qr = scope.scopeField(model.fields.find(field => field.id === "show-profile"));
   const date = qr.children.fields.find(field => field.valueKey === "profile-date");
-  const [format, zone] = date.children.fields;
-  assert.equal(format.valueKey, "profile-date-format");
-  assert.equal(zone.valueKey, "profile-time-zone");
-  assert.equal(scope.getValue(format.id), "MM.YYYY");
-  assert.equal(scope.getValue(zone.id), "");
+  assert.equal(date.children, undefined);
+  assert.equal(date.defaultDateFormat, "MM.YYYY");
   assert.equal(state.toURL().search, "");
-  state.setBinding(date, { key: "event.args.targetPreviousActive" });
-  scope.setValue(format, "YYYY-mm-DD HH:ss");
-  scope.setValue(zone, "UTC");
+  const binding = { key: "event.args.targetPreviousActive", dateFormat: "YYYY-mm-DD HH:ss", timeZone: "UTC" };
+  state.setBinding(date, binding);
   const args = { login: "viewer", targetPreviousActive: "2026-12-16T22:17:15.766979+01:00", userId: "001" };
   const packet = action("Follow", args);
   const read = () => model.resolveAlert(state.profileFor("follow"), packet).user.meta;
   assert.equal(read(), "2026-12-16 21:15  ·  ID 001");
   const url = state.toURL();
-  assert.equal(url.searchParams.get("bind.follow.profile-date"), "event.args.targetPreviousActive");
-  assert.equal(url.searchParams.get("follow.profile-date-format"), "YYYY-mm-DD HH:ss");
-  assert.equal(url.searchParams.get("follow.profile-time-zone"), "UTC");
+  assert.equal(url.searchParams.get("bind.follow.profile-date"), "event.args.targetPreviousActive|YYYY-mm-DD HH:ss|UTC");
+  assert.equal(url.searchParams.has("follow.profile-date-format"), false);
+  assert.equal(url.searchParams.has("follow.profile-time-zone"), false);
   assert.doesNotMatch(url.href, /2026-12-16|viewer/);
   state.replace(url.searchParams);
   assert.equal(read(), "2026-12-16 21:15  ·  ID 001");
-  assert.equal(state.profileFor("raid").values["profile-date-format"], "MM.YYYY");
-  assert.equal(state.profileFor("raid").values["profile-time-zone"], "");
+  assert.deepEqual(model.getBinding(state.profileFor("follow"), "profile-date"), binding);
+  assert.deepEqual(model.getBinding(state.profileFor("raid"), "profile-date"), { key: "event.args.createdAt" });
   assert.deepEqual(packet.data.args, args);
 });
 
@@ -352,23 +349,23 @@ test("QR timestamps accept fractional seconds, source offsets, UTC and named tim
   const prior = "2026-12-16T22:17:15.766979+01:00";
   const created = "2023-02-04T18:33:04Z";
   assert.equal(render(prior), "12.2026");
-  profile.values["profile-date-format"] = "YYYY-MM-DD HH:mm:ss.SSS";
+  profile.bindings["profile-date"].dateFormat = "YYYY-MM-DD HH:mm:ss.SSS";
   assert.equal(render(prior), "2026-12-16 22:17:15.766");
-  profile.values["profile-time-zone"] = "UTC";
+  profile.bindings["profile-date"].timeZone = "UTC";
   assert.equal(render(prior), "2026-12-16 21:17:15.766");
-  profile.values["profile-date-format"] = "DD.MM.YYYY HH:mm:ss";
-  profile.values["profile-time-zone"] = "Europe/Warsaw";
+  profile.bindings["profile-date"].dateFormat = "DD.MM.YYYY HH:mm:ss";
+  profile.bindings["profile-date"].timeZone = "Europe/Warsaw";
   assert.equal(render(created), "04.02.2023 19:33:04");
   assert.equal(render("2023-07-04T18:33:04Z"), "04.07.2023 20:33:04");
   assert.equal(render("2024-12-31T23:00:00Z"), "01.01.2025 00:00:00");
-  profile.values["profile-time-zone"] = "+05:30";
+  profile.bindings["profile-date"].timeZone = "+05:30";
   assert.equal(render(created), "05.02.2023 00:03:04");
-  profile.values["profile-time-zone"] = "-04:00";
+  profile.bindings["profile-date"].timeZone = "-04:00";
   assert.equal(render("2024-03-01T01:00:00Z"), "29.02.2024 21:00:00");
   assert.equal(render("2024-03-01"), "01.03.2024 00:00:00");
   assert.equal(render("2024-03-01T01:00:00"), "01.03.2024 01:00:00");
   for (const zone of ["No/Such_Zone", "+05:75", "+24:00", ""]) {
-    profile.values["profile-time-zone"] = zone;
+    profile.bindings["profile-date"].timeZone = zone;
     assert.equal(render(prior), "16.12.2026 22:17:15");
   }
 });
@@ -377,8 +374,8 @@ test("QR date format applies to native metadata and typed dates and preserves te
   const state = editor("bind.follow.profile-date=event.args.date");
   const profile = state.profileFor("follow");
   const render = date => model.resolveAlert(profile, action("Follow", { date, login: "viewer" })).user.meta;
-  profile.values["profile-date-format"] = "DD.MM.YY HH:mm";
-  profile.values["profile-time-zone"] = "Europe/Warsaw";
+  profile.bindings["profile-date"].dateFormat = "DD.MM.YY HH:mm";
+  profile.bindings["profile-date"].timeZone = "Europe/Warsaw";
   assert.equal(render("Today"), "Today");
   assert.equal(render("2023-02-29"), "2023-02-29");
   assert.equal(render("2024-02-29T25:00:00Z"), "2024-02-29T25:00:00Z");
@@ -388,6 +385,92 @@ test("QR date format applies to native metadata and typed dates and preserves te
   assert.equal(model.resolveAlert(profile, native).user.meta, "04.02.23 19:33");
   profile.values["profile-date"] = "2022-10-04T13:02:01Z";
   assert.equal(render("  "), "04.10.22 15:02");
-  profile.values["profile-date-format"] = "";
+  delete profile.bindings["profile-date"].dateFormat;
   assert.equal(render(null), "10.2022");
+  profile.bindings["profile-date"].dateFormat = "";
+  profile.values["profile-date"] = "";
+  assert.equal(model.resolveAlert(profile, native).user.meta, "2023-02-04T18:33:04Z");
+});
+
+test("every QR date defaults to createdAt and clearing it persists for just that event", () => {
+  const state = editor();
+  const custom = model.add(state.getProfiles());
+  for (const profile of state.getProfiles()) {
+    assert.deepEqual(model.getBinding(profile, "profile-date"), { key: "event.args.createdAt" });
+    const packet = action(profile.name, { login: "viewer", createdAt: "2023-02-04T18:33:04Z", accountCreatedAt: "2019-01-03" });
+    assert.equal(model.resolveAlert(profile, packet).user.meta, "02.2023");
+  }
+  custom.values["profile-date"] = "Today";
+  model.setBinding(custom, "profile-date", undefined);
+  const url = state.toURL();
+  assert.equal(url.searchParams.get("bind.custom-1.profile-date"), "");
+  state.replace(url.searchParams);
+  const restored = state.profileFor(custom.id);
+  assert.equal(model.getBinding(restored, "profile-date"), undefined);
+  assert.equal(model.resolveAlert(restored, model.sample(restored)).user.meta, "Today  ·  ID 12874632");
+  assert.equal(model.getBinding(state.profileFor("follow"), "profile-date").key, "event.args.createdAt");
+});
+
+test("date bindings format each text destination independently and preserve raw input and conditions", () => {
+  const state = editor();
+  const profile = state.profileFor("follow");
+  const key = "event.args.createdAt";
+  const timestamp = "2023-02-04T18:33:04Z";
+  const packet = action("Follow", { login: "viewer", createdAt: timestamp });
+  model.setBinding(profile, "title-1", { key, dateFormat: "YYYY" });
+  model.setBinding(profile, "value-1", { key, dateFormat: "DD.MM.YYYY HH:mm", timeZone: "Europe/Warsaw" });
+  model.setBinding(profile, "value-2", { key, dateFormat: "HH:mm:ss", timeZone: "+05:30" });
+  model.setBinding(profile, "message", { key, dateFormat: "" });
+  model.setBinding(profile, "nickname", { key, dateFormat: "HH:mm", timeZone: "UTC" });
+  model.setBinding(profile, "profile-date", { key, dateFormat: "YYYY-MM-DD" });
+  model.setBinding(profile, "wide", { key, op: "equals", value: timestamp });
+  profile.values.wide = true;
+  profile.values["value-1"] = "No date";
+  const url = state.toURL();
+  state.replace(url.searchParams);
+  const restored = state.profileFor("follow");
+  const { style, user } = model.resolveAlert(restored, packet);
+  assert.equal(style["title-1"], "2023");
+  assert.equal(style["value-1"], "04.02.2023 19:33");
+  assert.equal(style["value-2"], "00:03:04");
+  assert.equal(style.wide, true);
+  assert.equal(style.message, timestamp);
+  assert.equal(user.name, "18:33");
+  assert.equal(user.meta, "2023-02-04");
+  assert.equal(model.resolve(restored, action("Follow", {}))["value-1"], "No date");
+  assert.equal(packet.data.args.createdAt, timestamp);
+  model.setBinding(restored, "value-1", { key: "event.args.login" });
+  assert.equal(model.resolve(restored, packet)["value-1"], "viewer");
+  assert.equal(model.getBinding(restored, "value-1").dateFormat, undefined);
+});
+
+test("old QR date URLs migrate to one editable binding and keep the same output", () => {
+  const state = editor(new URLSearchParams({
+    "bind.follow.profile-date": "event.args.targetPreviousActive",
+    "follow.profile-date-format": "YYYY-MM-DD HH:mm:ss", "follow.profile-time-zone": "UTC"
+  }));
+  const url = state.toURL();
+  assert.equal(url.searchParams.get("bind.follow.profile-date"), "event.args.targetPreviousActive|YYYY-MM-DD HH:mm:ss|UTC");
+  assert.equal(url.searchParams.has("follow.profile-date-format"), false);
+  assert.equal(url.searchParams.has("follow.profile-time-zone"), false);
+  state.replace(url.searchParams);
+  const profile = state.profileFor("follow");
+  assert.equal(model.resolveAlert(profile, model.sample(profile)).user.meta, "2026-12-16 21:17:15  ·  ID 12874632");
+  assert.equal(state.toURL().href, url.href);
+});
+
+test("typed QR labels in existing links stay fixed while new fallbacks retain createdAt", () => {
+  const state = editor(new URLSearchParams({
+    "follow.profile-date": "Today",
+    "sub.profile-date": "2023-02-04T18:33:04Z",
+    "sub.profile-date-format": "YYYY-MM-DD"
+  }));
+  state.profileFor("raid").values["profile-date"] = "Unknown";
+  state.replace(state.toURL().searchParams);
+  const render = (id, args) => model.resolve(state.profileFor(id), action(id, args))["profile-date"];
+  const args = { createdAt: "2020-03-05T05:23:02Z" };
+  assert.equal(render("follow", args), "Today");
+  assert.equal(render("sub", args), "2023-02-04");
+  assert.equal(render("raid", args), "03.2020");
+  assert.equal(render("raid", {}), "Unknown");
 });

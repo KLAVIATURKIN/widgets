@@ -1,5 +1,6 @@
 import { button } from "../../ui/button/button.js";
-import { fromMarkup } from "../../ui/dom.js";
+import { el, fromMarkup } from "../../ui/dom.js";
+import { isDateValue } from "../../../../runtime/date.js";
 
 const markup = `
 <details id="eventTools" class="events">
@@ -11,6 +12,20 @@ const markup = `
   </div>
 </details>
 `;
+
+// Keep the full, copyable JSON, including indentation. Never parse event text as markup.
+function showJSON(payload, packet) {
+  const json = packet ? JSON.stringify(packet.data, null, 2) : "";
+  const nodes = [];
+  let start = 0;
+  for (const match of json.matchAll(/(?<!\\)"( *\d{4}-[\dTtZz :.+-]+)"(?=,?$)/gm)) {
+    if (isDateValue(match[1])) {
+      nodes.push(json.slice(start, match.index), el("span", { className: "json-date", textContent: match[0] }));
+      start = match.index + match[0].length;
+    }
+  }
+  payload.replaceChildren(...nodes, json.slice(start));
+}
 
 // Show the latest packet and keep enabled event buttons stable across edits.
 export function createEventInspector() {
@@ -66,7 +81,7 @@ export function createEventInspector() {
     },
     showPacket(packet) {
       label.textContent = packet ? packet.source + " / " + packet.type : "No event received";
-      payload.textContent = packet ? JSON.stringify(packet.data, null, 2) : "";
+      showJSON(payload, packet);
     }
   };
 }

@@ -39,23 +39,27 @@ function inZone(instant, zone) {
   return parts;
 }
 
-export function formatProfileDate(value, format, timeZone) {
-  const match = iso.exec(value ?? "");
+export function validTimeZone(zone) {
+  return !zone || Boolean(inZone(0, zone));
+}
+
+function dateParts(value, timeZone) {
+  const match = typeof value === "string" && iso.exec(value.trim());
   if (!match) {
-    return "";
+    return;
   }
   const [, year, month, day = "01", hour = "00", minute = "00", second = "00", fraction = "", offset] = match;
   const wallTime = year + "-" + month + "-" + day + "T" + hour + ":" + minute + ":" + second;
   const calendar = new Date(wallTime + "Z");
   // Reject rollover (e.g. February 30) and avoid the host machine's local zone.
   if (!Number.isFinite(calendar.getTime()) || !calendar.toISOString().startsWith(wallTime)) {
-    return "";
+    return;
   }
   let parts = { year, month, day, hour, minute, second };
   if (offset) {
     const instant = Date.parse(wallTime + offset);
     if (!Number.isFinite(instant)) {
-      return "";
+      return;
     }
     const zone = timeZone?.trim();
     if (zone) {
@@ -63,10 +67,25 @@ export function formatProfileDate(value, format, timeZone) {
     }
   }
 
+  return { ...parts, fraction };
+}
+
+export function isDateValue(value) {
+  return typeof value === "string" && Boolean(dateParts(value));
+}
+
+export function formatDate(value, format, timeZone) {
+  const parts = dateParts(value, timeZone);
+  if (!parts) {
+    return "";
+  }
+  if (format === "") {
+    return value;
+  }
   const pattern = format?.trim() || "MM.YYYY";
   const tokens = {
     YYYY: parts.year.padStart(4, "0"), YY: parts.year.slice(-2), MM: parts.month, DD: parts.day,
-    HH: parts.hour, mm: parts.minute, ss: parts.second, SSS: fraction.padEnd(3, "0").slice(0, 3)
+    HH: parts.hour, mm: parts.minute, ss: parts.second, SSS: parts.fraction.padEnd(3, "0").slice(0, 3)
   };
   // Accept YYYY-mm-DD as well as YYYY-MM-DD. In HH:mm, mm always means minutes.
   let calendarPart = /YY|DD/.test(pattern);

@@ -1,3 +1,7 @@
+import { formatDate } from "./date.js";
+
+export { formatDate };
+
 export const connectionFields = [
   { id:"host", type:"input-field", format:"text", validate:"ipv4", default:"127.0.0.1", variable:false },
   { id:"port", type:"input-field", format:"number", min:1, max:65535, step:1, default:8080, variable:false },
@@ -69,12 +73,42 @@ export function validKey(key) {
   return typeof key === "string" && key.length <= 240 && safePath.test(key) && !key.split(".").some(part => safeParts.has(part));
 }
 
+// A profile binding and an inline {key|format|zone} token share the same payload.
+// Bare keys keep their original meaning. An explicit empty format requests raw text.
+export function encodeTextBinding({ key, dateFormat, timeZone }) {
+  if (dateFormat === undefined) {
+    return key;
+  }
+  return key + "|" + dateFormat + (timeZone ? "|" + timeZone : "");
+}
+
+export function decodeTextBinding(token) {
+  if (typeof token !== "string" || token.length > 720 || /[{}\u0000-\u001f]/.test(token)) {
+    return;
+  }
+  const [key, dateFormat, timeZone, extra] = token.split("|");
+  if (!validKey(key) || extra !== undefined || dateFormat?.length > 360 || timeZone?.length > 80) {
+    return;
+  }
+  return { key, ...(dateFormat !== undefined && { dateFormat }), ...(timeZone && { timeZone }) };
+}
+
+export const textTokens = /\{([A-Za-z0-9_.-]+(?:\|[^{}|]*(?:\|[^{}|]*)?)?)\}/g;
+
+function displayText(value, binding, defaultFormat) {
+  const pattern = binding?.dateFormat ?? defaultFormat;
+  if (pattern) {
+    return formatDate(value, pattern, binding?.timeZone) || value;
+  }
+  return value;
+}
+
 export const canBindColor = field => field.type === "color" && field.variable !== false;
 export function canBindChoice(field) {
   return field.variable === true && (field.type === "select" || field.type === "font");
 }
 const hexColor = value => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
-const bindable = f => f.variable !== false && (f.type === "checkbox" ||
+const bindable = f => f.variable !== false && (f.type === "checkbox" || f.bindValue ||
   (f.type === "input-field" && f.format === "number") || canBindColor(f));
 export function bindingAllowed(f, value) {
   if (f.variable === false) return false;
@@ -133,6 +167,13 @@ export function decode(fields, params) {
     if (!bindable(f)) continue;
     const token = params.get("bind." + f.id);
     if (!token || token.length > 720) continue;
+    if (f.bindValue) {
+      const binding = decodeTextBinding(token);
+      if (binding) {
+        bindings[f.id] = binding;
+      }
+      continue;
+    }
     if (f.type === "checkbox" && token.startsWith("[")) {
       const rule = decodeCondition(token);
       if (rule) {
@@ -156,7 +197,8 @@ export function encode(fields, state, base) {
     if (value !== f.default) url.searchParams.set(f.id, String(value));
     const b = state.bindings[f.id];
     if (b && bindable(f)) {
-      const token = b.op ? encodeCondition(b) : "{" + b.key + "}" + (typeof b.equals === "boolean" ? "=" + b.equals : "");
+      const token = f.bindValue ? encodeTextBinding(b) :
+        b.op ? encodeCondition(b) : "{" + b.key + "}" + (typeof b.equals === "boolean" ? "=" + b.equals : "");
       url.searchParams.set("bind." + f.id, token);
     }
   }
@@ -189,11 +231,18 @@ export function resolve(fields, schema, state, packet) {
         result[f.id] = value;
       }
     } else if (f.type === "input-field" && f.format === "text" && f.variable !== false && !f.bindValue) {
-      result[f.id] = value.replace(/\{([A-Za-z0-9_.-]+)\}/g, (token, key) => {
-        const received = getVariable(schema, packet, key);
-        return scalar(received) ? String(received).slice(0, 160) : token;
+      result[f.id] = value.replace(textTokens, (token, payload) => {
+        const binding = decodeTextBinding(payload);
+        if (!binding) {
+          return token;
+        }
+        const received = getVariable(schema, packet, binding.key);
+        return scalar(received) ? displayText(String(received), binding).slice(0, 160) : token;
       }).slice(0, 500);
     } else result[f.id] = value;
+    if (f.bindValue && b && (b.dateFormat || f.defaultDateFormat)) {
+      result[f.id] = displayText(result[f.id], b, f.defaultDateFormat);
+    }
   }
   return result;
 }

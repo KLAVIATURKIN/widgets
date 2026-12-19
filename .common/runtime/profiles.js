@@ -1,4 +1,7 @@
-import { canBindChoice, canBindColor, decodeCondition, encodeCondition, flatten, literal, resolve, validKey } from "./config.js";
+import {
+  canBindChoice, canBindColor, decodeCondition, decodeTextBinding, encodeCondition, encodeTextBinding,
+  flatten, literal, resolve, validKey
+} from "./config.js";
 import { createEventProtocol, isObject, MAX_NAME, validName } from "./streamer-bot.js";
 
 const PARAM = "eventProfiles";
@@ -34,6 +37,7 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
   // An alias creates a second control, never a second URL value or binding.
   const valueFields = flatten([{ fields }]).filter(field => !field.sharedField);
   const bindingKeys = new Set(valueFields.filter(supportsBinding).map(field => field.id));
+  const textFields = new Set(valueFields.filter(field => field.bindValue).map(field => field.id));
   const conditions = new Set(valueFields.filter(field =>
     field.type === "checkbox" && supportsBinding(field)
   ).map(field => field.id));
@@ -45,7 +49,7 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
   }
 
   function initialBindings(spec) {
-    return spec?.bindings ?? schema.eventProfiles.bindings ?? {};
+    return { ...schema.eventProfiles.bindings, ...spec?.bindings };
   }
 
   function nameAvailable(name, profiles, except) {
@@ -67,12 +71,6 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
         raw[field.id] = value;
       }
     }
-    migrate?.(raw, params, prefix, saved);
-    const values = initialValues(spec);
-    for (const field of valueFields) {
-      values[field.id] = literal({ ...field, default: values[field.id] }, raw[field.id]);
-    }
-
     const enabled = params.get(prefix + "enabled");
     const bindings = Object.create(null);
     const fallback = initialBindings(spec);
@@ -84,10 +82,21 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
         if (condition) {
           bindings[field] = condition;
         }
+      } else if (textFields.has(field)) {
+        const binding = decodeTextBinding(key);
+        if (binding) {
+          bindings[field] = binding;
+        }
       } else if (validKey(key)) {
         bindings[field] = { key };
       }
     }
+    migrate?.(raw, params, prefix, saved, bindings);
+    const values = initialValues(spec);
+    for (const field of valueFields) {
+      values[field.id] = literal({ ...field, default: values[field.id] }, raw[field.id]);
+    }
+
     return {
       id,
       name: spec?.label ?? params.get(prefix + "name") ?? saved?.name,
@@ -166,8 +175,10 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
       const fallback = initialBindings(spec);
       for (const field of bindingKeys) {
         const binding = profile.bindings[field];
-        const key = binding?.op ? encodeCondition(binding) : binding?.key;
-        if (key !== fallback[field]) {
+        const key = binding?.op ? encodeCondition(binding) : binding && encodeTextBinding(binding);
+        // Preserve the difference between a typed fallback and an older fixed label.
+        const hasFallback = textFields.has(field) && binding && profile.values[field] !== baseline[field];
+        if (key !== fallback[field] || hasFallback) {
           // Explicitly clearing a default binding must survive copying the URL.
           params.set("bind." + prefix + field, key ?? "");
         }
@@ -225,6 +236,11 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
       const rule = decodeCondition(encodeCondition(binding));
       if (rule) {
         profile.bindings[field] = rule;
+      }
+    } else if (textFields.has(field) && binding) {
+      const text = decodeTextBinding(encodeTextBinding(binding));
+      if (text && text.key === binding.key) {
+        profile.bindings[field] = text;
       }
     } else if (validKey(binding?.key)) {
       profile.bindings[field] = { key: binding.key };

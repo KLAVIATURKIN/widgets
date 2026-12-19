@@ -1,8 +1,12 @@
 import { iconButton } from "../../ui/button/button.js";
 import { createPlacement } from "./placement.js";
-import { canBindChoice, canBindColor } from "../../../../runtime/config.js";
+import {
+  canBindChoice, canBindColor, decodeTextBinding, encodeTextBinding, getVariable, textTokens
+} from "../../../../runtime/config.js";
+import { isDateValue } from "../../../../runtime/date.js";
 import { el, fromMarkup } from "../../ui/dom.js";
 import { createConditionComposer } from "./condition-composer.js";
+import { createDateComposer } from "./date-composer.js";
 import { createEventTree } from "./event-tree.js";
 
 const markup = `
@@ -18,10 +22,10 @@ function bindingHint(field) {
     return "This control uses a fixed value. The event data is shown for reference.";
   }
   if (field.bindValue) {
-    return "Select text, a number or a boolean. The typed value is used if the field is missing.";
+    return "Select a value or choose a green date to set its format. Missing fields use the typed fallback.";
   }
   if (field.format === "text") {
-    return "Select a field to insert its variable at the cursor.";
+    return "Insert a variable at the cursor. Select a green date to choose its format.";
   }
   if (field.type === "checkbox") {
     return "Select a field and a condition. Empty includes missing, null and blank text. Zero and false count as values.";
@@ -38,6 +42,22 @@ function bindingHint(field) {
   return "This control uses a fixed value. The event data is shown for reference.";
 }
 
+// A caret inside a date token edits that occurrence, even if the same key appears twice.
+function dateAtCursor(choice, lookup) {
+  for (const match of choice.input.value.matchAll(textTokens)) {
+    const end = match.index + match[0].length;
+    if (choice.start < match.index || choice.end > end || choice.start === end || choice.end === match.index) {
+      continue;
+    }
+    const binding = decodeTextBinding(match[1]);
+    if (binding && (binding.dateFormat !== undefined || isDateValue(lookup(binding.key)))) {
+      choice.start = match.index;
+      choice.end = end;
+      return binding;
+    }
+  }
+}
+
 // Bind values, compose conditions or insert a token at the saved text selection.
 export function createEventView({ schema, inspector, getPacket, getBinding, onBinding, tell }) {
   const picker = fromMarkup(markup);
@@ -51,8 +71,17 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     },
     onResize: () => positionPicker()
   });
+  const dates = createDateComposer({
+    onBinding(binding) {
+      if (activePick) {
+        applyText(activePick, binding);
+      }
+    },
+    onResize: () => positionPicker()
+  });
+  const lookup = key => getVariable(schema, getPacket(), key);
   const json = createEventTree();
-  picker.append(composer.element, json.head, json.tree);
+  picker.append(composer.element, dates.element, json.head, json.tree);
 
   const pickerShade = el("div", { className: "picker-shade", hidden: true });
   pickerShade.setAttribute("aria-hidden", "true");
@@ -111,7 +140,6 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
 
   function openPicker(field, input, card) {
     const condition = field.type === "checkbox";
-    const saved = condition ? getBinding(field) : undefined;
     activePick = {
       field,
       input,
@@ -121,7 +149,17 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     };
     $("pickTitle").textContent = field.label + " · Event data";
     $("pickHint").textContent = bindingHint(field);
-    composer.reset(condition, saved, field.defaultCondition);
+    const inline = field.format === "text" && field.variable !== false && !field.bindValue;
+    const saved = inline ? dateAtCursor(activePick, lookup) : getBinding(field);
+    activePick.saved = saved;
+    composer.reset(condition, condition ? saved : undefined, field.defaultCondition);
+    dates.reset();
+    if (saved && field.format === "text") {
+      const current = lookup(saved.key);
+      if (saved.dateFormat !== undefined || isDateValue(current) || (current == null && field.defaultDateFormat)) {
+        dates.choose(saved.key, current, saved, field.defaultDateFormat);
+      }
+    }
     fillTree(activePick);
     if (!picker.open) {
       picker.show();
@@ -150,10 +188,10 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     tell("Applied {" + binding.key + "}");
   }
 
-  function applyParameter(choice, key, observed) {
+  function applyText(choice, binding) {
     const { field, input, start, end } = choice;
-    if (field.format === "text" && !field.bindValue) {
-      const token = "{" + key + "}";
+    if (!field.bindValue) {
+      const token = "{" + encodeTextBinding(binding) + "}";
       const value = input.value;
       const pos = start ?? value.length;
       const next = value.slice(0, pos) + token + value.slice(end ?? pos);
@@ -166,7 +204,20 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
       closePicker();
       input.focus();
       input.setSelectionRange(pos + token.length, pos + token.length);
-      tell("Applied {" + key + "}");
+      tell("Applied {" + binding.key + "}");
+    } else {
+      saveBinding(choice, binding);
+    }
+  }
+
+  function applyParameter(choice, key, observed) {
+    const { field } = choice;
+    if (field.format === "text" && isDateValue(observed)) {
+      dates.choose(key, observed, choice.saved, field.defaultDateFormat);
+      picker.scrollTop = 0;
+      dates.focus();
+    } else if (field.format === "text") {
+      applyText(choice, { key });
     } else if (field.type === "checkbox") {
       composer.choose(key, observed);
     } else {
@@ -183,6 +234,7 @@ export function createEventView({ schema, inspector, getPacket, getBinding, onBi
     close: closePicker,
     refresh() {
       if (picker.open && activePick) {
+        dates.refresh(lookup);
         fillTree(activePick);
         positionPicker();
       }

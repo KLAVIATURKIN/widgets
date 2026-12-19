@@ -1,4 +1,4 @@
-import { formatProfileDate } from "./profile-date.js";
+import { formatDate } from "../runtime.js";
 
 const icons = {
   raid: "M2 9L12 2l10 7v11h-7v-7H9v7H2z",
@@ -42,9 +42,10 @@ export function identity(profile, packet, style = profile.values ?? {}) {
   const channel = firstText(person.login, data.login, data.userLogin, data.userName);
   const login = !anonymous && /^[a-z0-9_]{1,25}$/i.test(channel) ? channel.toLowerCase() : "";
   const id = firstText(style["profile-id"], person.id, data.userId);
-  const customDate = firstText(style["profile-date"]);
-  const sourceDate = customDate || person.createdAt || data.accountCreatedAt || data.userCreatedAt;
-  const date = formatProfileDate(sourceDate, style["profile-date-format"], style["profile-time-zone"]) || customDate;
+  // Text bindings are already formatted. Only the automatic native fallback needs formatting here.
+  const binding = profile.bindings?.["profile-date"];
+  const created = person.createdAt || data.accountCreatedAt || data.userCreatedAt;
+  const date = firstText(style["profile-date"]) || formatDate(created, binding?.dateFormat, binding?.timeZone);
   const image = webURL(style["avatar-url"], true) ||
     webURL(person.profileImageUrl ?? data.profileImageUrl ?? data.avatarUrl, true);
   const link = style["profile-url"]?.trim();

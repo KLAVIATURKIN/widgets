@@ -7,7 +7,7 @@ const badge = document.querySelector(".signal-badge");
 const fonts = { system: "system-ui, sans-serif", serif: "Georgia, serif", mono: "ui-monospace, Consolas, monospace" };
 
 try {
-  const { widgetFields, decode, resolve, connect } =
+  const { widgetFields, decode, resolve, connect, textTokens } =
     await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
   const response = await fetch("./settings/settings.json");
   if (!response.ok) throw new Error("Missing settings");
@@ -18,7 +18,7 @@ try {
 
   function render() {
     const v = resolve(fields, schema, state, packet);
-    card.hidden = !preview && !packet && /\{[A-Za-z0-9_.-]+\}/.test(state.values.message);
+    card.hidden = !preview && !packet && Boolean(state.values.message.match(textTokens));
     message.textContent = v.message;
     badge.hidden = !v.showBadge;
     card.dataset.layout = v.layout;

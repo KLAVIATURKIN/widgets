@@ -7,6 +7,9 @@ function bindingText(binding) {
     return "";
   }
   const key = "{" + binding.key + "}";
+  if (binding.dateFormat !== undefined) {
+    return [key, binding.dateFormat || "Original", binding.timeZone].filter(Boolean).join(" · ");
+  }
   if (binding.op) {
     return (
       key + " " + binding.op + (binding.value === undefined ? "" : " " + JSON.stringify(binding.value))
