@@ -34,14 +34,14 @@ Switching back to two cells preserves the second row's settings. When the count 
 
 ## Format dates in text bindings
 
-The event inspector and the binding picker highlight ISO dates in green. Each text setting can use a different format for the same timestamp. For example, show the full date in **Details → Detail cells → Value** and just the month and year in **QR profile → Date**.
+The event inspector and the binding picker use the same colors. ISO dates are mint green, other strings blue, numbers peach, booleans purple and `null` gray. Hover over a value in the inspector to see its type. The inspector keeps the full JSON available for copying. Each text setting can use a different format for the same timestamp. For example, show the full date in **Details → Detail cells → Value** and just the month and year in **QR profile → Date**.
 
 1. Right-click a text setting or click **{}**. Select a green date in the JSON. The sample includes `args.createdAt` and `args.targetPreviousActive`.
 2. Choose or type a **Date format**, such as `YYYY-MM-DD HH:mm:ss` or `DD.MM.YYYY`. The preview uses the selected event value.
 3. Leave **Time zone** empty to keep the source time. Enter `UTC`, a fixed offset such as `+05:30`, or a region such as `Europe/Warsaw` to follow its daylight saving rules. Only timestamps with `Z` or an explicit offset change zones.
 4. Click **Apply** to save the formatted binding or **Use original** to display the original string. Reopen the picker to edit the binding.
 
-**QR profile → Date** defaults to `{event.args.createdAt}` with the format `MM.YYYY`. If that field is missing, Alerts uses your typed fallback or the account creation date when available. Existing links with separate QR date options are imported automatically.
+**QR profile → Date** defaults to `{event.args.createdAt}` with the format `MM.YYYY`. If that field is missing, Alerts uses your typed fallback or the account creation date when available.
 
 Use `YYYY` or `YY` for the year, `MM` for the month, `DD` for the day, `HH` for the 24-hour clock, `mm` for minutes, `ss` for seconds and `SSS` for milliseconds. The date portion also accepts `YYYY-mm-DD`. Plain text labels stay as entered.
 

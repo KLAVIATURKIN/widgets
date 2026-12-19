@@ -4,7 +4,7 @@ A static OBS overlay and reusable settings editor. No build step, CDN, or databa
 
 ## Start locally
 
-1. In Streamer.bot, open **Servers/Clients → HTTP Server**. Replace the old `widgets` mapping to `public` with these mappings, pointing to folders in the checkout:
+1. In Streamer.bot, open **Servers/Clients → HTTP Server**. Add these mappings to the folders in your checkout.
 
    | Path | Folder |
    | --- | --- |
@@ -21,7 +21,7 @@ The common editor shows the same checkerboard, play/pause, replay, seek and half
 
 To preview without Streamer.bot, from the repository root, run `python -m http.server 7474 --bind 127.0.0.1` and open `http://127.0.0.1:7474/demo/settings/index.html`.
 
-If you tested an earlier revision, update the checked-out branch and hard-refresh the settings page. The editor now loads standard `.js` modules; it does not depend on `.mjs` MIME handling. The event inspector and sample buttons are inside the collapsible **Streamer.bot** section.
+Open **Streamer.bot** to access the event inspector and sample buttons. The inspector and the binding picker use the same colors for ISO dates, other strings, numbers, booleans and `null`. Hover over a value in the inspector to check its type.
 
 ## Try both event paths
 

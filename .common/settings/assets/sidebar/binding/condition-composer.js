@@ -88,7 +88,7 @@ export function createConditionComposer({ onBinding, onResize }) {
   function reset(visible, saved, defaultOp = "isTrue") {
     element.hidden = !visible;
     selected = saved ? { key: saved.key, observed: saved.value ?? true } : undefined;
-    $("bindingRule").value = saved?.op ?? (saved?.equals === false ? "isFalse" : defaultOp);
+    $("bindingRule").value = saved?.op ?? defaultOp;
     $("bindingValue").value = saved?.value ?? "";
     $("bindingError").textContent = "";
     syncComposer();

@@ -444,33 +444,26 @@ test("date bindings format each text destination independently and preserve raw 
   assert.equal(model.getBinding(restored, "value-1").dateFormat, undefined);
 });
 
-test("old QR date URLs migrate to one editable binding and keep the same output", () => {
+test("only the current binding supplies a QR date format and time zone", () => {
   const state = editor(new URLSearchParams({
     "bind.follow.profile-date": "event.args.targetPreviousActive",
     "follow.profile-date-format": "YYYY-MM-DD HH:mm:ss", "follow.profile-time-zone": "UTC"
   }));
   const url = state.toURL();
-  assert.equal(url.searchParams.get("bind.follow.profile-date"), "event.args.targetPreviousActive|YYYY-MM-DD HH:mm:ss|UTC");
-  assert.equal(url.searchParams.has("follow.profile-date-format"), false);
-  assert.equal(url.searchParams.has("follow.profile-time-zone"), false);
-  state.replace(url.searchParams);
+  assert.equal(url.searchParams.get("bind.follow.profile-date"), "event.args.targetPreviousActive");
+  assert.equal(url.searchParams.size, 1);
   const profile = state.profileFor("follow");
-  assert.equal(model.resolveAlert(profile, model.sample(profile)).user.meta, "2026-12-16 21:17:15  ·  ID 12874632");
-  assert.equal(state.toURL().href, url.href);
+  assert.equal(model.resolveAlert(profile, model.sample(profile)).user.meta, "12.2026  ·  ID 12874632");
 });
 
-test("typed QR labels in existing links stay fixed while new fallbacks retain createdAt", () => {
-  const state = editor(new URLSearchParams({
-    "follow.profile-date": "Today",
-    "sub.profile-date": "2023-02-04T18:33:04Z",
-    "sub.profile-date-format": "YYYY-MM-DD"
-  }));
+test("a typed fallback keeps the default createdAt binding without duplicating it in the URL", () => {
+  const state = editor();
   state.profileFor("raid").values["profile-date"] = "Unknown";
-  state.replace(state.toURL().searchParams);
-  const render = (id, args) => model.resolve(state.profileFor(id), action(id, args))["profile-date"];
-  const args = { createdAt: "2020-03-05T05:23:02Z" };
-  assert.equal(render("follow", args), "Today");
-  assert.equal(render("sub", args), "2023-02-04");
-  assert.equal(render("raid", args), "03.2020");
-  assert.equal(render("raid", {}), "Unknown");
+  const url = state.toURL();
+  assert.equal(url.search, "?raid.profile-date=Unknown");
+  state.replace(url.searchParams);
+  const profile = state.profileFor("raid");
+  const render = args => model.resolve(profile, action("Raid", args))["profile-date"];
+  assert.equal(render({ createdAt: "2020-03-05T05:23:02Z" }), "03.2020");
+  assert.equal(render({}), "Unknown");
 });

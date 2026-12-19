@@ -2,9 +2,8 @@ import {
   canBindChoice, canBindColor, decodeCondition, decodeTextBinding, encodeCondition, encodeTextBinding,
   flatten, literal, resolve, validKey
 } from "./config.js";
-import { createEventProtocol, isObject, MAX_NAME, validName } from "./streamer-bot.js";
+import { createEventProtocol, MAX_NAME, validName } from "./streamer-bot.js";
 
-const PARAM = "eventProfiles";
 const MAX_CUSTOM = 16;
 const CUSTOM_ID = /^custom-[1-9]\d{0,3}$/;
 const normalized = name => name.trim().toLowerCase();
@@ -15,22 +14,8 @@ function supportsBinding(field) {
     (field.type === "input-field" && field.format === "number" && field.variable === true);
 }
 
-function legacyEntries(params) {
-  const raw = params.get(PARAM);
-  if (!raw || raw.length > 16000) {
-    return [];
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isObject) : [];
-  } catch {
-    return [];
-  }
-}
-
 // Both the editor and the overlay read the same event defaults, bindings and URL.
-// Widget-specific effects and migrations are supplied by the widget adapter.
-export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } = {}) {
+export function createProfiles(schema, { effectList } = {}) {
   const { builtIn, fields, previewTarget } = schema.eventProfiles;
   const { protocol, sample } = createEventProtocol(schema.eventProfiles);
   const byId = new Map(builtIn.map(profile => [profile.id, profile]));
@@ -41,7 +26,7 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
   const conditions = new Set(valueFields.filter(field =>
     field.type === "checkbox" && supportsBinding(field)
   ).map(field => field.id));
-  const ownedKeys = new Set(["name", "enabled", ...legacyKeys, ...valueFields.map(field => field.id)]);
+  const ownedKeys = new Set(["name", "enabled", ...valueFields.map(field => field.id)]);
   const defaults = Object.fromEntries(valueFields.map(field => [field.id, field.default]));
 
   function initialValues(spec) {
@@ -61,22 +46,21 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
       (normalized(profile.name) === key || (profile.builtIn && normalized(profile.id) === key)));
   }
 
-  function readProfile(id, params, saved) {
+  function readProfile(id, params) {
     const spec = byId.get(id);
     const prefix = id + ".";
-    const raw = { ...saved?.values };
+    const values = initialValues(spec);
     for (const field of valueFields) {
-      const value = params.get(prefix + field.id);
-      if (value !== null) {
-        raw[field.id] = value;
+      const raw = params.get(prefix + field.id);
+      if (raw !== null) {
+        values[field.id] = literal({ ...field, default: values[field.id] }, raw);
       }
     }
-    const enabled = params.get(prefix + "enabled");
+
     const bindings = Object.create(null);
     const fallback = initialBindings(spec);
     for (const field of bindingKeys) {
-      const legacy = field === "color" ? saved?.bindColor : undefined;
-      const key = params.get("bind." + prefix + field) ?? legacy ?? fallback[field];
+      const key = params.get("bind." + prefix + field) ?? fallback[field];
       if (conditions.has(field)) {
         const condition = decodeCondition(key);
         if (condition) {
@@ -91,17 +75,12 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
         bindings[field] = { key };
       }
     }
-    migrate?.(raw, params, prefix, saved, bindings);
-    const values = initialValues(spec);
-    for (const field of valueFields) {
-      values[field.id] = literal({ ...field, default: values[field.id] }, raw[field.id]);
-    }
 
     return {
       id,
-      name: spec?.label ?? params.get(prefix + "name") ?? saved?.name,
+      name: spec?.label ?? params.get(prefix + "name"),
       builtIn: Boolean(spec),
-      enabled: enabled === "true" || (enabled !== "false" && saved?.enabled !== false),
+      enabled: params.get(prefix + "enabled") !== "false",
       values,
       bindings,
       effects: effectList?.read(params, prefix) ?? []
@@ -109,15 +88,8 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
   }
 
   function read(params) {
-    const legacy = legacyEntries(params);
-    const saved = id => legacy.find(entry => entry.id === id);
-    const profiles = builtIn.map(({ id }) => readProfile(id, params, saved(id)));
+    const profiles = builtIn.map(({ id }) => readProfile(id, params));
     const customIds = new Set();
-    for (const { id } of legacy) {
-      if (typeof id === "string" && CUSTOM_ID.test(id)) {
-        customIds.add(id);
-      }
-    }
     for (const key of params.keys()) {
       if (key.endsWith(".name") && CUSTOM_ID.test(key.slice(0, -5))) {
         customIds.add(key.slice(0, -5));
@@ -127,7 +99,7 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
       if (profiles.length >= builtIn.length + MAX_CUSTOM) {
         break;
       }
-      const entry = readProfile(id, params, saved(id));
+      const entry = readProfile(id, params);
       if (nameAvailable(entry.name, profiles)) {
         entry.name = entry.name.trim();
         profiles.push(entry);
@@ -151,7 +123,7 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
 
   function write(params, profiles) {
     for (const key of new Set(params.keys())) {
-      if (key === PARAM || owned(key)) {
+      if (owned(key)) {
         params.delete(key);
       }
     }
@@ -176,9 +148,7 @@ export function createProfiles(schema, { effectList, migrate, legacyKeys = [] } 
       for (const field of bindingKeys) {
         const binding = profile.bindings[field];
         const key = binding?.op ? encodeCondition(binding) : binding && encodeTextBinding(binding);
-        // Preserve the difference between a typed fallback and an older fixed label.
-        const hasFallback = textFields.has(field) && binding && profile.values[field] !== baseline[field];
-        if (key !== fallback[field] || hasFallback) {
+        if (key !== fallback[field]) {
           // Explicitly clearing a default binding must survive copying the URL.
           params.set("bind." + prefix + field, key ?? "");
         }

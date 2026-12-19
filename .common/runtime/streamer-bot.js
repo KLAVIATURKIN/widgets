@@ -1,5 +1,5 @@
 export const MAX_NAME = 64;
-export const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 export const validName = name => typeof name === "string" && name.length <= MAX_NAME &&
   name.trim().length > 0 && !/[\u0000-\u001f\u007f]/.test(name);
 

@@ -11,6 +11,7 @@
 @import "./assets/ui/card/type/switch.css";
 @import "./assets/ui/card/type/color.css";
 @import "./assets/sidebar/sidebar.css";
+@import "./assets/sidebar/event-json.css";
 @import "./assets/sidebar/connection/inspector.css";
 @import "./assets/sidebar/binding/picker.css";
 @import "./assets/sidebar/events/profiles.css";

@@ -174,16 +174,17 @@ export function decode(fields, params) {
       }
       continue;
     }
-    if (f.type === "checkbox" && token.startsWith("[")) {
+    if (f.type === "checkbox") {
       const rule = decodeCondition(token);
       if (rule) {
         bindings[f.id] = rule;
       }
       continue;
     }
-    const match = /^\{([A-Za-z0-9_.-]+)\}(?:=(true|false))?$/.exec(token);
-    if (!match || !validKey(match[1]) || (match[2] && f.type !== "checkbox")) continue;
-    bindings[f.id] = { key: match[1], ...(match[2] ? { equals: match[2] === "true" } : {}) };
+    const match = /^\{([A-Za-z0-9_.-]+)\}$/.exec(token);
+    if (match && validKey(match[1])) {
+      bindings[f.id] = { key: match[1] };
+    }
   }
   return { values, bindings };
 }
@@ -198,7 +199,7 @@ export function encode(fields, state, base) {
     const b = state.bindings[f.id];
     if (b && bindable(f)) {
       const token = f.bindValue ? encodeTextBinding(b) :
-        b.op ? encodeCondition(b) : "{" + b.key + "}" + (typeof b.equals === "boolean" ? "=" + b.equals : "");
+        f.type === "checkbox" ? encodeCondition(b) : "{" + b.key + "}";
       url.searchParams.set("bind." + f.id, token);
     }
   }
@@ -226,7 +227,7 @@ export function resolve(fields, schema, state, packet) {
         result[f.id] = f.conditionGate ? value && canCheck && matches : matches;
       } else if (received != null && bindingAllowed(f, received) && !(f.fallbackOnEmpty && isEmpty(received))) {
         const bound = f.bindValue || canBindChoice(f) ? String(received) : received;
-        result[f.id] = literal(f, typeof b.equals === "boolean" ? bound === b.equals : bound);
+        result[f.id] = literal(f, bound);
       } else {
         result[f.id] = value;
       }

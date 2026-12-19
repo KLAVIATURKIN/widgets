@@ -15,7 +15,7 @@ function bindingText(binding) {
       key + " " + binding.op + (binding.value === undefined ? "" : " " + JSON.stringify(binding.value))
     );
   }
-  return key + (typeof binding.equals === "boolean" ? " = " + binding.equals : "");
+  return key;
 }
 
 // Right-click remains available for read-only inspection, even on fixed controls.

@@ -93,15 +93,13 @@ test("profile names, active switches, values and bindings survive URL round trip
   assert.equal(model.match(profiles, { eventName:" golden reward " }), custom);
 });
 
-test("flat URLs show each changed setting; legacy links migrate without data loss", () => {
-  const params = new URLSearchParams("host=127.0.0.2");
-  params.set("eventProfiles", JSON.stringify([
-    { id:"raid", enabled:false, values:{ color:"#ffd28c", depth:18 }, bindColor:"event.args.color" },
-    { id:"custom-4", name:"A+B #4 & guests", values:{ duration:1.2 } }
-  ]));
+test("flat URLs show only changed settings and clear removed profiles", () => {
+  const params = new URLSearchParams({
+    host: "127.0.0.2", "raid.enabled": "false", "raid.color": "#ffd28c", "raid.depth": "18",
+    "bind.raid.color": "event.args.color", "custom-4.name": "A+B #4 & guests", "custom-4.duration": "1.2"
+  });
   const profiles = model.read(params);
   model.write(params, profiles);
-  assert.equal(params.has("eventProfiles"), false);
   assert.equal(params.get("raid.enabled"), "false");
   assert.equal(params.get("raid.color"), "#ffd28c");
   assert.equal(params.get("raid.depth"), "18");
@@ -118,9 +116,8 @@ test("flat URLs show each changed setting; legacy links migrate without data los
   assert.equal(params.has("custom-4.duration"), false);
 });
 
-test("flat imports respect explicit precedence, limits, and safe paths", () => {
+test("flat imports respect limits and safe paths", () => {
   const params = new URLSearchParams({
-    eventProfiles:JSON.stringify([{ id:"raid", values:{ depth:18 }, enabled:false }]),
     "raid.depth":"1000", "raid.enabled":"true", "raid.color":"red", "bind.raid.color":"event.constructor",
     "custom-1.name":"Raid", "custom-2.name":"Golden Reward", "custom-3.name":"golden reward",
     "custom-2.duration":"-2", "custom-4.brightness":"12"
@@ -136,14 +133,11 @@ test("flat imports respect explicit precedence, limits, and safe paths", () => {
 });
 
 test("invalid imported profiles are skipped and unsafe bindings and settings fall back", () => {
-  const params = new URLSearchParams();
-  params.set("eventProfiles", JSON.stringify([
-    { id:"follow", values:{ brightness:100000, duration:"infinite", color:"red" }, bindColor:"event.args.constructor" },
-    { id:"custom-1", name:"Raid" },
-    { id:"custom-2", name:"My Event", enabled:false },
-    { id:"custom-3", name:"my event" },
-    { id:"invalid", name:"Another" }
-  ]));
+  const params = new URLSearchParams({
+    "follow.brightness": "100000", "follow.duration": "infinite", "follow.color": "red",
+    "bind.follow.color": "event.args.constructor", "custom-1.name": "Raid", "custom-2.name": "My Event",
+    "custom-2.enabled": "false", "custom-3.name": "my event", "invalid.name": "Another"
+  });
   const profiles = model.read(params);
   assert.equal(profiles.length, 5);
   assert.equal(profiles[0].values.brightness, 100);
@@ -152,7 +146,6 @@ test("invalid imported profiles are skipped and unsafe bindings and settings fal
   assert.equal(model.getBinding(profiles[0], "color"), undefined);
   assert.equal(profiles.at(-1).name, "My Event");
   assert.equal(profiles.at(-1).enabled, false);
-  assert.equal(model.read(new URLSearchParams("eventProfiles=bad")).length, 4);
   while (model.add(profiles)) {}
   assert.equal(profiles.length, 4 + model.maxCustom);
 });
@@ -333,30 +326,20 @@ test("effect imports clamp numbers, ignore inapplicable settings, and default to
   assert.equal(follow.effects.length, model.effectList.maxItems);
 });
 
-test("old effect URLs migrate and only active legacy custom colors are imported", () => {
+test("only schema-defined profiles, entrance speeds and effect controls are read", () => {
   const params = new URLSearchParams({
-    "follow.glow-type":"soft-glow", "follow.effect.1.type":"ripple", "follow.effect.1.speed":"0.02",
-    "follow.effect.2.type":"drift", "follow.effect.2.custom-color":"true",
-    "bind.follow.effect.2.color":"event.args.color",
-    "follow.effect.3.type":"drift", "follow.effect.3.color":"#118844", "follow.effect.3.speed":"0",
-    "bind.follow.effect.3.color":"event.args.color"
+    eventProfiles: JSON.stringify([{ id: "follow", enabled: false }, { id: "custom-1", name: "Other" }]),
+    "follow.entrance-speed": "0.5", "follow.effect.1.type": "ripple",
+    "follow.effect.2.type": "drift", "follow.effect.2.custom-color": "true",
+    "bind.follow.effect.2.color": "event.args.color"
   });
-  const profiles = model.read(params), follow = profiles[0];
-  assert.equal(follow.values["glow-type"], "soft");
-  assert.equal(follow.effects[0].type, "wave");
-  assert.equal(follow.effects[0].values.speed, 0.02);
-  assert.equal(follow.effects[1].values["highlight-color"], "#ffffff");
-  assert.equal(follow.effects[2].values["highlight-color"], null);
-  assert.equal(follow.effects[2].values.speed, 0.01);
-  assert.equal(model.resolve(follow, model.sample(follow)).effects[1]["highlight-color"], "#7fc8ff");
-  assert.equal(model.resolve(follow, model.sample(follow)).effects[2]["highlight-color"], null);
-  model.write(params, profiles);
-  assert.equal(params.get("follow.effect.1.type"), "wave");
-  assert.equal(params.get("follow.effect.2.highlight-color"), "#ffffff");
-  assert.equal(params.get("bind.follow.effect.2.highlight-color"), "event.args.color");
-  assert.equal(params.has("follow.effect.2.custom-color"), false);
-  assert.equal(params.has("follow.effect.3.highlight-color"), false);
-  assert.equal(params.has("bind.follow.effect.3.color"), false);
+  const profiles = model.read(params);
+  assert.equal(profiles.length, schema.eventProfiles.builtIn.length);
+  const [follow] = profiles;
+  assert.equal(follow.enabled, true);
+  assert.equal(follow.values["entrance-fade-speed"], 1);
+  assert.deepEqual(follow.effects.map(item => item.type), ["drift"]);
+  assert.equal(model.resolve(follow, model.sample(follow)).effects[0]["highlight-color"], null);
 });
 
 test("every motion layer can inherit, override, or bind its highlight color", () => {
@@ -378,9 +361,9 @@ test("every motion layer can inherit, override, or bind its highlight color", ()
   assert.deepEqual(colors(model.sample(follow)), ["#7fc8ff", "#00ff44", "#ff6633"]);
 });
 
-test("entrance choices round-trip per event and old motion starts are dropped", () => {
+test("entrance choices round-trip per event and unknown layer controls are dropped", () => {
   const params = new URLSearchParams({
-    "follow.entrance":"wave", "follow.entrance-speed":"0.5", "follow.entrance-origin":"bottom-right",
+    "follow.entrance":"wave", "follow.entrance-wave-speed":"0.5", "follow.entrance-origin":"bottom-right",
     "follow.effect.1.type":"wave", "follow.effect.1.start":"90", "follow.effect.2.type":"sweep",
     "follow.effect.2.start":"180", "raid.entrance-origin":"unknown"
   });
@@ -401,15 +384,14 @@ test("entrance choices round-trip per event and old motion starts are dropped", 
   assert.equal(params.get("follow.entrance-origin"), "bottom-right");
   assert.equal(params.get("follow.entrance-wave-speed"), "0.5");
   assert.equal(params.has("raid.entrance-origin"), false);
-  assert.equal(params.has("follow.entrance-speed"), false);
   assert.equal([...params.keys()].some(key => key.endsWith(".start")), false);
 });
 
-test("entrance controls round-trip independently and legacy Fade speed migrates", () => {
+test("Wave and Fade controls round-trip independently", () => {
   const params = new URLSearchParams({
-    "follow.entrance":"wave", "follow.entrance-speed":"0.4", "follow.entrance-wave-speed":"0.0001",
+    "follow.entrance":"wave", "follow.entrance-wave-speed":"0.0001",
     "follow.entrance-fade-speed":"1.33", "follow.entrance-wave-width":"31", "follow.entrance-wave-brightness":"0",
-    "raid.entrance-speed":"1.5"
+    "raid.entrance-fade-speed":"1.5"
   });
   const profiles = model.read(params), follow = model.resolve(profiles[0]);
   assert.equal(follow["entrance-wave-speed"], 0.01);
@@ -418,7 +400,6 @@ test("entrance controls round-trip independently and legacy Fade speed migrates"
   assert.equal(follow["entrance-wave-brightness"], 0);
   assert.equal(model.resolve(profiles.find(profile => profile.id === "raid"))["entrance-fade-speed"], 1.5);
   model.write(params, profiles);
-  assert.equal(params.has("raid.entrance-speed"), false);
   assert.equal(params.get("raid.entrance-fade-speed"), "1.5");
   assert.deepEqual(model.resolve(model.read(params)[0]), follow);
 });
