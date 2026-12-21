@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alerts</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./assets/styles/widget.css">
+  <script type="module" src="./index.js"></script>
+</head>
+<body>
+  <main class="shell" hidden>
+    <div class="surface"></div>
+    <div class="outer">
+      <div class="info">
+        <div class="well"><span></span><b></b></div>
+        <div class="well"><span></span><b></b></div>
+        <div class="well"><span></span><b></b></div>
+        <div class="well"><span></span><b></b></div>
+        <div class="well message" hidden><b></b></div>
+      </div>
+      <div class="mark"><div></div><small></small></div>
+      <div class="inner">
+        <div class="surface"></div>
+        <div class="event">
+          <div class="event-icon" aria-hidden="true">
+            <canvas class="symbol" width="1" height="1"></canvas>
+            <img alt="" referrerpolicy="no-referrer">
+            <canvas class="cheer-frames" width="1" height="1"></canvas>
+          </div>
+          <span></span>
+        </div>
+        <canvas class="qr" width="1" height="1"></canvas>
+      </div>
+      <div class="face"><img src="./assets/styles/avatar.svg" alt="" referrerpolicy="no-referrer"></div>
+      <div class="id"><span></span></div>
+      <div class="rim" aria-hidden="true">
+        <canvas class="bend tl" width="1" height="1"></canvas>
+        <canvas class="bend tr" width="1" height="1"></canvas>
+        <canvas class="bend br" width="1" height="1"></canvas>
+        <canvas class="bend bl" width="1" height="1"></canvas>
+        <div class="north"><canvas class="strip" width="1" height="1"></canvas></div>
+        <div class="east"><canvas class="strip" width="1" height="1"></canvas></div>
+        <div class="south"><canvas class="strip" width="1" height="1"></canvas></div>
+        <div class="west"><canvas class="strip" width="1" height="1"></canvas></div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

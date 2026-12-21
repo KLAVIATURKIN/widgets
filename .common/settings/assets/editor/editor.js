@@ -1,3 +1,4 @@
+import { createTimeline } from "../preview/timeline.js";
 import { loadSettings } from "../model/schema.js";
 import { createSettingsState } from "../model/state.js";
 import { createLeftSide } from "../sidebar/sidebar.js";
@@ -7,7 +8,7 @@ import { createEventView } from "../sidebar/binding/picker.js";
 import { createEventProfilesView } from "../sidebar/events/profiles.js";
 import { createEventController } from "../sidebar/events/controller.js";
 import { createPreviewView } from "../preview/frame.js";
-import { createPreviewMode } from "../preview/mode.js";
+import { previewTiming } from "../preview/clock.js";
 import { createPreviewController } from "../preview/controller.js";
 import { createWebSocketEndpoint } from "../sidebar/connection/endpoint.js";
 import { createConnection } from "../sidebar/connection/streamer-bot.js";
@@ -22,7 +23,8 @@ export function createEditor() {
     async open(href) {
       const settings = await loadSettings(href);
       const state = createSettingsState(settings, new URL(href).searchParams);
-      mountEditor(settings, state, sidebar, createPreviewController(frame));
+      const timeline = createTimeline(frame, previewTiming(settings.schema));
+      mountEditor(settings, state, sidebar, createPreviewController(frame), timeline);
     },
     showError() {
       sidebar.showError();
@@ -32,7 +34,7 @@ export function createEditor() {
 }
 
 // Wire the inspector, form, URL and preview once. Rerenders replace only the field cards.
-function mountEditor(settings, state, sidebar, preview) {
+function mountEditor(settings, state, sidebar, preview, timeline) {
   const { widgetURL, schema, model, protocol, samples } = settings;
   const events = createEventController(settings, state, {
     inspect(packet) {
@@ -52,7 +54,10 @@ function mountEditor(settings, state, sidebar, preview) {
     schema,
     inspector: sidebar.element,
     getPacket: events.getPacket,
-    getBinding: state.getBinding,
+    getBinding(field) {
+      const profile = state.profileFor(field.profileId);
+      return profile ? model.getBinding(profile, field.valueKey) : state.getBinding(field.id);
+    },
     tell: sidebar.tell,
     onBinding(field, binding) {
       state.setBinding(field, binding);
@@ -79,33 +84,24 @@ function mountEditor(settings, state, sidebar, preview) {
   });
   document.body.prepend(links.element);
   document.body.append(links.importer);
-  sidebar.addPreviewMode(
-    createPreviewMode({
-      getValue: preview.getMode,
-      onChange(mode) {
-        if (preview.changeMode(mode)) {
-          sync();
-        }
-      }
-    })
-  );
-
   // Use one serialized URL for both OBS and the iframe. Only events trigger playback.
-  function sync(trigger = false) {
+  function sync(trigger = false, reset = false) {
     const url = state.toURL();
     if (model) {
       sidebar.events.setPreviewEvents(state.getProfiles(), events.selectedId(), events.play);
     }
     links.setURL(url);
     preview.configure(url.search, events.displayedPacket(), events.selectedId(), trigger);
+    const profile = state.profileFor(events.selectedId());
+    const timing = model?.previewTiming?.(profile, events.displayedPacket()) ?? previewTiming(schema, profile);
+    timeline.configure(timing, trigger, reset);
   }
 
-  // Import and reset share the same state replacement and socket reconciliation.
   function replace(params) {
     state.replace(params);
     events.reset();
     form.render();
-    sync();
+    sync(false, true);
     connection.sync();
   }
 
@@ -155,6 +151,7 @@ function createForm({ model, groups }, state, sidebar, { picker, events, sync, h
       getProfiles,
       onChange: sync,
       onRename: events.rename,
+      onExpand: events.focus,
       onRemove: events.remove,
       highlight,
       openPicker,

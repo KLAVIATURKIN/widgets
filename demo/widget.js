@@ -7,18 +7,18 @@ const badge = document.querySelector(".signal-badge");
 const fonts = { system: "system-ui, sans-serif", serif: "Georgia, serif", mono: "ui-monospace, Consolas, monospace" };
 
 try {
-  const { widgetFields, decode, resolve, connect } =
+  const { widgetFields, decode, resolve, connect, textTokens } =
     await import("../.common/runtime/config.js").catch(() => import("../common/runtime/config.js"));
   const response = await fetch("./settings/settings.json");
   if (!response.ok) throw new Error("Missing settings");
   const schema = await response.json();
   const fields = widgetFields(schema);
   let state = decode(fields, new URLSearchParams(location.search));
-  let packet, previewMode;
+  let packet;
 
   function render() {
     const v = resolve(fields, schema, state, packet);
-    card.hidden = (!preview || previewMode === "dynamic") && !packet && /\{[A-Za-z0-9_.-]+\}/.test(state.values.message);
+    card.hidden = !preview && !packet && Boolean(state.values.message.match(textTokens));
     message.textContent = v.message;
     badge.hidden = !v.showBadge;
     card.dataset.layout = v.layout;
@@ -29,22 +29,27 @@ try {
     card.style.setProperty("--font", fonts[v.messageFont] ?? fonts.system);
   }
   if (preview) {
-    addEventListener("message", event => {
-      if (event.origin !== location.origin || event.source !== parent || event.data?.channel !== "signal-preview") return;
-      if (event.data.kind === "configure") {
-        const { mode, trigger, query, packet:next } = event.data;
+    const { listenToEditor } = await import("../.common/runtime/preview.js")
+      .catch(() => import("../common/runtime/preview.js"));
+    listenToEditor({
+      onConfigure({ query, packet: next }) {
         state = decode(fields, new URLSearchParams(query));
-        if (mode !== "dynamic" || trigger) packet = next;
-        else if (previewMode !== mode) packet = undefined;
-        previewMode = mode;
+        packet = next;
         render();
-      } else if (event.data.kind === "highlight") {
+      },
+      onSeek(time) {
+        // The demo card is persistent. Sample any CSS or Web Animations at the editor time.
+        for (const animation of card.getAnimations({ subtree: true })) {
+          animation.pause();
+          animation.currentTime = time;
+        }
+      },
+      onHighlight({ target }) {
         for (const element of document.querySelectorAll("[data-target]")) {
-          element.classList.toggle("highlight", element.dataset.target === event.data.target);
+          element.classList.toggle("highlight", element.dataset.target === target);
         }
       }
     });
-    parent.postMessage({ channel: "signal-preview", kind: "ready" }, location.origin);
   } else {
     connect({ host: state.values.host, port: state.values.port, source: state.values.source, protocol, onStatus() {}, onPacket(next) { packet = next; render(); } });
   }

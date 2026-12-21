@@ -1,3 +1,4 @@
+import { unaryOperators } from "../../../../runtime/config.js";
 import { submitButton } from "../../ui/button/button.js";
 import { fromMarkup } from "../../ui/dom.js";
 
@@ -15,6 +16,8 @@ const markup = `
       <option value="containsIgnoreCase">containsIgnoreCase</option>
       <option value="isTrue">isTrue</option>
       <option value="isFalse">isFalse</option>
+      <option value="ifEmpty">ifEmpty</option>
+      <option value="ifNotEmpty">ifNotEmpty</option>
     </select>
   </div>
   <p class="form-error" id="bindingError" role="alert"></p>
@@ -28,7 +31,8 @@ export function createConditionComposer({ onBinding, onResize }) {
     submitButton("Apply", { id: "applyCondition", disabled: true })
   );
   const $ = (id) => element.querySelector("#" + id);
-  const unary = (op) => op === "isTrue" || op === "isFalse";
+  const unary = op => unaryOperators.has(op);
+  const booleanRule = op => op === "isTrue" || op === "isFalse";
   let selected;
   function syncComposer() {
     const b = selected,
@@ -54,7 +58,7 @@ export function createConditionComposer({ onBinding, onResize }) {
     }
     const op = $("bindingRule").value;
     let value = $("bindingValue").value;
-    if (unary(op) && typeof picked.observed !== "boolean") {
+    if (booleanRule(op) && typeof picked.observed !== "boolean") {
       $("bindingError").textContent = "Pick a boolean field for this condition.";
       return;
     }
@@ -81,10 +85,10 @@ export function createConditionComposer({ onBinding, onResize }) {
     onBinding({ key: picked.key, op, ...(unary(op) ? {} : { value }) });
   });
 
-  function reset(visible, saved) {
+  function reset(visible, saved, defaultOp = "isTrue") {
     element.hidden = !visible;
     selected = saved ? { key: saved.key, observed: saved.value ?? true } : undefined;
-    $("bindingRule").value = saved?.op ?? (saved?.equals === false ? "isFalse" : "isTrue");
+    $("bindingRule").value = saved?.op ?? defaultOp;
     $("bindingValue").value = saved?.value ?? "";
     $("bindingError").textContent = "";
     syncComposer();
@@ -93,13 +97,15 @@ export function createConditionComposer({ onBinding, onResize }) {
   function choose(key, observed) {
     selected = { key, observed };
     $("bindingError").textContent = "";
-    if (unary($("bindingRule").value) && typeof observed !== "boolean") {
-      $("bindingRule").value = "equals";
+    if (booleanRule($("bindingRule").value) && typeof observed !== "boolean") {
+      $("bindingRule").value = observed === null ? "ifEmpty" : "equals";
     }
     syncComposer();
     onResize();
-    if (unary($("bindingRule").value)) {
+    if (booleanRule($("bindingRule").value)) {
       onBinding({ key, op: $("bindingRule").value });
+    } else if (unary($("bindingRule").value)) {
+      $("applyCondition").focus();
     } else {
       $("bindingValue").focus();
     }

@@ -1,3 +1,4 @@
+import { canBindChoice } from "../../../../runtime/config.js";
 import { iconButton } from "../button/button.js";
 import { el } from "../dom.js";
 import { createInput } from "./type/index.js";
@@ -19,6 +20,7 @@ export function createFieldRenderer({
   isInherited
 }) {
   const inheritedControls = new Map();
+  const sharedControls = new Map();
 
   function renderField(field, extraControl) {
     const { card, row, controls, title } = createRow(field, highlight, field.children ? "h3" : "div");
@@ -30,6 +32,11 @@ export function createFieldRenderer({
     let dependents, reset;
     function refresh() {
       control.refresh?.();
+      for (const peer of sharedControls.get(field.valueKey) ?? []) {
+        if (peer !== control) {
+          peer.refresh();
+        }
+      }
       dependents?.refresh();
       if (reset) {
         reset.hidden = isInherited(field);
@@ -42,6 +49,11 @@ export function createFieldRenderer({
         changeValue(field, newValue, refresh);
       }
     });
+    if (field.shared) {
+      const peers = sharedControls.get(field.valueKey) ?? new Set();
+      peers.add(control);
+      sharedControls.set(field.valueKey, peers);
+    }
     const { input, element = input } = control;
     input.id = "field-" + field.id;
     if (control.grouped) {
@@ -49,7 +61,7 @@ export function createFieldRenderer({
     }
     controls.append(element);
     if (field.inherit && isInherited) {
-      reset = iconButton("↶", "Use glow color", () => changeValue(field, field.default, refresh), {
+      reset = iconButton("↶", field.resetLabel ?? "Use glow color", () => changeValue(field, field.default, refresh), {
         hidden: isInherited(field)
       });
       controls.append(reset);
@@ -72,6 +84,7 @@ export function createFieldRenderer({
       controls,
       expanded,
       getValue: value,
+      boundChoice: canBindChoice(field) && Boolean(getBinding(field.id)),
       renderField,
       renderExtra
     });

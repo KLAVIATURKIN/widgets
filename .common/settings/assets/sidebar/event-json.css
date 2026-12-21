@@ -1,0 +1,7 @@
+.event-json{background:#151515;overflow:auto;tab-size:2;font:12px/1.6 var(--mono);color:#dadada;border:1px solid var(--rule)}
+.event-json,.event-json button{-webkit-user-select:text;user-select:text}
+.event-json .json-date{color:#76e3bc}
+.event-json .json-string{color:#abd2ff}
+.event-json .json-number{color:#f0bb9b}
+.event-json .json-boolean{color:#c5b7f4}
+.event-json .json-null{color:#adadad}

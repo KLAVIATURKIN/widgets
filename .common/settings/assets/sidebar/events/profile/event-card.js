@@ -19,6 +19,7 @@ export function createEventCard(
     onChange,
     onRemove,
     onRename,
+    onExpand,
     rerender,
     tell
   }
@@ -26,17 +27,19 @@ export function createEventCard(
   const help = {
     id: "profile-" + profile.id,
     label: profile.builtIn ? profile.name : "Custom event",
+    previewTarget: model.previewTarget,
     help: profile.builtIn
       ? "Enable this event in OBS and fine-tune its effect."
       : "Use the same event name in your Streamer.bot Action."
   };
-  const { card, row, title, controls } = createRow(help, () => {});
+  const { card, row, title, controls } = createRow(help, target => highlight(target, profile.id));
   card.classList.add("event-profile");
   card.dataset.profile = profile.id;
   const details = createDisclosure({
     id: profile.id,
     label: profile.name,
     bodyId: "profile-details-" + profile.id,
+    onExpand: () => onExpand?.(profile),
     expanded,
     row
   });

@@ -1,0 +1,119 @@
+@font-face{font-family:Manrope;font-weight:400;font-display:swap;src:url("../fonts/manrope-400.woff") format("woff")}
+@font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url("../fonts/manrope-700.woff") format("woff")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url("../fonts/inter-400.woff") format("woff")}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url("../fonts/inter-700.woff") format("woff")}
+@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url("../fonts/nunito-400.woff") format("woff")}
+@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url("../fonts/nunito-700.woff") format("woff")}
+@font-face{font-family:Lora;font-weight:400;font-display:swap;src:url("../fonts/lora-400.woff") format("woff")}
+@font-face{font-family:Lora;font-weight:700;font-display:swap;src:url("../fonts/lora-700.woff") format("woff")}
+
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+[hidden]{display:none!important}
+.shell,.outer,.inner,.surface,.event,.info,.qr,.mark,.id,.rim,.shell .face{position:absolute}
+.shell{top:0;will-change:transform;font-family:var(--font),Arial,sans-serif;font-weight:var(--weight);--pad:9px}
+.outer,.surface{inset:0;border-radius:inherit;pointer-events:none}
+.shell{--panel-radius:calc(var(--radius) * 26 / 34);border-radius:var(--radius);isolation:isolate}
+.outer{border-radius:inherit;isolation:isolate;overflow:hidden}
+.shell>.surface{z-index:-1;background:linear-gradient(135deg,#fff3,transparent 45%,#fff1),var(--outer);opacity:var(--oa);box-shadow:0 18px 30px -14px #120a323d,inset 0 0 0 1px #ffffff57}
+.surface{overflow:hidden}
+.surface:after{content:'';position:absolute;inset:0;background:linear-gradient(118deg,transparent 32%,#fff1 38%,#ffffff66 46%,transparent 46.5%,#fff2 49%,transparent 62%);transform:translateX(var(--x));opacity:.18}
+.inner{border-radius:var(--panel-radius);overflow:hidden;z-index:1}
+.inner>.surface{background:var(--panel);box-shadow:inset 0 1px 1px #ffffff50,inset 0 -1px 1px #fff2,0 4px 10px #0002;opacity:var(--ia)}
+.inner.profile{border-radius:min(var(--panel-radius),14%)}
+.inner.profile>.surface{display:none}
+.face{left:0;top:0;width:64px;height:64px;background:#9146ff;z-index:4;border-radius:50%}
+.id{left:0;top:0;z-index:3;white-space:nowrap;letter-spacing:-.04em;font-size:var(--name-size);width:max-content;line-height:1.26}
+.id span{display:block;padding:2px 3px;background:linear-gradient(110deg,var(--nickname)) 0% 50% / 270% 100% no-repeat;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-stroke:calc(.012em + .033em * var(--blend) + var(--stroke)) transparent}
+/* Keep the label at 45px from the left edge for every icon, including GIFs. */
+.event{height:44px;top:50%;transform-origin:right center;width:max-content;display:flex;align-items:center;gap:2px;white-space:nowrap;border-radius:calc(var(--radius) * 22 / 34);padding:0 16px 0 7px;font-size:var(--event-size);background:var(--pill);color:var(--badge)}
+.event-icon{width:36px;height:36px;flex:none;position:relative}
+.event-icon>*{position:absolute;inset:0;width:100%;height:100%}
+.event-icon:not([data-view=gif]) img,.event-icon:not([data-view=frames]) .cheer-frames,
+.event-icon:is([data-view=gif],[data-view=frames]) .symbol{display:none}
+.info{left:calc(var(--pad) + 1px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 0;gap:8px;white-space:nowrap}
+.well{width:100%;min-width:0;height:100%;border-radius:calc(var(--radius) * 20 / 34);position:relative;padding:0 calc(17px * var(--cell-scale));color:var(--welltext);display:flex;flex-direction:column;justify-content:center;gap:calc(3px * var(--cell-scale));overflow:hidden;text-shadow:var(--shadow)}
+.well:before,.well:after{content:'';position:absolute;inset:0;border-radius:inherit}
+.well:before{background:var(--well);box-shadow:inset 0 3px 7px #0003,inset 0 1px 2px #0004,0 1px 1px #fff8;opacity:var(--ia)}
+.well:after{border:1px solid var(--tone);opacity:calc(var(--pulse) * var(--ia))}
+.well span,.well b{position:relative;display:block;width:max-content;line-height:1.25}
+.well span{font-size:var(--label-size)}
+.well b{font-size:var(--value-size);font-weight:inherit;font-variant-numeric:tabular-nums}
+.qr{inset:0;width:100%;height:100%;opacity:0}
+.mark{left:50%;transform:translateX(-50%);text-align:center;letter-spacing:-.03em;color:var(--link);font-size:var(--link-size);line-height:1.24}
+.mark div{-webkit-text-stroke:calc(.018em + var(--stroke))}
+.mark small{display:block;font-size:var(--meta-size);margin-top:3px;letter-spacing:.01em}
+.rim{inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+.shell.night>.surface{background:linear-gradient(125deg,#dadfff0c,transparent 58%,#8984fa08),var(--night);box-shadow:inset 0 0 0 1px #e6deff45,0 8px 20px -9px #06061666}
+.night .surface:after{opacity:.105;background:linear-gradient(115deg,transparent 22%,#e0ddff45,transparent 78%)}
+.night .inner>.surface,.night .well:before{box-shadow:inset 0 0 0 1px #ffffff19}
+.night .inner>.surface{background:linear-gradient(120deg,var(--glass),var(--glass2))}
+.night .well:before{background:linear-gradient(140deg,var(--glass2),var(--glass))}
+.night .well,.night .mark{color:#fff;text-shadow:0 1px 4px #0008}
+.night .well span,.night .mark small{color:var(--pale-text)}
+.shell .event,.shell .well,.mark small{-webkit-text-stroke:var(--stroke)}
+.mark div,.mark small{width:max-content;margin-inline:auto}
+/* Only add contrast shadows when a surface has been faded out. */
+.clear-inner .well,.clear-outer .mark{text-shadow:0 1px 3px #000b,0 0 2px #000a}
+.clear-inner.dark-info .well,.clear-outer.dark-link .mark{text-shadow:0 0 2px #fffd,0 1px 4px #fffa}
+
+.id{--blend:0;--from-shadow:transparent;--to-shadow:transparent}
+.clear-inner .id{--from-shadow:#0009}
+.clear-outer .id{--to-shadow:#0009}
+.clear-inner.dark-name .id{--from-shadow:#fffd}
+.clear-outer.dark-link .id{--to-shadow:#fffd}
+:is(.clear-inner,.clear-outer) .id{
+  --shade:color-mix(in srgb,var(--from-shadow),var(--to-shadow) calc(100% * var(--blend)));
+  filter:drop-shadow(0 1px 2px var(--shade)) drop-shadow(0 0 1px var(--shade))
+}
+.shell{left:50%;transform-origin:top center}
+.shell[data-position="top-left"]{left:var(--side);transform-origin:top left}
+.shell[data-position="top-right"]{left:auto;right:var(--side);transform-origin:top right}
+.face img,.face svg{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.event{max-width:185px}
+.event span,.well span,.well b,.mark div,.mark small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.event span{min-width:0}
+.id{max-width:520px}
+.id span{overflow:hidden;text-overflow:ellipsis}
+.mark{padding:0 6px}
+.well span,.well b{flex:none}
+.well.message{grid-column:1/-1}
+.well.message b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;width:100%;font-size:min(calc(20px * var(--cell-scale)),calc(var(--value-size) * .82));line-height:1.16;white-space:pre-line;overflow-wrap:anywhere}
+.shell[data-highlight="card-event"][data-stage="event"],
+.shell[data-highlight="card-details"][data-stage="details"],
+.shell[data-highlight="card-profile"][data-stage="profile"],
+.shell[data-highlight="event-icon"]:not([data-stage="profile"]) .event-icon,
+.shell[data-highlight="avatar"] .face,
+.shell[data-highlight="nickname"] .id,
+.shell[data-highlight="meta"] .outer:has(.inner.profile) .mark small,
+.shell[data-highlight="message"] .message,
+.shell[data-highlight="card"],.shell[data-highlight="inner"] .inner,
+.shell[data-highlight="inner"] .well,.shell[data-highlight="details"] .well,
+.shell[data-highlight="cell-1"] .well:nth-child(1),
+.shell[data-highlight="cell-2"] .well:nth-child(2),
+.shell[data-highlight="cell-3"] .well:nth-child(3),
+.shell[data-highlight="cell-4"] .well:nth-child(4),
+.shell[data-highlight="text"] :is(.id,.mark,.well span,.well b,.event),
+.shell[data-highlight="qr"] .inner.profile,.shell[data-highlight="rim"] .rim:not([hidden]){
+  outline:2px solid #77b7ff;outline-offset:-2px
+}
+.rim{border-radius:inherit}
+
+/* One clockwise band. Each side clips a fixed-size strip at the next bend. */
+.rim .bend,.rim>div,.rim .strip{position:absolute}
+.rim .bend{width:var(--bend);height:var(--bend)}
+.rim .tl{top:0;left:0}
+.rim .tr{top:0;right:0;transform:scaleX(-1)}
+.rim .br{bottom:0;right:0;transform:rotate(180deg)}
+.rim .bl{bottom:0;left:0;transform:scaleY(-1)}
+.rim>div{overflow:hidden}
+.rim .north,.rim .south{left:var(--bend);right:var(--bend);height:3px;
+  clip-path:inset(0 max(0px,3px - var(--bend)))}
+.rim .east,.rim .west{top:var(--bend);bottom:var(--bend);width:3px}
+.rim .north{top:0}
+.rim .east{right:0}
+.rim .south{bottom:0;transform:rotate(180deg)}
+.rim .west{left:0;transform:rotate(180deg)}
+.rim .strip{top:0;left:0;height:3px}
+.rim :is(.east,.west) .strip{transform-origin:0 0;transform:translateX(3px) rotate(90deg)}

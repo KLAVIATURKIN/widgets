@@ -1,6 +1,6 @@
 import { decode, encode, literal } from "../../../runtime/config.js";
 
-// Keep the browser-source URL independent of preview mode, received events and open cards.
+// Keep the browser-source URL independent of playback time, received events and open cards.
 export function createSettingsState({ fields, widgetURL, model }, params) {
   let state;
   let profiles;
@@ -25,6 +25,9 @@ export function createSettingsState({ fields, widgetURL, model }, params) {
     const profile = profileFor(field.profileId);
     if (profile) {
       model.setBinding(profile, field.valueKey, binding);
+      if (field.conditionGate && binding) {
+        profile.values[field.valueKey] = true;
+      }
     } else {
       state.bindings[field.id] = binding;
     }

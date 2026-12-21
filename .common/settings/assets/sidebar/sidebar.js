@@ -60,9 +60,6 @@ export function createLeftSide() {
     element,
     events,
     configure,
-    addPreviewMode(control) {
-      events.element.before(control);
-    },
     tell(text) {
       $("notice").textContent = text;
     },

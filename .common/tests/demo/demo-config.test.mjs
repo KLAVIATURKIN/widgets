@@ -19,7 +19,7 @@ test("uses a single schema, and defaults export no query", () => {
 test("copies all modified values and bindings, without received payload", () => {
   const values = defaults();
   Object.assign(values.values,{layout:"bare",message:"A & B: {viewerName}",showBadge:false,accent:"#010203",messageColor:"#123456",messageFont:"mono",messageSize:44,width:610,source:"action",port:9080});
-  values.bindings.showBadge = {key:"isTest",equals:false};
+  values.bindings.showBadge = {key:"isTest",op:"isFalse"};
   const url = encode(fields, values, base);
   assert.equal(url.searchParams.get("showBadge"), "false");
   assert.doesNotMatch(url.href, /Alex|Morgan/);
@@ -29,7 +29,7 @@ test("copies all modified values and bindings, without received payload", () => 
 test("aliases normalize native and Action payloads; conditions use booleans", () => {
   const state = defaults();
   state.values.message = "Hi {viewerName}! ({event.args.points})";
-  state.bindings.showBadge = {key:"isTest",equals:true};
+  state.bindings.showBadge = {key:"isTest",op:"isTrue"};
   state.bindings.width = {key:"points"};
   const a = resolve(fields,schema,state,samples.native);
   const b = resolve(fields,schema,state,samples.action);
@@ -76,12 +76,14 @@ test("WebSocket subscribes to Follow and delivers both message shapes", () => {
   const ws=TestSocket.socket;
   ws.dispatchEvent(new Event("open"));
   assert.equal(ws.url,"ws://192.168.1.25:9080/");
-  assert.deepEqual(ws.sent.events,{Twitch:["Follow"]});
+  assert.deepEqual(ws.sent.events,{Twitch:["Follow"],General:["Custom"]});
+  const action = { type: "widgets.demo", args: { viewerName: "Ada" } };
   for (const data of ["invalid", JSON.stringify({event:{source:"Twitch",type:"Follow"}, data:{isTest:true}}),
-    JSON.stringify({type:"widgets.demo",args:{viewerName:"Ada"}})]) {
+    JSON.stringify(action), JSON.stringify({event:{source:"General",type:"Custom"}, data:{data:JSON.stringify(action)}})]) {
     ws.dispatchEvent(new MessageEvent("message",{data}));
   }
-  assert.deepEqual(packets.map(p=>p.source),["Native","Action"]);
+  assert.deepEqual(packets.map(p=>p.source),["Native","Action","Action"]);
+  assert.deepEqual(packets[2], packets[1]);
   stop();
   assert.equal(ws.closed,true);
   assert.deepEqual(status,["Connecting","Connected"]);
@@ -112,4 +114,15 @@ test("the demo can bind any color card without an explicit opt-in", () => {
   assert.equal(resolve(fields, schema, state, samples.native).accent, "#112233");
   const url = encode(fields, state, "http://127.0.0.1/demo/");
   assert.equal(url.searchParams.get("bind.accent"), "{event.args.accent}");
+});
+
+test("inline date tokens in ordinary messages keep independent formats across URL imports", () => {
+  const state = defaults();
+  state.values.message = "{viewerName} · {event.args.createdAt|DD.MM.YYYY} at {event.args.createdAt|HH:mm|Europe/Warsaw}";
+  const saved = decode(fields, encode(fields, state, base).searchParams);
+  const packet = samples.action;
+  assert.equal(resolve(fields, schema, saved, packet).message, "Morgan Lee · 04.02.2023 at 19:33");
+  saved.values.message = "{event.args.createdAt} {event.args.constructor|YYYY} {event.args.createdAt|YYYY|UTC|bad}";
+  assert.equal(resolve(fields, schema, saved, packet).message,
+    "2023-02-04T18:33:04Z {event.args.constructor|YYYY} {event.args.createdAt|YYYY|UTC|bad}");
 });

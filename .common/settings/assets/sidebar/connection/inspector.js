@@ -1,5 +1,6 @@
 import { button } from "../../ui/button/button.js";
 import { fromMarkup } from "../../ui/dom.js";
+import { renderEventJSON } from "../event-json.js";
 
 const markup = `
 <details id="eventTools" class="events">
@@ -7,7 +8,7 @@ const markup = `
   <div class="event-content">
     <div class="checks"></div>
     <div class="event-label" id="eventLabel">Sample</div>
-    <pre id="payload" tabindex="0" aria-label="Last event JSON"></pre>
+    <pre id="payload" class="event-json" tabindex="0" aria-label="Last event JSON"></pre>
   </div>
 </details>
 `;
@@ -66,7 +67,7 @@ export function createEventInspector() {
     },
     showPacket(packet) {
       label.textContent = packet ? packet.source + " / " + packet.type : "No event received";
-      payload.textContent = packet ? JSON.stringify(packet.data, null, 2) : "";
+      renderEventJSON(payload, packet?.data);
     }
   };
 }

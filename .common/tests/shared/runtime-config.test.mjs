@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { isDateValue, validTimeZone } from "../../runtime/date.js";
 import { settingsGroups } from "../../settings/assets/model/schema.js";
-import { decode, encode, evaluateCondition, flatten, ipv4 } from "../../runtime/config.js";
+import { decode, encode, evaluateCondition, flatten, ipv4, resolve } from "../../runtime/config.js";
 
 test("checkbox conditions use typed comparisons without evaluating expressions", () => {
   const cases = [
@@ -41,4 +42,47 @@ test("each widget shares the same WebSocket endpoint defaults and validates impo
   const url = encode(fields, edited, base);
   assert.equal(url.searchParams.get("host"), "192.168.1.25");
   assert.deepEqual(decode(fields, url.searchParams), edited);
+});
+
+test("empty checks apply to ordinary checkboxes and round-trip without a comparison operand", () => {
+  const field = { id: "flag", type: "checkbox", default: false };
+  for (const op of ["ifEmpty", "ifNotEmpty"]) {
+    const binding = { key: "event.caption", op };
+    const url = encode([field], { values: {}, bindings: { flag: binding } }, "https://example.test/");
+    const state = decode([field], url.searchParams);
+    assert.deepEqual(state.bindings.flag, binding);
+    for (const caption of [null, undefined, "", " \n ", 0, false, "0", "Message"]) {
+      const expected = [null, undefined, "", " \n "].includes(caption);
+      const actual = resolve([field], {}, state, { data: { caption } }).flag;
+      assert.equal(actual, op === "ifEmpty" ? expected : !expected);
+    }
+  }
+});
+
+test("the JSON picker recognizes calendar dates and Streamer.bot timestamps without guessing from IDs", () => {
+  for (const value of ["2024-02-29", "2023-02-04T18:33:04Z", "2026-12-16T22:17:15.766979+01:00"]) {
+    assert.equal(isDateValue(value), true, value);
+  }
+  for (const value of ["2025-02-29", "2024-13-05", "2024-01-02T32:01Z", "2026-01-01T22:00:00+28:00",
+    "18:33", "20231214", "2026-02-04 is a date", 2024, null, false]) {
+    assert.equal(isDateValue(value), false, String(value));
+  }
+  for (const zone of ["", "UTC", "Europe/Warsaw", "+05:30"]) {
+    assert.equal(validTimeZone(zone), true, zone);
+  }
+  for (const zone of ["+25:00", "-01:60", "Invalid/Zone"]) {
+    assert.equal(validTimeZone(zone), false, zone);
+  }
+});
+
+test("ordinary text fields can bind a formatted date without requiring an event profile", () => {
+  const fields = [{ id: "label", type: "input-field", format: "text", bindValue: true, default: "Unknown" }];
+  const state = decode(fields, new URLSearchParams());
+  state.bindings.label = { key: "event.activity.date", dateFormat: "DD.MM.YYYY HH:mm", timeZone: "+05:30" };
+  const url = encode(fields, state, new URL("https://example.org/widget"));
+  const restored = decode(fields, url.searchParams);
+  const packet = { data: { activity: { date: "2023-02-04T18:33:04Z" } } };
+  assert.deepEqual(restored, state);
+  assert.equal(resolve(fields, {}, restored, packet).label, "05.02.2023 00:03");
+  assert.equal(resolve(fields, {}, restored).label, "Unknown");
 });

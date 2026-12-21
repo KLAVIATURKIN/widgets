@@ -4,7 +4,7 @@ A static OBS overlay and reusable settings editor. No build step, CDN, or databa
 
 ## Start locally
 
-1. In Streamer.bot, open **Servers/Clients → HTTP Server**. Replace the old `widgets` mapping to `public` with these mappings, pointing to folders in the checkout:
+1. In Streamer.bot, open **Servers/Clients → HTTP Server**. Add these mappings to the folders in your checkout.
 
    | Path | Folder |
    | --- | --- |
@@ -17,9 +17,11 @@ A static OBS overlay and reusable settings editor. No build step, CDN, or databa
 
 The default overlay waits for an event before showing its template; the editor starts with sample data. A message without tokens can render immediately.
 
-The same files can be previewed without Streamer.bot: from the repository root, run `python -m http.server 7474 --bind 127.0.0.1` and open `http://127.0.0.1:7474/demo/settings/index.html`.
+The common editor shows the same checkerboard, play/pause, replay, seek and half-speed controls for every widget. The demo has no timed entrance or exit. Its content stays visible throughout the timeline, and any CSS or Web Animations on the card follow the playhead.
 
-If you tested an earlier revision, update the checked-out branch and hard-refresh the settings page. The editor now loads standard `.js` modules; it does not depend on `.mjs` MIME handling. The event inspector and sample buttons are inside the collapsible **Streamer.bot** section.
+To preview without Streamer.bot, from the repository root, run `python -m http.server 7474 --bind 127.0.0.1` and open `http://127.0.0.1:7474/demo/settings/index.html`.
+
+Open **Streamer.bot** to access the event inspector and sample buttons. The inspector and the binding picker use the same colors for ISO dates, other strings, numbers, booleans and `null`. Hover over a value in the inspector to check its type.
 
 ## Try both event paths
 
@@ -56,7 +58,7 @@ public class CPHInline
 ## Settings and bindings
 
 - Each field has a stable ID, a type, a default, optional help, and an optional `previewTarget` pointing to an element in the overlay. A parent can declare nested `children.fields`; the pencil opens them when its visibility rule allows it.
-- Right-click anywhere on a setting card to open the indented JSON picker beside it. Text accepts scalar values and numbers accept numeric bindings. A checkbox can use `equals`, `equalsIgnoreCase`, `contains`, `containsIgnoreCase`, `isTrue`, or `isFalse`. Use the condition bar to compare a field with a value; the switch is its manual fallback if data is missing. Colors, fixed choices, and connection options show the data for reference only. The `{}` button also works with a keyboard on bindable controls.
+- Right-click anywhere on a setting card to open the indented JSON picker beside it. Text accepts scalar values and numbers accept numeric bindings. A checkbox can use `equals`, `equalsIgnoreCase`, `contains`, `containsIgnoreCase`, `isTrue`, `isFalse`, `ifEmpty` or `ifNotEmpty`. The two empty checks treat absent fields, null and blank text as empty. Zero and false count as values. Other comparisons use the manual switch as a fallback for missing fields. Colors, fixed choices, and connection options show the data for reference only. The `{}` button also works with a keyboard on bindable controls.
 - Named aliases such as `{viewerName}` can resolve different paths for native and Action events. Unmapped leaves use `{event.some.path}` and depend on the payload shape. A missing numeric or boolean binding falls back to the field's literal value; an unresolved text token stays visible so it is easy to spot.
 - Export includes changed values and bindings only; it does not include the captured event. **Import** and **Reset** replace the editor state. The live preview and OBS use the same overlay page and schema.
 
@@ -99,4 +101,4 @@ All internal files live under `.common/settings/assets/`:
 - `ui/button/` owns normal, submit, icon and remove buttons. Their actions live in the features that use them.
 - `ui/card/` combines the help rail, field, binding controls and optional dependent settings. `type/index.js` maps schema types to controls. Numeric fields share one input and scrubber. `type/number/variants.js` recognizes duration (s), percentages (%), speed (laps/s), multipliers (×) and pixel sizes (px). The schema defines bounds, step, unit and slider flag.
 - `sidebar/` owns groups, the `binding/` picker, `connection/` controls and Event Inspector. `events/` composes built-in and custom profiles, their fields and effects.
-- `preview/` owns the widget iframe, preview-only mode and playback messages.
+- `preview/` owns the checkerboard, widget iframe, timeline and playback messages.
