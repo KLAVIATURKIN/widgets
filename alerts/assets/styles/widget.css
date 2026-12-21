@@ -26,10 +26,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .face{left:0;top:0;width:64px;height:64px;background:#9146ff;z-index:4;border-radius:50%}
 .id{left:0;top:0;z-index:3;white-space:nowrap;letter-spacing:-.04em;font-size:var(--name-size);width:max-content;line-height:1.26}
 .id span{display:block;padding:2px 3px;background:linear-gradient(110deg,var(--nickname)) var(--flow) 50% / 270% 100% no-repeat;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-stroke:calc(.012em + .033em * var(--blend) + var(--stroke)) transparent}
-.event{height:44px;top:50%;transform-origin:right center;width:max-content;display:flex;align-items:center;gap:8px;white-space:nowrap;border-radius:calc(var(--radius) * 22 / 34);padding:0 16px;font-size:var(--event-size);background:var(--pill);color:var(--badge)}
-.event-icon{width:30px;height:30px;flex:none;position:relative}
+/* Keep the label at 45px from the left edge for every icon, including GIFs. */
+.event{height:44px;top:50%;transform-origin:right center;width:max-content;display:flex;align-items:center;gap:2px;white-space:nowrap;border-radius:calc(var(--radius) * 22 / 34);padding:0 16px 0 7px;font-size:var(--event-size);background:var(--pill);color:var(--badge)}
+.event-icon{width:36px;height:36px;flex:none;position:relative}
 .event-icon>*{position:absolute;inset:0;width:100%;height:100%}
-.event-icon[data-cheer=true]{width:32px;height:32px}
 .event-icon:not([data-view=gif]) img,.event-icon:not([data-view=frames]) .cheer-frames,
 .event-icon:is([data-view=gif],[data-view=frames]) .symbol{display:none}
 .info{left:calc(var(--pad) + 1px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 0;gap:8px;white-space:nowrap}

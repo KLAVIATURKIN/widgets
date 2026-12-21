@@ -52,14 +52,15 @@ function subscription(ctx, t, paper, repeat) {
     ctx.rotate(2 * Math.PI * turn);
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(0, 0, 12.6, -0.5, 4.65);
+    ctx.arc(0, 0, 14.2, -0.5, 4.65);
     ctx.stroke();
-    ctx.fill(shape("M-1-16L5-12.5-1-9Z"));
+    ctx.fill(shape("M-1-17.5L5-14.2-1-11Z"));
     ctx.restore();
-    ctx.scale(0.65, 0.65);
+    ctx.scale(0.83, 0.83);
   }
   ctx.save();
-  ctx.translate(0, -3 * hop + squash);
+  // Give the larger ReSub star clearance from the rotating arrow.
+  ctx.translate(0, squash - (repeat ? 1 : 3) * hop);
   ctx.rotate((repeat ? -1 : 1) * (2 * Math.PI / 5 * turn - 0.19 * squash));
   ctx.scale(1 + 0.09 * squash, 1 + 0.09 * hop - 0.15 * squash);
   ctx.fill(shape(star));

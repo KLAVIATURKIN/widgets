@@ -67,7 +67,6 @@ export function createStage(shell, model, preview = false) {
     info.style.top = style.padding + cards.grid.header + 4 + "px";
     info.style.gridAutoRows = cards.grid.rowHeight + "px";
     shell.style.setProperty("--cell-scale", cards.grid.scale);
-    icon.dataset.cheer = String(Boolean(user.cheer));
     cheer.prepare(sequence.event || sequence.details ? user.cheer : undefined);
     content.prepare(style, user, sequence.details ? model.counters(profile, packet) : null, cards);
     name.style.setProperty("--nickname", colors.nickname);
