@@ -41,6 +41,7 @@ async function decodeFrames(url, signal) {
 export function createCheer(slot, preview) {
   const gif = slot.querySelector("img");
   const canvas = slot.querySelector(".cheer-frames");
+  const size = 56;
   let tier, request, clip, previous;
   let clock = 0;
 
@@ -48,6 +49,9 @@ export function createCheer(slot, preview) {
     request?.abort();
     request = undefined;
     clip?.close();
+    if (canvas.width > 1) {
+      canvas.width = canvas.height = 1;
+    }
     clip = previous = tier = undefined;
     gif.onload = gif.onerror = null;
     gif.removeAttribute("src");
@@ -89,6 +93,9 @@ export function createCheer(slot, preview) {
           return;
         }
         clip = decoded;
+        if (canvas.width !== size) {
+          canvas.width = canvas.height = size;
+        }
         draw(clock);
         slot.dataset.view = "frames";
         return;

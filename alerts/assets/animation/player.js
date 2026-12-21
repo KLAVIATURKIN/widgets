@@ -1,18 +1,20 @@
-// Only the live source owns a frame loop. A new enabled event takes over the
-// single alert slot immediately, just as it does in glowo.
+// Only the live source owns a frame loop. Keep the newest displayable alert
+// between paints so a burst measures the DOM and loads images just once.
 export function createPlayer(stage, frames = window) {
-  let duration;
-  let request;
-  let start;
+  let duration, request, start, pending;
 
   function stop() {
     frames.cancelAnimationFrame(request);
-    request = undefined;
+    request = pending = undefined;
     stage.hide();
   }
 
   function tick(now) {
-    start ??= now;
+    if (pending) {
+      duration = stage.configure(pending, true);
+      pending = undefined;
+      start = now;
+    }
     if (now - start >= duration) {
       stop();
       return;
@@ -21,16 +23,12 @@ export function createPlayer(stage, frames = window) {
     request = frames.requestAnimationFrame(tick);
   }
 
-  function show(profile, packet) {
-    const next = stage.configure(profile, packet, true);
-    if (!next) {
-      // An event with no displayable stage does not interrupt an active alert.
+  function show(alert) {
+    if (!alert.sequence.duration) {
       return;
     }
-    frames.cancelAnimationFrame(request);
-    duration = next;
-    start = undefined;
-    request = frames.requestAnimationFrame(tick);
+    pending = alert;
+    request ??= frames.requestAnimationFrame(tick);
   }
   return { show, stop };
 }

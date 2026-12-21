@@ -1,4 +1,4 @@
-import { chooseMotion, ease, layout, mix, progress } from "../animation/timeline.js";
+import { chooseMotion, ease, layout, mix, progress, sheenAt } from "../animation/timeline.js";
 import { cardGeometry, placement } from "./geometry.js";
 import { createCheer } from "./cheer.js";
 import { createContent } from "./content.js";
@@ -11,13 +11,14 @@ export function createStage(shell, model, preview = false) {
   const panel = shell.querySelector(".inner");
   const info = shell.querySelector(".info");
   const name = shell.querySelector(".id");
+  const nameText = name.firstElementChild;
   const avatar = shell.querySelector(".face");
   const badge = shell.querySelector(".event");
   const icon = badge.querySelector(".event-icon");
   const cheer = createCheer(icon, preview);
-  const drawSymbol = createSymbol(icon.querySelector(".symbol"));
+  const symbol = createSymbol(icon.querySelector(".symbol"));
   const code = shell.querySelector(".qr");
-  const qr = createQR(code);
+  const qr = createQR(code, preview);
   const surfaces = shell.querySelectorAll(".surface");
   const lights = createLights(shell.querySelector(".rim"));
   const link = shell.querySelector(".mark div");
@@ -44,18 +45,18 @@ export function createStage(shell, model, preview = false) {
     }
   }
 
-  function configure(profile, packet, restart) {
-    const { style, user, sequence } = model.resolveAlert(profile, packet);
+  function configure(alert, restart) {
+    const { profileId, style, user, sequence, counters } = alert;
     if (!sequence.duration) {
       return 0;
     }
     const themeColor = themes.find(option => option.value === style.theme).color;
-    const motion = restart || current?.profileId !== profile.id ? chooseMotion() : current.motion;
+    const motion = restart || current?.profileId !== profileId ? chooseMotion() : current.motion;
     const colors = applyPalette(shell, style, themeColor);
     const revealMode = style.qr === "random" ? motion.qr : style.qr;
     const dense = qr.prepare(sequence.profile ? user.url : "", revealMode);
     const cards = cardGeometry(style, dense);
-    current = { profileId: profile.id, user, style, colors, motion, sequence, cards };
+    current = { profileId, user, style, colors, motion, sequence, cards };
     if (restart) {
       time = 0;
     }
@@ -63,12 +64,14 @@ export function createStage(shell, model, preview = false) {
     shell.dataset.position = style.position;
     shell.style.setProperty("--radius", style.radius + "px");
     info.hidden = !sequence.details;
-    info.style.width = cards.grid.width + "px";
-    info.style.top = style.padding + cards.grid.header + 4 + "px";
-    info.style.gridAutoRows = cards.grid.rowHeight + "px";
-    shell.style.setProperty("--cell-scale", cards.grid.scale);
+    if (sequence.details) {
+      info.style.width = cards.grid.width + "px";
+      info.style.top = style.padding + cards.grid.header + 4 + "px";
+      info.style.gridAutoRows = cards.grid.rowHeight + "px";
+      shell.style.setProperty("--cell-scale", cards.grid.scale);
+    }
     cheer.prepare(sequence.event || sequence.details ? user.cheer : undefined);
-    content.prepare(style, user, sequence.details ? model.counters(profile, packet) : null, cards);
+    content.prepare(style, user, counters, cards, sequence.profile);
     name.style.setProperty("--nickname", colors.nickname);
     const extent = Math.max(...["event", "details", "profile"].map(key =>
       sequence[key] ? Math.max(cards[key].width, cards[key].height) : 0
@@ -123,8 +126,8 @@ export function createStage(shell, model, preview = false) {
         "%,-50%) scale(" + mix(nameScale, sizes.profile, up) + ")";
     }
     if (frame.focus !== last?.focus) {
-      name.firstElementChild.style.opacity = frame.focus;
-      name.firstElementChild.style.filter = frame.focus < 1 ? "blur(" + 6 * (1 - frame.focus) + "px)" : "none";
+      nameText.style.opacity = frame.focus;
+      nameText.style.filter = frame.focus < 1 ? "blur(" + 6 * (1 - frame.focus) + "px)" : "none";
     }
     if (frame.avatarX !== last?.avatarX || frame.avatarY !== last?.avatarY ||
         frame.avatarScale !== last?.avatarScale) {
@@ -144,6 +147,13 @@ export function createStage(shell, model, preview = false) {
     }
   }
 
+  function drawAccents(frame) {
+    if (frame.opacity > 0) {
+      lights.draw(time, frame.width, frame.height);
+    }
+    nameText.style.backgroundPositionX = (50 + 50 * Math.cos(time * Math.PI / 2150)) + "%";
+  }
+
   function draw(ms) {
     if (!current) {
       return;
@@ -152,33 +162,44 @@ export function createStage(shell, model, preview = false) {
     if (previous && time === ms) {
       return;
     }
+    // Once the profile is fully revealed, only the rim and nickname move.
+    // A seek backwards, a resize or an edit always recomputes the layout.
+    const forward = previous && ms >= time;
+    const holding = forward && previous.settled && ms <= sequence.exitStart;
     time = Math.min(ms, sequence.duration);
-    const frame = layout(time, style, sequence, motion, cards, content.scales().avatarOffset);
-    current.previous = frame;
+    if (holding) {
+      drawAccents(previous);
+      return;
+    }
+    const reuse = forward && time <= previous.stableUntil;
+    const frame = reuse ? previous : layout(time, style, sequence, motion, cards, content.scales().avatarOffset);
+    if (!reuse) {
+      current.previous = frame;
+      drawShell(frame, previous);
+    }
     const { profileStart, detailsStart, exitStart } = sequence;
     const stage = time >= profileStart ? "profile" :
       sequence.details && time >= detailsStart ? "details" : "event";
     if (shell.dataset.stage !== stage) {
       shell.dataset.stage = stage;
     }
-    drawShell(frame, previous);
     if (frame.exit < 1 && frame.opacity > 0) {
       if (current.user.cheer) {
         cheer.draw(time);
       }
       if (!current.user.cheer || icon.dataset.view === "symbol") {
-        drawSymbol(current.profileId, time, colors);
+        symbol.draw(current.profileId, time, colors);
       }
     }
-    if (frame.opacity > 0) {
-      lights.draw(time, frame.width, frame.height);
-    }
-    name.style.setProperty("--flow", (50 + 50 * Math.cos(time * Math.PI / 2150)) + "%");
-    if (frame.sheen !== previous?.sheen) {
+    drawAccents(frame);
+    const sheen = sheenAt(time, sequence);
+    if (sheen !== previous?.sheen) {
+      const offset = (-110 + 220 * sheen) + "%";
       for (const surface of surfaces) {
-        surface.style.setProperty("--x", (-110 + 220 * frame.sheen) + "%");
+        surface.style.setProperty("--x", offset);
       }
     }
+    frame.sheen = sheen;
     if (sequence.details) {
       const opacity = frame.opening * (1 - frame.exit);
       if (opacity !== previous?.infoOpacity) {
@@ -189,12 +210,20 @@ export function createStage(shell, model, preview = false) {
         const pulse = (start, length) => Math.sin(Math.PI * progress(time, start, length));
         const intensity = Math.max(pulse(100, 1480), pulse(detailsStart + 220, 1710),
           pulse(profileStart + 100, 1770), pulse(exitStart - 530, 1120));
-        info.style.setProperty("--pulse", intensity * 0.13);
+        if (intensity !== previous?.intensity) {
+          info.style.setProperty("--pulse", intensity * 0.13);
+        }
+        frame.intensity = intensity;
         content.drawCells(time, sequence);
       }
     }
     if (sequence.profile && frame.paper > 0 && frame.opacity > 0) {
-      qr.draw(progress(frame.qrTime, 0, 1210), frame.qr, colors);
+      const reveal = progress(frame.qrTime, 0, 1210);
+      qr.draw(reveal, frame.qr, colors);
+      frame.settled = reveal === 1 && frame.sheen === 0 && frame.meta === 1;
+    }
+    if (!sequence.profile) {
+      return;
     }
     if (frame.reveal !== previous?.reveal) {
       link.style.opacity = frame.reveal;
@@ -222,11 +251,13 @@ export function createStage(shell, model, preview = false) {
       updateHighlight();
     },
     hide() {
+      shell.hidden = true;
+      content.release();
+      symbol.release();
       lights.release();
       qr.release();
       cheer.release();
       current = undefined;
-      shell.hidden = true;
     }
   };
 }

@@ -127,16 +127,23 @@ const symbols = {
   gift, "gift-bomb": gift, bits: diamond
 };
 
+// End each cycle at the last moving part. Hold that image during the rest.
+const ends = { follow: 900, sub: 960, resub: 940, raid: 1210, gift: 1120, "gift-bomb": 1200, bits: 910 };
+
 export function createSymbol(canvas) {
+  const size = 90;
   let context, lastId, lastTime, lastColors;
-  return function draw(id, time, colors) {
-    const t = Math.min(1210, Math.max(0, time - 220) % 1920);
+  function draw(id, time, colors) {
+    const t = Math.min(ends[id] ?? ends.sub, Math.max(0, time - 220) % 1920);
     if (lastId === id && lastTime === t && lastColors === colors) {
       return;
     }
     lastId = id;
     lastTime = t;
     lastColors = colors;
+    if (canvas.width !== size) {
+      canvas.width = canvas.height = size;
+    }
     context ??= canvas.getContext("2d");
     const scale = canvas.width / 36;
     context.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
@@ -145,5 +152,14 @@ export function createSymbol(canvas) {
     context.lineCap = context.lineJoin = "round";
     const paint = symbols[id] ?? subscription;
     paint(context, t, colors.pill, id === "resub" || id === "gift-bomb");
-  };
+  }
+
+  function release() {
+    if (context && canvas.width !== 1) {
+      canvas.width = canvas.height = 1;
+    }
+    lastId = lastTime = lastColors = undefined;
+  }
+
+  return { draw, release };
 }

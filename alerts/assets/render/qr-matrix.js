@@ -11,19 +11,21 @@ const levels = [
   [911, 38, 30], [985, 40, 30], [1033, 43, 30], [1115, 45, 30]
 ];
 
-function multiply(left, right) {
-  let result = 0;
-  while (right) {
-    if (right & 1) {
-      result ^= left;
-    }
-    left <<= 1;
-    if (left & 256) {
-      left ^= 0x11d;
-    }
-    right >>= 1;
+// QR Reed-Solomon arithmetic uses the same byte field for every version.
+// Repeat the powers so the inner checksum loop needs no division or bit loop.
+const powers = new Uint8Array(510);
+const logs = new Uint8Array(256);
+for (let i = 0, value = 1; i < 255; i++) {
+  powers[i] = powers[i + 255] = value;
+  logs[value] = i;
+  value <<= 1;
+  if (value & 256) {
+    value ^= 0x11d;
   }
-  return result;
+}
+
+function multiply(left, right) {
+  return left && right ? powers[logs[left] + logs[right]] : 0;
 }
 
 function generator(check) {

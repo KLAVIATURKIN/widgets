@@ -15,7 +15,12 @@ function makeFade(edge) {
     }
     rgba[i * 4 + 3] = 255 * (0.82 * fade * fade + 0.18 * hot);
   }
-  return { rgba, pixels: new Uint32Array(rgba.buffer) };
+  // The antialiased third row uses the same colors on every frame.
+  const fringe = rgba.slice();
+  for (let i = 3; i < fringe.length; i += 4) {
+    fringe[i] *= STROKE - 2;
+  }
+  return { pixels: new Uint32Array(rgba.buffer), fringe: new Uint32Array(fringe.buffer) };
 }
 
 // The two straight runs and the two bends in a half lap share a distance
@@ -31,7 +36,7 @@ function makeCorner(context, radius) {
       const distance = Math.abs(Math.hypot(dx, dy) - r);
       const alpha = Math.min(1, 0.5 + (STROKE / 2 - distance) * 2);
       if (alpha > 0) {
-        samples.push({ index: y * side + x, distance: r * Math.atan2(dx, dy), alpha });
+        samples.push(y * side + x, r * Math.atan2(dx, dy), alpha);
       }
     }
   }
@@ -56,6 +61,9 @@ export function createLights(rim) {
   let center, lap, factor;
   let bends, sides;
   const empty = new Set();
+  // Only the lit span and the previous tail need uploading on each strip.
+  const left = new Uint32Array(4);
+  const right = new Uint32Array(4);
 
   function release() {
     if (line) {
@@ -69,7 +77,13 @@ export function createLights(rim) {
   }
 
   function prepare(style, edge, extent) {
-    count = Number(style.rim);
+    const next = Number(style.rim);
+    if (count !== next) {
+      // Switching symmetry changes which strips share a span.
+      right.fill(line?.width ?? 0);
+      left.fill(0);
+    }
+    count = next;
     rim.hidden = !count;
     if (!count) {
       release();
@@ -85,6 +99,7 @@ export function createLights(rim) {
     if (line?.width !== length) {
       line = sides[0].createImageData(length, DEPTH);
       pixels = new Uint32Array(line.data.buffer);
+      right.fill(0);
       for (const canvas of strips) {
         resize(canvas, length, DEPTH);
         canvas.style.width = length / 2 + "px";
@@ -103,17 +118,21 @@ export function createLights(rim) {
 
   // Opposite edges have identical pixels when two lights are enabled.
   // Clear a dark part once, then leave it alone until a tail reaches it.
-  function paint(contexts, index, image, width, blank) {
+  function paint(contexts, index, image, from, to) {
     for (let i = index; i < 4; i += 4 / count) {
       const context = contexts[i];
-      if (blank) {
+      if (from >= to) {
         if (!empty.has(context)) {
           context.clearRect(0, 0, image.width, image.height);
           empty.add(context);
         }
       } else {
         empty.delete(context);
-        context.putImageData(image, 0, 0, 0, 0, width, image.height);
+        if (from === 0 && to === image.width) {
+          context.putImageData(image, 0, 0);
+        } else {
+          context.putImageData(image, 0, 0, from, 0, to - from, image.height);
+        }
       }
     }
   }
@@ -124,35 +143,55 @@ export function createLights(rim) {
     }
     const { image, pixels, samples } = corner;
     if (distanceToLight(start + sign * corner.length / 2) >= STEPS / factor + corner.length / 2) {
-      paint(bends, index, image, image.width, true);
+      paint(bends, index, image, 0, 0);
       return;
     }
-    for (let i = 0; i < samples.length; i++) {
-      const sample = samples[i];
-      const color = colorAt(start + sign * sample.distance);
-      pixels[sample.index] = fade.pixels[color];
-      image.data[4 * sample.index + 3] *= sample.alpha;
+    for (let i = 0; i < samples.length; i += 3) {
+      const offset = samples[i];
+      const color = colorAt(start + sign * samples[i + 1]);
+      pixels[offset] = fade.pixels[color];
+      image.data[4 * offset + 3] *= samples[i + 2];
     }
-    paint(bends, index, image, image.width, false);
+    paint(bends, index, image, 0, image.width);
   }
 
   function drawStrip(index, start, size) {
     const end = Math.ceil(size * 2);
-    if (!end) {
-      return;
-    }
-    if (distanceToLight(start + size / 2) >= STEPS / factor + size / 2) {
-      paint(sides, index, line, end, true);
+    if (!end || distanceToLight(start + size / 2) >= STEPS / factor + size / 2) {
+      paint(sides, index, line, 0, 0);
+      right[index] = 0;
       return;
     }
     const stride = line.width;
-    for (let x = 0; x < end; x++) {
-      const color = colorAt(start + (x + 0.5) / 2);
-      const pixel = fade.pixels[color];
-      pixels[x] = pixels[stride + x] = pixels[2 * stride + x] = pixel;
-      line.data[4 * (2 * stride + x) + 3] = fade.rgba[4 * color + 3] * (STROKE - 2);
+    // Find the first and last light touching this edge, including a
+    // second tail across the seam of the lap. Round outwards to half pixels.
+    const reach = STEPS / factor;
+    const firstLap = Math.ceil((start - reach - center) / lap);
+    const lastLap = Math.floor((start + size + reach - center) / lap);
+    const first = Math.max(0, Math.floor(2 * (center + firstLap * lap - reach - start)));
+    const last = Math.min(end, Math.ceil(2 * (center + lastLap * lap + reach - start)));
+    const from = right[index] ? Math.min(first, left[index]) : first;
+    const to = Math.max(last, right[index]);
+    for (let row = 0; row < DEPTH; row++) {
+      const offset = row * stride;
+      if (first > from) {
+        pixels.fill(0, offset + from, offset + first);
+      }
+      if (last < to) {
+        pixels.fill(0, offset + last, offset + to);
+      }
     }
-    paint(sides, index, line, end, false);
+    const turn = firstLap * lap;
+    for (let x = first; x < last; x++) {
+      const position = start + (x + 0.5) / 2;
+      const color = firstLap === lastLap ?
+        Math.min(STEPS, Math.round(Math.abs(position - center - turn) * factor)) : colorAt(position);
+      pixels[x] = pixels[stride + x] = fade.pixels[color];
+      pixels[2 * stride + x] = fade.fringe[color];
+    }
+    paint(sides, index, line, from, to);
+    left[index] = first;
+    right[index] = last;
   }
 
   function draw(ms, width, height) {

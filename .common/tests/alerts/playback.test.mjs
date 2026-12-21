@@ -62,26 +62,26 @@ test("the paused initial frame, scrubbing, resume, replay, half speed and wrap u
   assert.equal(state.time, 13000);
 });
 
-test("a live event plays once and a replacement cancels the previous frame", () => {
+test("a live event plays once and a replacement restarts the same frame loop", () => {
   const timers = frames();
   const calls = [];
   const player = createPlayer({
-    configure(profile, packet, restart) {
-      calls.push([profile, packet, restart]);
-      return 13000;
+    configure(alert, restart) {
+      calls.push([alert.profileId, restart]);
+      return alert.sequence.duration;
     },
     draw: time => calls.push(time),
     hide: () => calls.push("hide")
   }, timers);
-  player.show("follow", 1);
+  player.show({ profileId: "follow", sequence: { duration: 13000 } });
   timers.step(20);
   timers.step(90);
-  player.show("raid", 2);
+  player.show({ profileId: "raid", sequence: { duration: 13000 } });
   timers.step(100);
   timers.step(13099);
   timers.step(13100);
   timers.step(14000);
-  assert.deepEqual(calls, [["follow", 1, true], 0, 70, ["raid", 2, true], 0, 12999, "hide"]);
+  assert.deepEqual(calls, [["follow", true], 0, 70, ["raid", true], 0, 12999, "hide"]);
 });
 
 test("the top anchor stays fixed and the avatar travels along a straight line as the card narrows", () => {
@@ -247,13 +247,13 @@ test("a live event with no cards leaves an in-progress alert playing until its o
   const timers = frames();
   const calls = [];
   const player = createPlayer({
-    configure: duration => duration,
+    configure: alert => alert.sequence.duration,
     draw: ms => calls.push(ms),
     hide: () => calls.push("hide")
   }, timers);
-  player.show(3170);
+  player.show({ sequence: { duration: 3170 } });
   timers.step(50);
-  player.show(0);
+  player.show({ sequence: { duration: 0 } });
   timers.step(150);
   timers.step(3220);
   assert.deepEqual(calls, [0, 100, "hide"]);
@@ -286,4 +286,52 @@ test("the 81 px event keeps the panel, badge, avatar and nickname fixed as Detai
     assert.equal(frame.panelTop + frame.panelHeight / 2, 40.5);
   }
   assert.equal(layout(plan.detailsStart + 740, style, plan, motion, cards).height, 150);
+});
+
+test("bursts prepare only the last visible alert and stopping discards pending work", () => {
+  const timers = frames();
+  const calls = [];
+  const player = createPlayer({
+    configure(alert) {
+      calls.push(alert.profileId);
+      return alert.sequence.duration;
+    },
+    draw: ms => calls.push(ms),
+    hide: () => calls.push("hide")
+  }, timers);
+  const show = (profileId, duration = 3170) => player.show({ profileId, sequence: { duration } });
+  show("follow");
+  show("raid");
+  show("empty", 0);
+  assert.deepEqual(calls, []);
+  timers.step(50);
+  timers.step(70);
+  show("bits");
+  show("sub");
+  timers.step(100);
+  show("resub");
+  player.stop();
+  timers.step(110);
+  assert.deepEqual(calls, ["raid", 0, 20, "sub", 0, "hide"]);
+});
+
+test("every layout reuse window ends before any visible shell property changes", () => {
+  for (let mask = 1; mask < 8; mask++) {
+    const style = {
+      padding: 5, details: "2", direction: "right", position: "top-right",
+      "show-event": Boolean(mask & 1), "show-details": Boolean(mask & 2), "show-profile": Boolean(mask & 4),
+      "event-width": 350, "event-height": 81, "details-width": 420, "details-height": 180
+    };
+    const plan = createSequence(style, true);
+    const read = ms => layout(ms, style, plan);
+    const visible = ({ qrTime, stableUntil, ...frame }) => frame;
+    for (let ms = 0; ms < plan.duration; ms += 73) {
+      const first = read(ms);
+      if (first.stableUntil > ms) {
+        assert.ok(first.stableUntil <= plan.exitStart);
+        assert.deepEqual(visible(read(first.stableUntil)), visible(first));
+        assert.deepEqual(visible(read((ms + first.stableUntil) / 2)), visible(first));
+      }
+    }
+  }
 });

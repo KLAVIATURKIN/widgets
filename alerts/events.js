@@ -26,7 +26,10 @@ export function createEventProfiles(schema) {
     const style = model.resolve(profile, packet);
     const user = identity(profile, packet, style);
     const sequence = createSequence(style, Boolean(user.url));
-    return { style, user, sequence };
+    return {
+      profileId: profile.id, style, user, sequence,
+      counters: sequence.details ? counters(profile, packet) : null
+    };
   }
 
   function previewTiming(profile, packet) {

@@ -22,7 +22,7 @@ export function createContent(shell) {
 
   image.addEventListener("error", () => {
     const failed = image.getAttribute("src");
-    if (failed !== fallbackImage) {
+    if (failed && failed !== fallbackImage) {
       image.src = failed === twitchAvatar ? fallbackImage : twitchAvatar;
     }
   });
@@ -31,7 +31,7 @@ export function createContent(shell) {
     // Batch the font resets, layout reads and final writes. Interleaving
     // them would force the browser to lay out the card once per label.
     const space = geometry.profile.width - 33 * geometry.code.scale;
-    const items = [[link, space], [meta, space]];
+    const items = footer.hidden ? [] : [[link, space], [meta, space]];
     const cellSpace = (geometry.grid.width - 8) / 2 - 34 * geometry.grid.scale;
     for (const cell of cells) {
       if (!cell.box.hidden && cell.box !== message) {
@@ -68,10 +68,15 @@ export function createContent(shell) {
     };
   }
 
-  function prepare(style, user, counters, cards) {
+  function prepare(style, user, counters, cards, profile) {
     geometry = cards;
-    footer.style.width = cards.profile.width + "px";
-    footer.style.bottom = style.padding + 6 * cards.code.scale + "px";
+    footer.hidden = !profile;
+    if (profile) {
+      footer.style.width = cards.profile.width + "px";
+      footer.style.bottom = style.padding + 6 * cards.code.scale + "px";
+      link.textContent = user.url.replace(/^https?:\/\//i, "");
+      meta.textContent = user.meta;
+    }
     shell.style.setProperty("--font", style.font);
     shell.style.setProperty("--weight", Number(style.weight) >= 700 ? 700 : 400);
     shell.style.setProperty("--stroke", stroke[style.weight] + "em");
@@ -88,8 +93,6 @@ export function createContent(shell) {
       source = next;
       image.src = source;
     }
-    link.textContent = user.url.replace(/^https?:\/\//i, "");
-    meta.textContent = user.meta;
     for (const cell of cells) {
       if (!counters) {
         cell.box.hidden = true;
@@ -140,5 +143,13 @@ export function createContent(shell) {
     });
   }
 
-  return { prepare, measure, drawCells, scales: () => scales };
+  function release() {
+    // Drop the viewer image, including a possible animated avatar, while idle.
+    if (source && source !== twitchAvatar) {
+      image.removeAttribute("src");
+      source = undefined;
+    }
+  }
+
+  return { prepare, measure, drawCells, release, scales: () => scales };
 }

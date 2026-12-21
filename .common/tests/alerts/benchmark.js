@@ -10,11 +10,11 @@ function percentile95(samples) {
   return samples[Math.ceil(samples.length * 0.95) - 1].toFixed(2);
 }
 
-function measure(stage, profile, packet) {
+function measure(stage, model, profile, packet) {
   const intervals = [];
   const draws = [];
   const start = performance.now();
-  const duration = stage.configure(profile, packet, true);
+  const duration = stage.configure(model.resolveAlert(profile, packet), true);
   const setup = performance.now() - start;
   return new Promise(resolve => {
     let first, previous;
@@ -71,8 +71,9 @@ async function run() {
     ["Long link", { "profile-url": "https://example.org/".padEnd(360, "a") }]
   ]) {
     output.textContent = [...results, "Running " + label + "…"].join("\n");
-    const sample = { ...profile, values: { ...profile.values, ...overrides } };
-    results.push(label + " · " + await measure(stage, sample, packet));
+    // Use the same reveal for every run, even when the preset chooses randomly.
+    const sample = { ...profile, values: { ...profile.values, qr: "wave", ...overrides } };
+    results.push(label + " · " + await measure(stage, model, sample, packet));
   }
   output.textContent = results.join("\n");
 }

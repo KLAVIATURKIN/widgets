@@ -19,22 +19,25 @@ function delay(mode, x, y, size) {
 function collectModules(matrix, mode) {
   const size = matrix.length;
   const end = size - 7;
-  const modules = new Float32Array(size * size * 3);
+  // Coordinates fit in one byte even on the largest supported grid.
+  const columns = new Uint8Array(size * size);
+  const rows = new Uint8Array(size * size);
+  const starts = new Float32Array(size * size);
   let length = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (!matrix[y][x] || (x < 7 && (y < 7 || y >= end)) || (x >= end && y < 7)) {
         continue;
       }
-      modules[length++] = x;
-      modules[length++] = y;
-      modules[length++] = 0.78 * delay(mode, x, y, size);
+      columns[length] = x;
+      rows[length] = y;
+      starts[length++] = 0.78 * delay(mode, x, y, size);
     }
   }
-  return modules.subarray(0, length);
+  return { columns, rows, starts, length };
 }
 
-export function createQR(canvas) {
+export function createQR(canvas, preview = false) {
   let context, ink, previousURL, bytes, modules, previousMode, margin, lastFrame;
   let size, pending;
 
@@ -122,19 +125,20 @@ export function createQR(canvas) {
 
     // Batch the paths by paint so a dense link never creates thousands of
     // individual gradient fills. Only the wave has a second paint.
+    const { columns, rows, starts, length } = modules;
     const wave = mode === "wave" && time < 1;
     for (let pass = 0; pass <= Number(wave); pass++) {
       context.fillStyle = pass ? colors.tone : ink;
       context.beginPath();
-      for (let i = 0; i < modules.length; i += 3) {
-        const start = modules[i + 2];
+      for (let i = 0; i < length; i++) {
+        const start = starts[i];
         const done = time >= start + 0.22;
         if (time <= start || (wave && done === Boolean(pass))) {
           continue;
         }
         const amount = done ? 1 : reveal(time, start);
-        const x = modules[i];
-        const y = modules[i + 1] + (pass ? 0.85 * (1 - amount) : 0);
+        const x = columns[i];
+        const y = rows[i] + (pass ? 0.85 * (1 - amount) : 0);
         // A small gap keeps neighboring cells distinct, even on dense codes.
         square(x, y, 1, 0.5, amount * 0.94);
       }
@@ -152,6 +156,11 @@ export function createQR(canvas) {
         square(x + 2, y + 2, 3, 0.78, amount);
         context.fill("evenodd");
       }
+    }
+    // A live profile holds the finished bitmap for several seconds. Only
+    // the editor needs the module coordinates while scrubbing backwards.
+    if (!preview && time === 1) {
+      modules = undefined;
     }
   }
 

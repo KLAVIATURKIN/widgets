@@ -21,7 +21,8 @@ test("all event icons seek deterministically and skip redraws when paused", t =>
   });
   const calls = [];
   const context = new Proxy({}, { get: (_, method) => (...args) => calls.push([method, ...args]) });
-  const draw = createSymbol({ width: 90, height: 90, getContext: () => context });
+  const canvas = { width: 1, height: 1, getContext: () => context };
+  const { draw, release } = createSymbol(canvas);
   const colors = { badge: "#111", pill: "#ddd" };
   for (const id of ["follow", "sub", "resub", "raid", "gift", "gift-bomb", "bits"]) {
     function frame(ms) {
@@ -33,7 +34,15 @@ test("all event icons seek deterministically and skip redraws when paused", t =>
     assert.deepEqual(frame(600), []);
     assert.notDeepEqual(frame(900), first);
     assert.deepEqual(frame(600), first);
+    assert.deepEqual([canvas.width, canvas.height], [90, 90]);
+    release();
+    assert.deepEqual([canvas.width, canvas.height], [1, 1]);
+    assert.deepEqual(frame(600), first);
   }
+  draw("follow", 1130, colors);
+  calls.length = 0;
+  draw("follow", 1400, colors);
+  assert.deepEqual(calls, []);
 });
 
 test("the nickname blends every stop with the QR paper and keeps the same colors on night glass", () => {
@@ -71,10 +80,18 @@ function rimFixture() {
         allocations++;
         return { width, height, data: new Uint8ClampedArray(width * height * 4) };
       },
-      putImageData(image, x, y, left, top, width, height) {
-        assert.ok(width <= canvas.width && height <= canvas.height);
+      putImageData(image, x, y, left = 0, top = 0, width = image.width, height = image.height) {
+        assert.ok(left >= 0 && top >= 0);
+        assert.ok(left + width <= canvas.width && top + height <= canvas.height);
         bytes += width * height * 4;
-        canvas.sample = image.data.slice();
+        const length = canvas.width * canvas.height * 4;
+        if (canvas.sample?.length !== length) {
+          canvas.sample = new Uint8ClampedArray(length);
+        }
+        for (let row = top; row < top + height; row++) {
+          const start = (row * image.width + left) * 4;
+          canvas.sample.set(image.data.subarray(start, start + width * 4), start);
+        }
       },
       clearRect() {
         canvas.sample = undefined;
@@ -177,4 +194,33 @@ test("QR work is cancellable, batched and independent of seek direction", t => {
   assert.equal(pending.size, 1);
   qr.release();
   assert.equal(pending.size, 0);
+});
+
+test("partial rim updates leave the same visible pixels as a fresh draw after seeks and mode changes", () => {
+  const running = rimFixture();
+  let time = 0;
+  for (const rim of ["2", "1", "2"]) {
+    const prepare = lights => lights.prepare({ radius: 20, rim }, [98, 125, 176], 350);
+    prepare(running.lights);
+    for (const [width, height] of [[350, 81], [350, 150], [200, 300], [276.75, 186.25], [350, 81]]) {
+      time = (time + 735.25) % 3100;
+      const fresh = rimFixture();
+      prepare(fresh.lights);
+      fresh.lights.draw(time, width, height);
+      running.lights.draw(time, width, height);
+      for (let i = 0; i < running.surfaces.length; i++) {
+        const a = running.surfaces[i];
+        const b = fresh.surfaces[i];
+        for (let j = 0; j < a.width * a.height * 4; j += 4) {
+          const alpha = a.sample?.[j + 3] ?? 0;
+          assert.equal(alpha, b.sample?.[j + 3] ?? 0);
+          if (alpha) {
+            assert.equal(a.sample[j], b.sample[j]);
+            assert.equal(a.sample[j + 1], b.sample[j + 1]);
+            assert.equal(a.sample[j + 2], b.sample[j + 2]);
+          }
+        }
+      }
+    }
+  }
 });

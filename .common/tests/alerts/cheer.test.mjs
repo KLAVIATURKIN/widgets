@@ -5,9 +5,9 @@ import { createCheer } from "../../../alerts/assets/render/cheer.js";
 function fixture(preview) {
   const drawn = [];
   const gif = { naturalWidth: 56, removeAttribute() { delete this.src; } };
-  const canvas = { getContext: () => ({ clearRect() {}, drawImage(image) { drawn.push(image.index); } }) };
+  const canvas = { width: 1, height: 1, getContext: () => ({ clearRect() {}, drawImage(image) { drawn.push(image.index); } }) };
   const slot = { dataset: {}, querySelector: key => key === "img" ? gif : canvas };
-  return { cheer: createCheer(slot, preview), gif, drawn, view: () => slot.dataset.view };
+  return { cheer: createCheer(slot, preview), gif, drawn, canvas, view: () => slot.dataset.view };
 }
 
 test("live playback loads one selected Twitch GIF, releases it and keeps a local fallback", async () => {
@@ -67,14 +67,16 @@ test("leaving Bits cancels a pending preview without loading a stale fallback GI
 test("preview follows the requested GIF time, skips repeated frames and releases the decoder", async t => {
   const closed = mockDecoder(t);
   t.mock.method(globalThis, "fetch", async () => new Response(new Uint8Array([0])));
-  const { cheer, drawn, view } = fixture(true);
+  const { cheer, drawn, view, canvas } = fixture(true);
   await cheer.prepare(100);
   assert.equal(view(), "frames");
+  assert.deepEqual([canvas.width, canvas.height], [56, 56]);
   for (const time of [0, 90, 100, 105, 50, 350, 400]) {
     cheer.draw(time);
   }
   assert.deepEqual(drawn, [0, 1, 0, 1, 0]);
   cheer.release();
   assert.deepEqual(closed, ["decoder", 0, 1]);
+  assert.deepEqual([canvas.width, canvas.height], [1, 1]);
   assert.equal(view(), "symbol");
 });

@@ -12,7 +12,7 @@ function startLive(model, stage, params, schema) {
   function onPacket(packet) {
     const profile = model.match(profiles, packet);
     if (profile?.enabled) {
-      player.show(profile, packet);
+      player.show(model.resolveAlert(profile, packet));
     }
   }
 
@@ -52,7 +52,7 @@ async function start() {
       onConfigure({ query, profileId, packet, trigger }) {
         const profiles = model.read(new URLSearchParams(query));
         const profile = profiles.find(candidate => candidate.id === profileId);
-        if (!profile?.enabled || !packet || !stage.configure(profile, packet, trigger)) {
+        if (!profile?.enabled || !packet || !stage.configure(model.resolveAlert(profile, packet), trigger)) {
           stage.hide();
         }
       },
