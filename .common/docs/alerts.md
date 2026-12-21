@@ -1,6 +1,6 @@
 # alerts
 
-Alerts is a transparent OBS Browser Source. Each event can show **Event**, **Details** and **QR profile** in that order. All three are on by default and play for 13 seconds in total. Turning off a card removes its time and transition. A new event with at least one displayable card replaces the active alert.
+Alerts is a transparent OBS Browser Source. Each event can show **Event**, **Details** and **QR profile** in that order. The full sequence takes 13 seconds. Follow starts with only **Event**. Sub and ReSub show **Event** and **Details**. Raid uses all three. Gift, Gift Bomb and Bits start disabled. Turning off a card removes its time and transition. A new event with at least one displayable card replaces the active alert.
 
 ## Set up
 
@@ -9,17 +9,27 @@ Alerts is a transparent OBS Browser Source. Each event can show **Event**, **Det
 3. Enable the Streamer.bot WebSocket server. In **Streamer.bot**, set **IP**, **Port** and **Event source**. The default endpoint is `ws://127.0.0.1:8080/`. The shared connection does not support a password.
 4. Copy the Browser Source URL from the top of the editor into OBS. Leave **Local file** off and size the source to the scene. The widget is hidden until an enabled event arrives.
 
-For a local preview without Streamer.bot, run `python -m http.server 7474 --bind 127.0.0.1` from the repository root and open [the local settings page](http://127.0.0.1:7474/alerts/settings/index.html). The preview, fonts and QR generator work offline.
+For a local preview without Streamer.bot, run `python -m http.server 7474 --bind 127.0.0.1` from the repository root and open [the local settings page](http://127.0.0.1:7474/alerts/settings/index.html). The preview, fonts and QR generator work offline. Remote avatars and Twitch GIFs use local fallbacks when offline.
 
 ## Configure an event
 
-Open an event card with its pencil. Each event stores its own settings.
+Open an event card with its pencil. Each event stores its own settings. The default top-right anchor sits 15 px from the top and 25 px from the right. The default outer sizes are 350 × 81 px for Event, 350 × 150 px for Details and 200 × 300 px for QR profile. Clear a dimension for automatic sizing.
 
 - **Theme** controls how the card uses the accent. Expand it for the material, edge inset, corner radius, separate outer and inner transparency, entrance and exit direction and edge lights. Surface transparency leaves text, the event badge, avatar and QR opaque.
 - **Corner radius** under **Theme** sets the outer radius in pixels. The edge lights follow the contour. Inner panels, detail cells and the event badge scale their corners with it. Set it to zero for square corners.
 - **Accent** follows the selected theme until you choose a color. Use **Use theme color** to restore inheritance. An event binding takes priority when the packet contains a valid `#RRGGBB` value. Otherwise the manual color or theme applies.
 - Expand **Font** to change size and weight. The four typefaces are bundled with the widget.
 - **Position** pins the top left, center or right of the outer card while it changes size. Expand it to set the top offset. At either corner a second offset moves the card away from the selected side. Center ignores the saved side offset. When the source is small, the card and offsets scale together to fit the full sequence.
+
+## Animated icons and Bits
+
+The heart, stars, rocket and gifts follow the alert timeline. Pause, rewind or use half speed to inspect their motion.
+
+Enable **Bits** in the event list, then open **Bits → Twitch Cheermotes**. The widget reads `args.bits` from an Action packet or `bits` from the native Cheer event data. Editing a detail cell does not change the icon.
+
+The default [Twitch Cheer](https://dev.twitch.tv/docs/api/reference/bits) GIFs start at 1 (gray), 100 (purple), 1,000 (teal), 5,000 (blue), 10,000 (red) and 100,000 (gold) Bits. Set a minimum for each colored GIF or enter zero to skip it. The highest minimum reached wins. If two minimums match, the higher original Twitch tier wins. Gray covers smaller positive amounts.
+
+Only the selected GIF loads from Twitch. The editor follows the timeline when the browser can decode its frames. Otherwise the GIF plays independently, as in OBS. A local animated diamond appears if the amount is missing or invalid, the GIF cannot load or **Twitch Cheermotes** is off.
 
 ## Choose the cards
 
@@ -55,7 +65,7 @@ Scrub to the corresponding card to check the layout. Copy the updated URL into O
 ## Add a wide message
 
 1. Under **Details → Detail cells**, turn on **Wide message**. This adds a full-width row below the two or four cells. It displays up to three lines and takes up no space when the text is blank.
-2. Expand **Wide message** and use **{}** next to **Message** to select the text. Action packets use `args.message` by default. You can type a fallback for missing or blank text, or remove the binding to use fixed text.
+2. Expand **Wide message** and use **{}** next to **Message** to select the text. Follow uses `args.broadcasterDescription` when you enable Details. Other events use `args.message` by default. You can type a fallback for missing or blank text, or remove the binding to use fixed text.
 3. For optional visibility rules, use **{}** on the **Wide message** switch. Select a JSON field, choose **ifNotEmpty** or **ifEmpty** and click **Apply**. The condition and displayed text can use different fields. Applying a rule enables the switch. Switching it off keeps the rule but hides the row.
 
 For example, use **ifNotEmpty** on `args.message` to show a viewer's message only when provided. For a notice when a message is missing, choose **ifEmpty** and type fallback text. Missing fields, null and whitespace-only strings count as empty. Zero and false count as values.
@@ -70,7 +80,7 @@ Drag the timeline to pause on any frame. Use the play/pause and replay icons or 
 
 ### Forward multiple triggers with one Action
 
-1. In Alerts settings, set **Streamer.bot → Event source** to **Action** and copy the updated Browser Source URL into OBS. This prevents a second alert from the native feed. The default **Both** accepts Action packets and native Twitch events. **Native** alone accepts Twitch Follow, Sub, ReSub, Raid, GiftSub, GiftBomb and Cheer.
+1. In Alerts settings, set **Streamer.bot → Event source** to **Action** and copy the updated Browser Source URL into OBS. This prevents a second alert from the native feed. **Action** is the default for Alerts. **Both** accepts Action packets and native Twitch events. **Native** alone accepts Twitch Follow, Sub, ReSub, Raid, GiftSub, GiftBomb and Cheer.
 2. In Streamer.bot, create one Action and add the events you want to its **Triggers** list. Each trigger runs the same code. Add any sub-actions that supply extra fields before the sender.
 3. Under **Sub-Actions**, add **Core → C# → Execute C# Code**. Replace the editor contents with the code below and click **Save and Compile**.
 
@@ -147,7 +157,7 @@ With the settings page open, fire one of the configured triggers. Open **Streame
 
 For a quick check, use **Test Trigger** on Twitch Follow. The inspector should show **Action / widgets.alerts** with `eventName` set to `Follow`. It displays the decoded packet from `General.Custom`. Both `CPH.WebsocketBroadcastString(json)` and `CPH.WebsocketBroadcastJson(json)` work. Call only one per alert. If the inspector still shows a sample after updating, reload the settings page without cache and check the WebSocket endpoint and **Event source**. Copy the current URL into OBS and refresh the Browser Source.
 
-When a Follow packet includes `args.user` and `args.userName`, Alerts can use them for the display name and Twitch login. If the default detail cells are empty, try binding **Channel** to `args.broadcastUser` and a cell titled **Queued at** to `args.actionQueuedAt` when present. Queue time can differ from the actual follow time.
+When a Follow packet includes `args.user` and `args.userName`, Alerts can use them for the display name and Twitch login. If you enable Details for Follow, the first cell shows `args.actionQueuedAt` as `HH:mm`. The second starts with the fixed text `326`. To show a channel name, bind it to `args.broadcastUser` instead. Queue time can differ from the actual follow time.
 
 - The seven Twitch events in the switch use the built-in cards automatically.
 - For a Twitch reward, use **Add event** and enter its title, for example `Golden Reward`.

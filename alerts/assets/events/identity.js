@@ -1,12 +1,5 @@
+import { cheerTier } from "./cheer.js";
 import { formatDate } from "../runtime.js";
-
-const icons = {
-  raid: "M2 9L12 2l10 7v11h-7v-7H9v7H2z",
-  sub: "M12 1l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z",
-  follow: "M12 22L2 12C-5 3 7-2 12 5 17-2 29 3 22 12Z",
-  gift: "M2 9h20v4H2zm2 5h7v8H4zm9 0h7v8h-7zM11 8C-1 8 5-4 12 5 19-4 25 8 13 8z",
-  bits: "M12 1L2 15l10 8 10-8z"
-};
 
 function firstText(...values) {
   for (const value of values) {
@@ -50,11 +43,10 @@ export function identity(profile, packet, style = profile.values ?? {}) {
     webURL(person.profileImageUrl ?? data.profileImageUrl ?? data.avatarUrl, true);
   const link = style["profile-url"]?.trim();
   const url = link ? webURL(link) : login && "https://twitch.tv/" + login;
-  const icon = { resub: "sub", "gift-bomb": "gift" }[profile.id] ?? profile.id;
   return {
     name: anonymous ? "Anonymous" : display || login || profile.name,
     badge: profile.name,
-    icon: icons[icon] ?? icons.sub,
+    cheer: profile.id === "bits" ? cheerTier(data.bits, style) : undefined,
     avatar: anonymous ? "" : image,
     url: anonymous ? "" : url,
     meta: anonymous ? "" : [date, id && "ID " + id].filter(Boolean).join("  ·  ")

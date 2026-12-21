@@ -267,3 +267,23 @@ test("long QR destinations use larger level Q codes without truncating UTF-8 dat
   assert.equal(hash, "fbfb27df798a76492fbc5a897ac98dcdbf993ba5addaa98be174e32b74585747");
   assert.equal(profileMatrix("https://example.com/".padEnd(360, "界")).length, 145);
 });
+
+test("the 81 px event keeps the panel, badge, avatar and nickname fixed as Details opens", () => {
+  const style = {
+    padding: 5, details: "2", position: "top-right", direction: "right", qr: "random",
+    "event-width": 350, "event-height": 81, "details-width": 350, "details-height": 150
+  };
+  const cards = cardGeometry(style);
+  const plan = createSequence(style, true);
+  const motion = chooseMotion();
+  const before = layout(plan.detailsStart - 1, style, plan, motion, cards);
+  assert.equal(cards.grid.header, 71);
+  for (let ms = plan.detailsStart; ms <= plan.detailsStart + 740; ms += 5) {
+    const frame = layout(ms, style, plan, motion, cards);
+    for (const key of ["panelHeight", "panelTop", "panelWidth", "header", "headerScale", "avatarX", "avatarY"]) {
+      assert.equal(frame[key], before[key], key + " at " + ms);
+    }
+    assert.equal(frame.panelTop + frame.panelHeight / 2, 40.5);
+  }
+  assert.equal(layout(plan.detailsStart + 740, style, plan, motion, cards).height, 150);
+});

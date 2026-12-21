@@ -27,7 +27,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .id{left:0;top:0;z-index:3;white-space:nowrap;letter-spacing:-.04em;font-size:var(--name-size);width:max-content;line-height:1.26}
 .id span{display:block;padding:2px 3px;background:linear-gradient(110deg,var(--nickname)) var(--flow) 50% / 270% 100% no-repeat;background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-stroke:calc(.012em + .033em * var(--blend) + var(--stroke)) transparent}
 .event{height:44px;top:50%;transform-origin:right center;width:max-content;display:flex;align-items:center;gap:8px;white-space:nowrap;border-radius:calc(var(--radius) * 22 / 34);padding:0 16px;font-size:var(--event-size);background:var(--pill);color:var(--badge)}
-.event svg{width:21px;height:21px;fill:currentColor}
+.event-icon{width:30px;height:30px;flex:none;position:relative}
+.event-icon>*{position:absolute;inset:0;width:100%;height:100%}
+.event-icon[data-cheer=true]{width:32px;height:32px}
+.event-icon:not([data-view=gif]) img,.event-icon:not([data-view=frames]) .cheer-frames,
+.event-icon:is([data-view=gif],[data-view=frames]) .symbol{display:none}
 .info{left:calc(var(--pad) + 1px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 0;gap:8px;white-space:nowrap}
 .well{width:100%;min-width:0;height:100%;border-radius:calc(var(--radius) * 20 / 34);position:relative;padding:0 calc(17px * var(--cell-scale));color:var(--welltext);display:flex;flex-direction:column;justify-content:center;gap:calc(3px * var(--cell-scale));overflow:hidden;text-shadow:var(--shadow)}
 .well:before,.well:after{content:'';position:absolute;inset:0;border-radius:inherit}
@@ -68,7 +72,6 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .shell[data-position="top-right"]{left:auto;right:var(--side);transform-origin:top right}
 .face img,.face svg{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
 .event{max-width:185px}
-.event svg{flex:none}
 .event span,.well span,.well b,.mark div,.mark small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .event span{min-width:0}
 .id{max-width:520px}
@@ -80,6 +83,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .shell[data-highlight="card-event"][data-stage="event"],
 .shell[data-highlight="card-details"][data-stage="details"],
 .shell[data-highlight="card-profile"][data-stage="profile"],
+.shell[data-highlight="event-icon"]:not([data-stage="profile"]) .event-icon,
 .shell[data-highlight="avatar"] .face,
 .shell[data-highlight="nickname"] .id,
 .shell[data-highlight="meta"] .outer:has(.inner.profile) .mark small,

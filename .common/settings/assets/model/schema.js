@@ -20,12 +20,12 @@ const presentation = {
 const connectionGroup = {
   id: "connection",
   label: "Streamer.bot",
-  icon: "⌁",
-  fields: connectionFields.map((field) => ({ ...field, ...presentation[field.id] }))
+  icon: "⌁"
 };
 
 export function settingsGroups(schema) {
-  return [...schema.groups.filter((group) => group.id !== "connection"), connectionGroup];
+  const fields = connectionFields(schema).map(field => ({ ...field, ...presentation[field.id] }));
+  return [...schema.groups.filter(group => group.id !== "connection"), { ...connectionGroup, fields }];
 }
 
 // Validate all nested field IDs before a sidebar or socket uses the schema.

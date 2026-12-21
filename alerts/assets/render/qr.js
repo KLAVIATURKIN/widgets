@@ -135,20 +135,8 @@ export function createQR(canvas) {
         const amount = done ? 1 : reveal(time, start);
         const x = modules[i];
         const y = modules[i + 1] + (pass ? 0.85 * (1 - amount) : 0);
-        // At this density the former rounding was a fraction of a
-        // display pixel. Square modules keep the path cheap and legible.
-        if (size > 53) {
-          const offset = margin + (1 - amount) / 2;
-          let width = amount;
-          // Adjacent, fully revealed modules form a single scanline run.
-          while (done && modules[i + 3] === x + width && modules[i + 4] === y && time >= modules[i + 5] + 0.22) {
-            i += 3;
-            width++;
-          }
-          context.rect(x + offset, y + offset, width, amount);
-        } else {
-          square(x, y, 1, 0.28, amount);
-        }
+        // A small gap keeps neighboring cells distinct, even on dense codes.
+        square(x, y, 1, 0.5, amount * 0.94);
       }
       context.fill();
     }

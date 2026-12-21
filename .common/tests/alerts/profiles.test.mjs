@@ -99,12 +99,12 @@ test("binding a choice accepts only available options and clamps numeric setting
   assert.equal(style.theme, "board");
   const fallback = model.resolve(profile, action("Sub", { count: 3, pad: "abc", theme: "unknown" }));
   assert.equal(fallback.details, "2");
-  assert.equal(fallback.padding, 9);
+  assert.equal(fallback.padding, 5);
   assert.equal(fallback.theme, "lilac");
 });
 
 test("the shared socket routes native and Action frames without playing disabled events", () => {
-  const state = editor("follow.enabled=false");
+  const state = editor("follow.enabled=false&bits.enabled=true");
   const changes = [];
   const events = createEventController(settings, state, {
     inspect() {},
@@ -144,7 +144,7 @@ test("the shared socket routes native and Action frames without playing disabled
   stop();
   socket.receive({ type: "widgets.alerts", eventName: "Sub", args: {} });
   assert.deepEqual(changes, [["raid", false], ["raid", true], ["bits", true]]);
-  assert.equal(state.toURL().search, "?follow.enabled=false");
+  assert.equal(state.toURL().search, "?follow.enabled=false&bits.enabled=true");
 });
 
 test("anonymous or unusable accounts have no QR destination", () => {
@@ -201,7 +201,7 @@ test("the wide switch and its independent message and visibility bindings surviv
   restored.values.wide = false;
   assert.equal(resolve("Hello").wide, false);
   assert.deepEqual(model.getBinding(restored, "wide"), rule);
-  assert.equal(state.profileFor("follow").values.wide, false);
+  assert.equal(state.profileFor("follow").values.wide, true);
   restored.values.wide = true;
   model.setBinding(restored, "wide", { ...rule, op: "ifEmpty" });
   assert.equal(resolve("").wide, true);
@@ -223,7 +223,7 @@ test("position and radius changes stay local to the configured event", () => {
   const raid = state.profileFor("raid");
   assert.equal(raid.values.radius, 0);
   assert.equal(model.resolve(raid, action("Raid", { rounding: 80 })).radius, 48);
-  assert.equal(state.profileFor("follow").values.radius, 34);
+  assert.equal(state.profileFor("follow").values.radius, 20);
   state.replace(state.toURL().searchParams);
   const values = state.profileFor("raid").values;
   assert.equal(values.position, "top-right");
@@ -266,7 +266,7 @@ test("all three cards share a single nickname, avatar and binding per event, inc
 
 test("QR link, date, ID and reveal settings work with or without a Twitch login", () => {
   const state = editor(new URLSearchParams({
-    "sub.qr": "mosaic", "sub.show-event": "false", "sub.show-details": "false",
+    "sub.show-profile": "true", "sub.qr": "mosaic", "sub.show-event": "false", "sub.show-details": "false",
     "sub.profile-url": "https://example.org/fallback", "sub.profile-date": "Today", "sub.profile-id": "001",
     "bind.sub.profile-url": "event.args.link", "bind.sub.profile-date": "event.args.date",
     "bind.sub.profile-id": "event.args.id"
@@ -304,7 +304,7 @@ test("stage gates and sizes use the same event data for preview and live alerts"
     assert.equal(sequence.duration, message ? 13000 : 11250);
     assert.equal(model.previewTiming(raid, packet).duration, sequence.duration);
     assert.equal(style["event-width"], 600);
-    assert.equal(style["event-height"], null);
+    assert.equal(style["event-height"], 81);
     assert.equal(style["details-width"], 720);
     assert.equal(style["details-height"], 480);
     assert.equal(style["profile-height"], 510);
@@ -466,4 +466,79 @@ test("a typed fallback keeps the default createdAt binding without duplicating i
   const render = args => model.resolve(profile, action("Raid", args))["profile-date"];
   assert.equal(render({ createdAt: "2020-03-05T05:23:02Z" }), "03.2020");
   assert.equal(render({}), "Unknown");
+});
+
+test("the Alerts preset is the reset state, including disabled events and per-event bindings", () => {
+  const state = editor();
+  assert.equal(state.getValue("source"), "action");
+  assert.equal(state.toURL().search, "");
+  const profiles = state.getProfiles();
+  assert.deepEqual(profiles.filter(p => p.enabled).map(p => p.id), ["follow", "sub", "resub", "raid"]);
+  for (const { id, values: v } of profiles) {
+    assert.deepEqual([v.position, v["top-offset"], v["side-offset"], v.direction], ["top-right", 15, 25, "right"]);
+    assert.deepEqual([v.radius, v.outside, v.inside, v.padding], [20, 30, 30, id === "follow" ? 0 : 5]);
+    assert.deepEqual([v["event-width"], v["event-height"], v["details-width"], v["details-height"],
+      v["profile-width"], v["profile-height"]], [350, 81, 350, 150, 200, 300]);
+    assert.equal(v["show-details"], id !== "follow");
+    assert.equal(v["show-profile"], id === "raid");
+    assert.equal(v.qr, id === "bits" ? "wave" : "random");
+    assert.equal(v.rim, ["follow", "sub"].includes(id) ? "0" : "2");
+    assert.equal(v.size, ["follow", "sub"].includes(id) ? 85 : 100);
+  }
+  const args = { actionQueuedAt: "2026-12-17T20:15:27.5074547+01:00", broadcasterDescription: "Stream",
+    tier: "Prime", monthStreak: 6, color: "#cc1122", viewers: 90, game: "Music" };
+  const get = id => model.resolve(state.profileFor(id), action(id, args));
+  assert.equal(get("follow")["value-1"], "20:15");
+  assert.equal(get("follow")["value-2"], "326");
+  assert.equal(get("follow").message, "Stream");
+  assert.equal(get("sub")["value-1"], "2026-12-17 22:15");
+  assert.equal(get("sub")["value-2"], "Prime");
+  assert.equal(get("resub").color, "#cc1122");
+  assert.equal(get("resub")["value-1"], "6");
+  assert.equal(get("raid")["value-2"], "Music");
+});
+
+test("clearing a preset dimension selects Auto and enabling Bits survives an OBS URL round trip", () => {
+  const state = editor("source=both&bits.enabled=true");
+  const raid = state.profileFor("raid");
+  const scope = createFieldScope(raid);
+  const event = scope.scopeField(model.fields.find(f => f.id === "show-event"));
+  scope.setValue(event.children.fields.find(f => f.valueKey === "event-height"), null);
+  const url = state.toURL();
+  assert.equal(url.searchParams.get("raid.event-height"), "auto");
+  state.replace(url.searchParams);
+  assert.equal(state.getValue("source"), "both");
+  assert.equal(state.profileFor("bits").enabled, true);
+  assert.equal(state.profileFor("raid").values["event-height"], null);
+  state.replace(new URLSearchParams());
+  assert.equal(state.profileFor("bits").enabled, false);
+  assert.equal(state.profileFor("raid").values["event-height"], 81);
+});
+
+test("only Bits has Cheermote thresholds and the amount is independent of the detail cells", () => {
+  const state = editor("bits.enabled=true&bits.show-details=false&bind.bits.value-1=event.args.other");
+  const bits = state.profileFor("bits");
+  const tier = amount => model.resolveAlert(bits, action("Bits", { bits: amount, other: 99999 })).user.cheer;
+  for (const [amount, expected] of [[1, 1], [99, 1], ["100", 100], [999, 100], [1000, 1000], [4999, 1000],
+    [5000, 5000], [9999, 5000], [10000, 10000], [99999, 10000], [100000, 100000], [250000, 100000]]) {
+    assert.equal(tier(amount), expected);
+  }
+  for (const amount of [0, -1, 1.5, true, "123abc", undefined, null]) {
+    assert.equal(tier(amount), undefined);
+  }
+  const native = protocol.normalize({ event: { source: "Twitch", type: "Cheer" }, data: { bits: 5500 } }, "native");
+  assert.equal(model.resolveAlert(bits, native).user.cheer, 5000);
+  for (const profile of state.getProfiles()) {
+    assert.equal(model.fieldsFor(profile.id).some(f => f.id === "bits-cheermotes"), profile.id === "bits");
+    assert.equal(Object.hasOwn(profile.values, "bits-min-100"), profile.id === "bits");
+  }
+  Object.assign(bits.values, { "bits-min-100": 50, "bits-min-1000": 0, "bits-min-5000": 200 });
+  assert.equal(tier(50), 100);
+  assert.equal(tier(200), 5000);
+  assert.equal(tier(1000), 5000);
+  const url = state.toURL();
+  state.replace(url.searchParams);
+  assert.deepEqual(state.profileFor("bits").values, bits.values);
+  bits.values["bits-cheermotes"] = false;
+  assert.equal(tier(5000), undefined);
 });

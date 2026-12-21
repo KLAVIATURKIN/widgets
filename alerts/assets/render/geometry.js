@@ -19,7 +19,9 @@ export function cardGeometry(style, dense = false) {
   const event = cardSize(style, "event", 456, 96);
   const details = cardSize(style, "details", 456, naturalHeight);
   const profile = cardSize(style, "profile", 222, 340);
-  const header = (details.height - 2 * pad) * 96 / naturalHeight;
+  // Keep the shared header on the same pixel grid as the event card. A
+  // fractional height can move the 50%-centered badge by a whole pixel.
+  const header = Math.round((details.height - 2 * pad) * 96 / naturalHeight);
   const gridWidth = details.width - 2 * pad - 2;
   const rowHeight = (details.height - 2 * pad - header - 18 - (rows - 1) * 8) / rows;
   const cellScale = Math.min(gridWidth / 454, rowHeight / 76);

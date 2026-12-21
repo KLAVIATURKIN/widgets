@@ -2,14 +2,16 @@ import { formatDate } from "./date.js";
 
 export { formatDate };
 
-export const connectionFields = [
-  { id:"host", type:"input-field", format:"text", validate:"ipv4", default:"127.0.0.1", variable:false },
-  { id:"port", type:"input-field", format:"number", min:1, max:65535, step:1, default:8080, variable:false },
-  { id:"source", type:"switch", default:"both", options:["both","native","action"].map(value => ({ value })) }
-];
+export function connectionFields(schema) {
+  return [
+    { id:"host", type:"input-field", format:"text", validate:"ipv4", default:"127.0.0.1", variable:false },
+    { id:"port", type:"input-field", format:"number", min:1, max:65535, step:1, default:8080, variable:false },
+    { id:"source", type:"switch", default:schema.eventSource ?? "both", options:["both","native","action"].map(value => ({ value })) }
+  ];
+}
 
 export function widgetFields(schema) {
-  return [...flatten(schema.groups.filter(group => group.id !== "connection")), ...connectionFields];
+  return [...flatten(schema.groups.filter(group => group.id !== "connection")), ...connectionFields(schema)];
 }
 
 export function flatten(groups) {
@@ -142,6 +144,9 @@ export function literal(f, value) {
     if (value === true || value === "true") return true;
     if (value === false || value === "false") return false;
   } else if (f.type === "input-field" && f.format === "number") {
+    if (f.auto != null && (value === null || value === "auto")) {
+      return null;
+    }
     if ((typeof value === "string" && value.trim() !== "") || typeof value === "number") {
       const n = Number(value);
       if (Number.isFinite(n)) return Math.max(f.min ?? -Infinity, Math.min(f.max ?? Infinity, f.step === 1 ? Math.round(n) : n));

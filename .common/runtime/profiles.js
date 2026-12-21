@@ -14,11 +14,7 @@ function supportsBinding(field) {
     (field.type === "input-field" && field.format === "number" && field.variable === true);
 }
 
-// Both the editor and the overlay read the same event defaults, bindings and URL.
-export function createProfiles(schema, { effectList } = {}) {
-  const { builtIn, fields, previewTarget } = schema.eventProfiles;
-  const { protocol, sample } = createEventProtocol(schema.eventProfiles);
-  const byId = new Map(builtIn.map(profile => [profile.id, profile]));
+function fieldSet(fields) {
   // An alias creates a second control, never a second URL value or binding.
   const valueFields = flatten([{ fields }]).filter(field => !field.sharedField);
   const bindingKeys = new Set(valueFields.filter(supportsBinding).map(field => field.id));
@@ -28,9 +24,23 @@ export function createProfiles(schema, { effectList } = {}) {
   ).map(field => field.id));
   const ownedKeys = new Set(["name", "enabled", ...valueFields.map(field => field.id)]);
   const defaults = Object.fromEntries(valueFields.map(field => [field.id, field.default]));
+  return { fields, valueFields, bindingKeys, textFields, conditions, ownedKeys, defaults };
+}
+
+// Both the editor and the overlay read the same event defaults, bindings and URL.
+export function createProfiles(schema, { effectList } = {}) {
+  const { builtIn, fields, previewTarget } = schema.eventProfiles;
+  const { protocol, sample } = createEventProtocol(schema.eventProfiles);
+  const byId = new Map(builtIn.map(profile => [profile.id, profile]));
+  // Compile shared cards once. Only events with extra cards need a separate layout.
+  const shared = fieldSet(fields);
+  const extended = new Map(builtIn.filter(spec => spec.fields).map(spec =>
+    [spec.id, fieldSet([...fields, ...spec.fields])]
+  ));
+  const forEvent = id => extended.get(id) ?? shared;
 
   function initialValues(spec) {
-    return { ...defaults, ...spec?.defaults, ...(spec?.color && { color: spec.color }) };
+    return { ...forEvent(spec?.id).defaults, ...spec?.defaults, ...(spec?.color && { color: spec.color }) };
   }
 
   function initialBindings(spec) {
@@ -49,6 +59,7 @@ export function createProfiles(schema, { effectList } = {}) {
   function readProfile(id, params) {
     const spec = byId.get(id);
     const prefix = id + ".";
+    const { valueFields, bindingKeys, conditions, textFields } = forEvent(id);
     const values = initialValues(spec);
     for (const field of valueFields) {
       const raw = params.get(prefix + field.id);
@@ -80,7 +91,7 @@ export function createProfiles(schema, { effectList } = {}) {
       id,
       name: spec?.label ?? params.get(prefix + "name"),
       builtIn: Boolean(spec),
-      enabled: params.get(prefix + "enabled") !== "false",
+      enabled: literal({ type: "checkbox", default: spec?.enabled ?? true }, params.get(prefix + "enabled")),
       values,
       bindings,
       effects: effectList?.read(params, prefix) ?? []
@@ -118,6 +129,7 @@ export function createProfiles(schema, { effectList } = {}) {
       return false;
     }
     const [, binding, id, prop] = match;
+    const { bindingKeys, ownedKeys } = forEvent(id);
     return (byId.has(id) || CUSTOM_ID.test(id)) && (binding ? bindingKeys : ownedKeys).has(prop);
   }
 
@@ -129,18 +141,19 @@ export function createProfiles(schema, { effectList } = {}) {
     }
     for (const profile of profiles) {
       const spec = byId.get(profile.id);
+      const { valueFields, bindingKeys } = forEvent(profile.id);
       const baseline = initialValues(spec);
       const prefix = profile.id + ".";
       if (!spec) {
         params.set(prefix + "name", profile.name);
       }
-      if (!profile.enabled) {
-        params.set(prefix + "enabled", "false");
+      if (profile.enabled !== (spec?.enabled ?? true)) {
+        params.set(prefix + "enabled", String(profile.enabled));
       }
       for (const field of valueFields) {
         const value = profile.values[field.id];
         if (value !== baseline[field.id]) {
-          params.set(prefix + field.id, String(value));
+          params.set(prefix + field.id, value === null && field.auto != null ? "auto" : String(value));
         }
       }
       effectList?.write(params, prefix, profile.effects);
@@ -148,7 +161,7 @@ export function createProfiles(schema, { effectList } = {}) {
       for (const field of bindingKeys) {
         const binding = profile.bindings[field];
         const key = binding?.op ? encodeCondition(binding) : binding && encodeTextBinding(binding);
-        if (key !== fallback[field]) {
+        if (key !== (fallback[field] ?? undefined)) {
           // Explicitly clearing a default binding must survive copying the URL.
           params.set("bind." + prefix + field, key ?? "");
         }
@@ -187,7 +200,7 @@ export function createProfiles(schema, { effectList } = {}) {
   }
 
   function resolveProfile(profile, packet) {
-    const style = resolve(valueFields, schema, profile, packet);
+    const style = resolve(forEvent(profile.id).valueFields, schema, profile, packet);
     if (effectList) {
       style.effects = effectList.resolve(profile.effects, packet);
     }
@@ -195,10 +208,11 @@ export function createProfiles(schema, { effectList } = {}) {
   }
 
   function getBinding(profile, field) {
-    return bindingKeys.has(field) ? profile.bindings[field] : effectList?.getBinding(profile, field);
+    return forEvent(profile.id).bindingKeys.has(field) ? profile.bindings[field] : effectList?.getBinding(profile, field);
   }
 
   function setBinding(profile, field, binding) {
+    const { bindingKeys, conditions, textFields } = forEvent(profile.id);
     if (!bindingKeys.has(field)) {
       return effectList?.setBinding(profile, field, binding);
     }
@@ -220,7 +234,7 @@ export function createProfiles(schema, { effectList } = {}) {
   }
 
   return {
-    fields, previewTarget, effectList, read, write, add, match, resolve: resolveProfile,
+    fields, fieldsFor: id => forEvent(id).fields, previewTarget, effectList, read, write, add, match, resolve: resolveProfile,
     sample, protocol, nameAvailable, getBinding, setBinding, maxCustom: MAX_CUSTOM, maxName: MAX_NAME
   };
 }

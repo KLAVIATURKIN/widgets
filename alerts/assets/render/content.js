@@ -83,7 +83,6 @@ export function createContent(shell) {
     }
     nickname.firstElementChild.textContent = user.name;
     badge.querySelector("span").textContent = user.badge;
-    badge.querySelector("path").setAttribute("d", user.icon);
     const next = user.avatar || twitchAvatar;
     if (next !== source) {
       source = next;

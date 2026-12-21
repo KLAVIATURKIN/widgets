@@ -3,9 +3,9 @@ import { connect, connectionFields, decode, listenToEditor } from "./assets/runt
 import { createStage } from "./assets/render/stage.js";
 import { createPlayer } from "./assets/animation/player.js";
 
-function startLive(model, stage, params) {
+function startLive(model, stage, params, schema) {
   const profiles = model.read(params);
-  const endpoint = decode(connectionFields, params).values;
+  const endpoint = decode(connectionFields(schema), params).values;
   const player = createPlayer(stage);
   let disconnect;
 
@@ -45,8 +45,9 @@ async function start() {
   }
   const schema = await response.json();
   const model = createEventProfiles(schema);
-  const stage = createStage(document.querySelector(".shell"), model);
-  if (params.get("preview") === "1" && parent !== window) {
+  const preview = params.get("preview") === "1" && parent !== window;
+  const stage = createStage(document.querySelector(".shell"), model, preview);
+  if (preview) {
     listenToEditor({
       onConfigure({ query, profileId, packet, trigger }) {
         const profiles = model.read(new URLSearchParams(query));
@@ -59,7 +60,7 @@ async function start() {
       onHighlight: stage.highlight
     });
   } else {
-    startLive(model, stage, params);
+    startLive(model, stage, params, schema);
   }
 }
 

@@ -48,5 +48,5 @@ export function createProfileFields(
     expanded,
     openPicker
   });
-  return model.fields.map((field) => renderer.renderField(scope.scopeField(field)));
+  return model.fieldsFor(profile.id).map((field) => renderer.renderField(scope.scopeField(field)));
 }

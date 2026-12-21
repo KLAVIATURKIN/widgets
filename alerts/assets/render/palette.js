@@ -104,5 +104,5 @@ export function applyPalette(shell, style, themeColor) {
   shell.classList.toggle("dark-info", !night && (porcelain || bubble));
   shell.classList.toggle("dark-name", !lightName);
   shell.classList.toggle("dark-link", !night && !board);
-  return { nickname, tone, paper, ink: dark, mid: shade(0.62), edge: rgb(night || board ? tint(0.21) : shade(0.32)) };
+  return { nickname, tone, paper, badge: colors.badge, pill: colors.pill, ink: dark, mid: shade(0.62), edge: rgb(night || board ? tint(0.21) : shade(0.32)) };
 }

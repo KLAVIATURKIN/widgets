@@ -1,6 +1,7 @@
 {
   "version": 1,
   "name": "alerts",
+  "eventSource": "action",
   "previewTimeline": {
     "duration": 13000,
     "initial": 2800
@@ -23,20 +24,27 @@
         "defaults": {
           "title-1": "Followed at",
           "title-2": "Channel",
-          "title-3": "Login"
+          "title-3": "Login",
+          "rim": "0",
+          "size": 85,
+          "padding": 0,
+          "show-details": false,
+          "value-2": "326",
+          "wide": true
         },
         "bindings": {
-          "value-1": "followedAt",
-          "value-2": "broadcaster.name",
+          "value-1": "event.args.actionQueuedAt|HH:mm",
+          "value-2": null,
           "value-3": "channel",
           "value-4": "userId",
-          "message": "message"
+          "message": "event.args.broadcasterDescription"
         },
         "sampleArgs": {
           "followedAt": "18:32",
           "broadcaster": {
             "name": "Streamer"
-          }
+          },
+          "broadcasterDescription": "Welcome to the channel!"
         }
       },
       {
@@ -44,19 +52,24 @@
         "label": "Sub",
         "native": "Sub",
         "defaults": {
-          "title-1": "Months",
-          "title-2": "Tier"
+          "title-1": "Time",
+          "title-2": "Tier",
+          "rim": "0",
+          "size": 85,
+          "value-1": "",
+          "value-2": ""
         },
         "bindings": {
-          "value-1": "durationMonths",
-          "value-2": "subTier",
+          "value-1": "event.args.actionQueuedAt|YYYY-MM-DD HH:mm|Europe/Moscow",
+          "value-2": "event.args.tier",
           "value-3": "channel",
           "value-4": "userId",
           "message": "message"
         },
         "sampleArgs": {
           "durationMonths": 1,
-          "subTier": "Tier 1"
+          "subTier": "Tier 1",
+          "tier": "Tier 1"
         }
       },
       {
@@ -64,19 +77,24 @@
         "label": "ReSub",
         "native": "ReSub",
         "defaults": {
-          "title-1": "Months",
-          "title-2": "Tier"
+          "title-1": "Streak",
+          "title-2": "Tier",
+          "value-1": "",
+          "value-2": ""
         },
         "bindings": {
-          "value-1": "cumulativeMonths",
-          "value-2": "subTier",
+          "value-1": "event.args.monthStreak",
+          "value-2": "event.args.tier",
           "value-3": "channel",
           "value-4": "userId",
-          "message": "message"
+          "message": "message",
+          "color": "event.args.color"
         },
         "sampleArgs": {
           "cumulativeMonths": 12,
-          "subTier": "Tier 1"
+          "subTier": "Tier 1",
+          "monthStreak": 6,
+          "tier": "Tier 1"
         }
       },
       {
@@ -85,18 +103,22 @@
         "native": "Raid",
         "defaults": {
           "title-1": "Viewers",
-          "title-2": "Category"
+          "title-2": "Category",
+          "value-1": "",
+          "value-2": "",
+          "show-profile": true
         },
         "bindings": {
           "value-1": "viewers",
-          "value-2": "category",
+          "value-2": "event.args.game",
           "value-3": "channel",
           "value-4": "userId",
           "message": "message"
         },
         "sampleArgs": {
           "viewers": 128,
-          "category": "Just Chatting"
+          "category": "Just Chatting",
+          "game": "Just Chatting"
         }
       },
       {
@@ -119,7 +141,8 @@
             "name": "Viewer"
           },
           "subTier": "Tier 1"
-        }
+        },
+        "enabled": false
       },
       {
         "id": "gift-bomb",
@@ -139,7 +162,8 @@
         "sampleArgs": {
           "total": 10,
           "cumulativeTotal": 36
-        }
+        },
+        "enabled": false
       },
       {
         "id": "bits",
@@ -147,7 +171,8 @@
         "native": "Cheer",
         "defaults": {
           "title-1": "Bits",
-          "title-2": "Message"
+          "title-2": "Message",
+          "qr": "wave"
         },
         "bindings": {
           "value-1": "bits",
@@ -159,7 +184,98 @@
         "sampleArgs": {
           "bits": 10000,
           "text": "Great stream!"
-        }
+        },
+        "enabled": false,
+        "fields": [
+          {
+            "id": "bits-cheermotes",
+            "label": "Twitch Cheermotes",
+            "type": "checkbox",
+            "default": true,
+            "variable": false,
+            "previewTarget": "event-icon",
+            "help": "Show an animated Twitch Cheer icon for the Bits amount. Gray is the base tier. Set each colored icon’s minimum below. Zero disables a tier.",
+            "children": {
+              "fields": [
+                {
+                  "id": "bits-min-100",
+                  "label": "Purple · Cheer100",
+                  "type": "input-field",
+                  "format": "number",
+                  "default": 100,
+                  "min": 0,
+                  "max": 1000000,
+                  "step": 1,
+                  "slider": true,
+                  "unit": "Bits",
+                  "variable": false,
+                  "previewTarget": "event-icon",
+                  "help": "Start using the purple GIF at this many Bits. The highest qualifying minimum wins. Set to 0 to skip it."
+                },
+                {
+                  "id": "bits-min-1000",
+                  "label": "Teal · Cheer1000",
+                  "type": "input-field",
+                  "format": "number",
+                  "default": 1000,
+                  "min": 0,
+                  "max": 1000000,
+                  "step": 1,
+                  "slider": true,
+                  "unit": "Bits",
+                  "variable": false,
+                  "previewTarget": "event-icon",
+                  "help": "Start using the teal GIF at this many Bits. The highest qualifying minimum wins. Set to 0 to skip it."
+                },
+                {
+                  "id": "bits-min-5000",
+                  "label": "Blue · Cheer5000",
+                  "type": "input-field",
+                  "format": "number",
+                  "default": 5000,
+                  "min": 0,
+                  "max": 1000000,
+                  "step": 1,
+                  "slider": true,
+                  "unit": "Bits",
+                  "variable": false,
+                  "previewTarget": "event-icon",
+                  "help": "Start using the blue GIF at this many Bits. The highest qualifying minimum wins. Set to 0 to skip it."
+                },
+                {
+                  "id": "bits-min-10000",
+                  "label": "Red · Cheer10000",
+                  "type": "input-field",
+                  "format": "number",
+                  "default": 10000,
+                  "min": 0,
+                  "max": 1000000,
+                  "step": 1,
+                  "slider": true,
+                  "unit": "Bits",
+                  "variable": false,
+                  "previewTarget": "event-icon",
+                  "help": "Start using the red GIF at this many Bits. The highest qualifying minimum wins. Set to 0 to skip it."
+                },
+                {
+                  "id": "bits-min-100000",
+                  "label": "Gold · Cheer100000",
+                  "type": "input-field",
+                  "format": "number",
+                  "default": 100000,
+                  "min": 0,
+                  "max": 1000000,
+                  "step": 1,
+                  "slider": true,
+                  "unit": "Bits",
+                  "variable": false,
+                  "previewTarget": "event-icon",
+                  "help": "Start using the gold GIF at this many Bits. The highest qualifying minimum wins. Set to 0 to skip it."
+                }
+              ]
+            }
+          }
+        ]
       }
     ],
     "sampleArgs": {
@@ -174,7 +290,8 @@
       "message": "Thank you!",
       "theme": "lilac",
       "size": 100,
-      "position": "top-center"
+      "position": "top-center",
+      "actionQueuedAt": "2026-12-17T20:15:27.5074547+01:00"
     },
     "bindings": {
       "value-1": "event.args.amount",
@@ -241,7 +358,7 @@
               "label": "Edge inset",
               "type": "input-field",
               "format": "number",
-              "default": 9,
+              "default": 5,
               "min": 0,
               "max": 24,
               "step": 1,
@@ -256,7 +373,7 @@
               "label": "Corner radius",
               "type": "input-field",
               "format": "number",
-              "default": 34,
+              "default": 20,
               "min": 0,
               "max": 48,
               "step": 1,
@@ -271,7 +388,7 @@
               "label": "Outer transparency",
               "type": "input-field",
               "format": "number",
-              "default": 18,
+              "default": 30,
               "min": 0,
               "max": 100,
               "step": 1,
@@ -286,7 +403,7 @@
               "label": "Inner transparency",
               "type": "input-field",
               "format": "number",
-              "default": 0,
+              "default": 30,
               "min": 0,
               "max": 100,
               "step": 1,
@@ -300,7 +417,7 @@
               "id": "direction",
               "label": "Entrance and exit",
               "type": "select",
-              "default": "bottom",
+              "default": "right",
               "options": [
                 {
                   "value": "bottom",
@@ -441,7 +558,7 @@
         "id": "position",
         "label": "Position",
         "type": "select",
-        "default": "top-center",
+        "default": "top-right",
         "options": [
           {
             "value": "top-center",
@@ -466,7 +583,7 @@
               "label": "Top offset",
               "type": "input-field",
               "format": "number",
-              "default": 0,
+              "default": 15,
               "min": 0,
               "max": 2160,
               "step": 1,
@@ -481,7 +598,7 @@
               "label": "Side offset",
               "type": "input-field",
               "format": "number",
-              "default": 0,
+              "default": 25,
               "min": 0,
               "max": 3840,
               "step": 1,
@@ -544,8 +661,8 @@
               "label": "Width",
               "type": "input-field",
               "format": "number",
-              "default": null,
-              "auto": 474,
+              "default": 350,
+              "auto": 466,
               "min": 240,
               "max": 1280,
               "step": 1,
@@ -559,8 +676,8 @@
               "label": "Height",
               "type": "input-field",
               "format": "number",
-              "default": null,
-              "auto": 114,
+              "default": 81,
+              "auto": 106,
               "min": 80,
               "max": 960,
               "step": 1,
@@ -597,8 +714,8 @@
               "label": "Width",
               "type": "input-field",
               "format": "number",
-              "default": null,
-              "auto": 474,
+              "default": 350,
+              "auto": 466,
               "min": 240,
               "max": 1280,
               "step": 1,
@@ -612,8 +729,8 @@
               "label": "Height",
               "type": "input-field",
               "format": "number",
-              "default": null,
-              "auto": 208,
+              "default": 150,
+              "auto": 200,
               "min": 150,
               "max": 960,
               "step": 1,
@@ -775,7 +892,7 @@
         "id": "show-profile",
         "label": "QR profile",
         "type": "checkbox",
-        "default": true,
+        "default": false,
         "variable": true,
         "conditionGate": true,
         "defaultCondition": "ifNotEmpty",
@@ -796,8 +913,8 @@
               "label": "Width",
               "type": "input-field",
               "format": "number",
-              "default": null,
-              "auto": 240,
+              "default": 200,
+              "auto": 232,
               "min": 180,
               "max": 1280,
               "step": 1,
@@ -811,8 +928,8 @@
               "label": "Height",
               "type": "input-field",
               "format": "number",
-              "default": null,
-              "auto": 358,
+              "default": 300,
+              "auto": 350,
               "min": 230,
               "max": 960,
               "step": 1,
@@ -825,7 +942,7 @@
               "id": "qr",
               "label": "QR reveal",
               "type": "select",
-              "default": "wave",
+              "default": "random",
               "options": [
                 {
                   "value": "wave",

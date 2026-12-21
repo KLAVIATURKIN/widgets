@@ -16,7 +16,8 @@ async function start() {
     throw new Error("Missing glowo settings");
   }
 
-  const model = createEventProfiles(await response.json());
+  const schema = await response.json();
+  const model = createEventProfiles(schema);
   const profiles = model.read(params);
   const needsMotion = profiles.some(profile => profile.enabled && profile.effects.length);
   if (preview || needsMotion) {
@@ -27,7 +28,7 @@ async function start() {
   if (preview) {
     startPreview(model, player);
   } else {
-    startLive(model, profiles, player, decode(connectionFields, params).values);
+    startLive(model, profiles, player, decode(connectionFields(schema), params).values);
   }
 }
 

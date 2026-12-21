@@ -1,16 +1,21 @@
 import { chooseMotion, ease, layout, mix, progress } from "../animation/timeline.js";
 import { cardGeometry, placement } from "./geometry.js";
+import { createCheer } from "./cheer.js";
 import { createContent } from "./content.js";
 import { createLights } from "./lights.js";
 import { applyPalette } from "./palette.js";
+import { createSymbol } from "./symbol.js";
 import { createQR } from "./qr.js";
 
-export function createStage(shell, model) {
+export function createStage(shell, model, preview = false) {
   const panel = shell.querySelector(".inner");
   const info = shell.querySelector(".info");
   const name = shell.querySelector(".id");
   const avatar = shell.querySelector(".face");
   const badge = shell.querySelector(".event");
+  const icon = badge.querySelector(".event-icon");
+  const cheer = createCheer(icon, preview);
+  const drawSymbol = createSymbol(icon.querySelector(".symbol"));
   const code = shell.querySelector(".qr");
   const qr = createQR(code);
   const surfaces = shell.querySelectorAll(".surface");
@@ -50,7 +55,7 @@ export function createStage(shell, model) {
     const revealMode = style.qr === "random" ? motion.qr : style.qr;
     const dense = qr.prepare(sequence.profile ? user.url : "", revealMode);
     const cards = cardGeometry(style, dense);
-    current = { profileId: profile.id, style, colors, motion, sequence, cards };
+    current = { profileId: profile.id, user, style, colors, motion, sequence, cards };
     if (restart) {
       time = 0;
     }
@@ -62,6 +67,8 @@ export function createStage(shell, model) {
     info.style.top = style.padding + cards.grid.header + 4 + "px";
     info.style.gridAutoRows = cards.grid.rowHeight + "px";
     shell.style.setProperty("--cell-scale", cards.grid.scale);
+    icon.dataset.cheer = String(Boolean(user.cheer));
+    cheer.prepare(sequence.event || sequence.details ? user.cheer : undefined);
     content.prepare(style, user, sequence.details ? model.counters(profile, packet) : null, cards);
     name.style.setProperty("--nickname", colors.nickname);
     const extent = Math.max(...["event", "details", "profile"].map(key =>
@@ -156,6 +163,14 @@ export function createStage(shell, model) {
       shell.dataset.stage = stage;
     }
     drawShell(frame, previous);
+    if (frame.exit < 1 && frame.opacity > 0) {
+      if (current.user.cheer) {
+        cheer.draw(time);
+      }
+      if (!current.user.cheer || icon.dataset.view === "symbol") {
+        drawSymbol(current.profileId, time, colors);
+      }
+    }
     if (frame.opacity > 0) {
       lights.draw(time, frame.width, frame.height);
     }
@@ -210,6 +225,7 @@ export function createStage(shell, model) {
     hide() {
       lights.release();
       qr.release();
+      cheer.release();
       current = undefined;
       shell.hidden = true;
     }

@@ -5,8 +5,36 @@ import { layout } from "../../../alerts/assets/animation/timeline.js";
 import { applyPalette } from "../../../alerts/assets/render/palette.js";
 import { createLights } from "../../../alerts/assets/render/lights.js";
 import { createQR } from "../../../alerts/assets/render/qr.js";
+import { createSymbol } from "../../../alerts/assets/render/symbol.js";
 
 const shell = { style: { setProperty() {} }, classList: { toggle() {} } };
+
+test("all event icons seek deterministically and skip redraws when paused", t => {
+  const original = globalThis.Path2D;
+  globalThis.Path2D = class {};
+  t.after(() => {
+    if (original === undefined) {
+      delete globalThis.Path2D;
+    } else {
+      globalThis.Path2D = original;
+    }
+  });
+  const calls = [];
+  const context = new Proxy({}, { get: (_, method) => (...args) => calls.push([method, ...args]) });
+  const draw = createSymbol({ width: 90, height: 90, getContext: () => context });
+  const colors = { badge: "#111", pill: "#ddd" };
+  for (const id of ["follow", "sub", "resub", "raid", "gift", "gift-bomb", "bits"]) {
+    function frame(ms) {
+      draw(id, ms, colors);
+      return calls.splice(0);
+    }
+    const first = frame(600);
+    assert.ok(first.length > 0);
+    assert.deepEqual(frame(600), []);
+    assert.notDeepEqual(frame(900), first);
+    assert.deepEqual(frame(600), first);
+  }
+});
 
 test("the nickname blends every stop with the QR paper and keeps the same colors on night glass", () => {
   for (const theme of ["lilac", "board", "porcelain", "bubble"]) {
@@ -115,8 +143,12 @@ test("QR work is cancellable, batched and independent of seek direction", t => {
     createLinearGradient: () => ({ addColorStop() {} }),
     setTransform() {}, beginPath() {}, fillRect() {},
     fill() { fills++; },
-    rect() { shapes++; },
-    roundRect() { shapes++; }
+    roundRect(x, y, width, height, radius) {
+      assert.equal(width, height);
+      if (width <= 0.94 && radius === width / 2) {
+        shapes++;
+      }
+    }
   };
   const canvas = { width: 1, height: 1, getContext: () => context };
   const qr = createQR(canvas);
